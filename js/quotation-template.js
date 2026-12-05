@@ -18,6 +18,12 @@
     return num.toLocaleString("en-US");
   }
 
+  function fmtPercent(n) {
+    const num = Number(n) || 0;
+    const rounded = Number(num.toFixed(2));
+    return `${rounded}%`;
+  }
+
   function formatDmy(isoDate) {
     if (!isoDate) return "";
     const parts = String(isoDate).split("-");
@@ -54,6 +60,10 @@
       const sl = Math.max(0, Number(item.sl) || 0);
       const giaLe = Math.max(0, Number(item.giaLe) || 0);
       const giaBan = Math.max(0, Number(item.giaBan) || 0);
+      const hasCk = item.ck != null && item.ck !== "" && !Number.isNaN(Number(item.ck));
+      const ck = hasCk
+        ? Number(item.ck)
+        : (giaLe > 0 ? Number(((1 - giaBan / giaLe) * 100).toFixed(2)) : 0);
       const thanhTien = Math.round(sl * giaBan);
       totalQty += sl;
       subtotal += thanhTien;
@@ -61,6 +71,7 @@
         stt: idx + 1,
         sl,
         giaLe,
+        ck,
         giaBan,
         thanhTien
       });
@@ -101,6 +112,7 @@
                 : ""
             }</td>
             <td class="col-num">${fmtMoney(row.giaLe)}</td>
+            <td class="col-ck">${fmtPercent(row.ck)}</td>
             <td class="col-num">${fmtMoney(row.giaBan)}</td>
             <td class="col-num">${thanhTienCell}</td>
           </tr>`;
@@ -108,7 +120,7 @@
           .join("\n")
       : `
           <tr class="item-row">
-            <td colspan="11" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá</td>
+            <td colspan="12" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá</td>
           </tr>`;
 
     const ghiChuText = quote.ghiChu != null ? quote.ghiChu : `Giá trên đã bao gồm VAT (${totals.vatRate}%).`;
@@ -221,24 +233,25 @@
       page-break-inside: avoid;
       break-inside: avoid;
     }
-    .col-stt { width: 28px; text-align: center; }
-    .col-msp { width: 76px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .col-ten { min-width: 112px; text-align: left; }
-    .col-bo { width: 66px; text-align: center; }
-    .col-hv { width: 64px; text-align: center; }
-    .col-dvt { width: 34px; text-align: center; }
-    .col-sl { width: 32px; text-align: center; }
-    .col-img { width: 82px; text-align: center; padding: 3px; }
+    .col-stt { width: 26px; text-align: center; }
+    .col-msp { width: 72px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
+    .col-ten { min-width: 104px; text-align: left; }
+    .col-bo { width: 60px; text-align: center; }
+    .col-hv { width: 58px; text-align: center; }
+    .col-dvt { width: 32px; text-align: center; }
+    .col-sl { width: 30px; text-align: center; }
+    .col-img { width: 76px; text-align: center; padding: 3px; }
     .col-img img {
-      max-width: 76px;
-      max-height: 64px;
+      max-width: 70px;
+      max-height: 60px;
       width: auto;
       height: auto;
       object-fit: contain;
       display: block;
       margin: 0 auto;
     }
-    .col-num { width: 68px; text-align: right; white-space: nowrap; }
+    .col-ck { width: 38px; text-align: center; white-space: nowrap; }
+    .col-num { width: 62px; text-align: right; white-space: nowrap; }
     .summary-label {
       text-align: right;
       font-weight: bold;
@@ -364,6 +377,7 @@
           <th class="col-sl">SL</th>
           <th class="col-img">Hình Ảnh</th>
           <th class="col-num">GIÁ LẺ<br>(-VAT)</th>
+          <th class="col-ck">CK</th>
           <th class="col-num">GIÁ BÁN<br>(-VAT)</th>
           <th class="col-num">THÀNH TIỀN<br>(-VAT)</th>
         </tr>
@@ -373,17 +387,17 @@
         <tr>
           <td colspan="6" class="summary-label">SỐ LƯỢNG</td>
           <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
-          <td colspan="3" class="summary-label">TỔNG TIỀN (-VAT)</td>
+          <td colspan="4" class="summary-label">TỔNG TIỀN (-VAT)</td>
           <td class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
         <tr>
           <td colspan="7" class="no-border"></td>
-          <td colspan="3" class="summary-label">VAT ${totals.vatRate}%</td>
+          <td colspan="4" class="summary-label">VAT ${totals.vatRate}%</td>
           <td class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
         <tr>
           <td colspan="7" class="no-border"></td>
-          <td colspan="3" class="summary-label highlight-yellow">TỔNG TIỀN THANH TOÁN</td>
+          <td colspan="4" class="summary-label highlight-yellow">TỔNG TIỀN THANH TOÁN</td>
           <td class="summary-val highlight-yellow">${fmtMoney(totals.grandTotal)}</td>
         </tr>
       </tbody>
