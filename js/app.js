@@ -15,6 +15,7 @@
     acMatches: [],
     acActiveIdx: -1,
     validityManuallyEdited: false,
+    lastSavedSignature: null,
     previewTimer: null
   };
 
@@ -465,30 +466,65 @@
     return `${datePart}_BAO_GIA_${rawCustomer || "MINHLONG"}`;
   }
 
-  function autoSaveQuoteInBackground(quoteOverride) {
-    if (quoteOverride) return;
-    if (!state.quote || !Array.isArray(state.quote.items) || !state.quote.items.length) return;
+  function buildSignature(q) {
+    return {
+      id: q.id,
+      soBg: String(q.soBg || "").trim().toUpperCase(),
+      tenKhachHang: String(q.tenKhachHang || "").trim().toUpperCase()
+    };
+  }
+
+  async function autoSaveCurrentQuote(quoteOverride) {
+    if (quoteOverride) return { skipped: true };
+    if (!state.quote || !Array.isArray(state.quote.items) || !state.quote.items.length) {
+      return { skipped: true };
+    }
+
+    // Nếu người dùng đổi tên khách hàng hoặc số BG trên cùng form vừa xuất trước đó
+    // mà chưa bấm "+ Báo giá mới", tự cấp ID mới để không ghi đè báo giá cũ.
+    const prevSig = state.lastSavedSignature;
+    if (prevSig && prevSig.id === state.quote.id) {
+      const nextCust = String(state.quote.tenKhachHang || "").trim().toUpperCase();
+      const nextSoBg = String(state.quote.soBg || "").trim().toUpperCase();
+      const custChanged = Boolean(prevSig.tenKhachHang) && Boolean(nextCust) && prevSig.tenKhachHang !== nextCust;
+      const soBgChanged = Boolean(prevSig.soBg) && Boolean(nextSoBg) && prevSig.soBg !== nextSoBg;
+      if (custChanged || soBgChanged) {
+        state.quote.id = newQuoteId();
+      }
+    }
+
     const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent);
     state.quote.tongSl = totals.totalQty;
     state.quote.tongTruocVat = totals.subtotal;
     state.quote.tienVat = totals.vatAmount;
     state.quote.tongThanhToan = totals.grandTotal;
-    api
-      .saveQuote(state.quote)
-      .then((res) => {
-        if (state.isAdmin && res && Array.isArray(res.quotes)) {
-          state.quotes = res.quotes;
-          renderHistoryTable();
-        }
-      })
-      .catch(() => {
-        // Ignore background auto-save errors so export is uninterrupted
-      });
+    saveDraftLocal();
+
+    try {
+      const res = await api.saveQuote(state.quote);
+      state.lastSavedSignature = buildSignature(state.quote);
+      if (state.isAdmin && res && Array.isArray(res.quotes)) {
+        state.quotes = res.quotes;
+        renderHistoryTable();
+      }
+      return { saved: true, synced: Boolean(res && res.synced) };
+    } catch (err) {
+      return { saved: false, error: err && err.message ? err.message : String(err) };
+    }
   }
 
-  function exportHtmlFile(quoteOverride) {
+  function formatAutoSaveSuffix(saveRes) {
+    if (!saveRes || saveRes.skipped) return "";
+    if (saveRes.saved) {
+      return saveRes.synced ? " & đã tự lưu lên Google Sheets" : " & đã tự lưu vào lịch sử";
+    }
+    return ` (chưa lưu được: ${saveRes.error || "lỗi kết nối"})`;
+  }
+
+  async function exportHtmlFile(quoteOverride) {
     const q = quoteOverride || state.quote;
     if (!quoteOverride) readFormIntoQuote();
+    const savePromise = autoSaveCurrentQuote(quoteOverride);
     const html = tpl.buildQuotationHTML(q, state.settings);
     const filename = `${buildQuoteBaseName(q)}.html`;
 
@@ -501,7 +537,10 @@
     a.click();
     a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
-    showToast(`Đã xuất file ${filename}`, "success");
+
+    const saveRes = await savePromise;
+    const isErr = saveRes && saveRes.saved === false;
+    showToast(`Đã xuất file ${filename}${formatAutoSaveSuffix(saveRes)}`, isErr ? "error" : "success");
   }
 
   async function exportExcelFile(quoteOverride, triggerBtn) {
@@ -511,7 +550,7 @@
     }
     const q = quoteOverride || state.quote;
     if (!quoteOverride) readFormIntoQuote();
-    autoSaveQuoteInBackground(quoteOverride);
+    const savePromise = autoSaveCurrentQuote(quoteOverride);
 
     const originalText = triggerBtn ? triggerBtn.textContent : "";
     if (triggerBtn) {
@@ -519,11 +558,16 @@
       triggerBtn.textContent = "Đang tạo Excel...";
     }
     try {
-      const res = await window.ExcelExporter.exportExcelFile(q, state.settings);
+      const [res, saveRes] = await Promise.all([
+        window.ExcelExporter.exportExcelFile(q, state.settings),
+        savePromise
+      ]);
+      const saveSuffix = formatAutoSaveSuffix(saveRes);
+      const isErr = saveRes && saveRes.saved === false;
       if (res.totalImages > 0 && res.embeddedImages === 0) {
-        showToast(`Đã xuất ${res.filename} (ảnh dạng link Xem ảnh — bật Apps Script để nhúng ảnh trực tiếp)`, "success");
+        showToast(`Đã xuất ${res.filename}${saveSuffix} (ảnh dạng link Xem ảnh)`, isErr ? "error" : "success");
       } else {
-        showToast(`Đã xuất file ${res.filename}`, "success");
+        showToast(`Đã xuất file ${res.filename}${saveSuffix}`, isErr ? "error" : "success");
       }
     } catch (err) {
       showToast("Lỗi xuất file Excel: " + err.message, "error");
@@ -541,7 +585,7 @@
       readFormIntoQuote();
       renderTotalsAndPreview(true);
     }
-    autoSaveQuoteInBackground(quoteOverride);
+    const savePromise = autoSaveCurrentQuote(quoteOverride);
 
     const html = tpl.buildQuotationHTML(q, state.settings);
     const baseName = buildQuoteBaseName(q);
@@ -557,9 +601,13 @@
     }
 
     let printed = false;
-    const triggerPrint = () => {
+    const triggerPrint = async () => {
       if (printed) return;
       printed = true;
+      await Promise.race([
+        savePromise,
+        new Promise((resolve) => setTimeout(resolve, 1800))
+      ]);
       const prevTitle = document.title;
       document.title = baseName;
       const restoreTitle = () => {
@@ -576,6 +624,18 @@
         showToast("Hãy chuyển sang tab 'Xem trước mẫu A4' và nhấn Ctrl+P", "error");
       }
     };
+
+    savePromise.then((saveRes) => {
+      if (!saveRes || saveRes.skipped) return;
+      if (saveRes.saved) {
+        showToast(
+          saveRes.synced ? "Đã tự lưu báo giá lên Google Sheets!" : "Đã tự lưu báo giá vào lịch sử!",
+          "success"
+        );
+      } else {
+        showToast(`Chưa tự lưu được báo giá: ${saveRes.error || "lỗi kết nối"}`, "error");
+      }
+    });
 
     printFrame.onload = () => {
       try {
@@ -1017,6 +1077,7 @@
 
     $("btnNewQuote").addEventListener("click", () => {
       state.validityManuallyEdited = false;
+      state.lastSavedSignature = null;
       state.quote = createEmptyQuote(state.settings);
       fillFormFromQuote();
       renderItemsTable();
@@ -1030,6 +1091,7 @@
       btn.disabled = true;
       try {
         const res = await api.saveQuote(state.quote);
+        state.lastSavedSignature = buildSignature(state.quote);
         if (state.isAdmin) {
           state.quotes = res.quotes;
           renderHistoryTable();
@@ -1315,6 +1377,7 @@
 
       if (act === "load") {
         state.quote = JSON.parse(JSON.stringify(record.payload || record));
+        state.lastSavedSignature = buildSignature(state.quote);
         fillFormFromQuote();
         renderItemsTable();
         document.querySelector('.tab-btn[data-tab="editor"]').click();
@@ -1326,6 +1389,7 @@
         copy.soBg = tpl.formatDmy(copy.ngayBg);
         copy.hieuLucDen = addDaysIso(copy.ngayBg, Number(state.settings.hieu_luc_ngay || 30));
         state.quote = copy;
+        state.lastSavedSignature = null;
         fillFormFromQuote();
         renderItemsTable();
         document.querySelector('.tab-btn[data-tab="editor"]').click();

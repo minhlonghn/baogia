@@ -112,7 +112,7 @@
   }
 
   function getAppsScriptUrl() {
-    return (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || "").trim();
+    return (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
   }
 
   function setAppsScriptUrl(url) {
