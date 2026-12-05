@@ -83,6 +83,23 @@ body {
   gap: 8px;
 }
 
+.topbar-admin-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.btn-admin-active {
+  background: rgba(34, 197, 94, 0.22) !important;
+  border-color: rgba(134, 239, 172, 0.45) !important;
+  color: #dcfce7 !important;
+}
+
+.btn-admin-active:hover:not(:disabled) {
+  background: rgba(34, 197, 94, 0.34) !important;
+}
+
 .status-pill {
   display: inline-flex;
   align-items: center;
@@ -152,6 +169,15 @@ body {
 
 .btn-excel:hover:not(:disabled) {
   background: #155734;
+}
+
+.btn-pdf {
+  background: #dc2626;
+  color: #fff;
+}
+
+.btn-pdf:hover:not(:disabled) {
+  background: #b91c1c;
 }
 
 .btn-outline {

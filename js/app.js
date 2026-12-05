@@ -451,11 +451,7 @@
     $("quickSearch").focus();
   }
 
-  function exportHtmlFile(quoteOverride) {
-    const q = quoteOverride || state.quote;
-    if (!quoteOverride) readFormIntoQuote();
-    const html = tpl.buildQuotationHTML(q, state.settings);
-
+  function buildQuoteBaseName(q) {
     const datePart = (q.ngayBg || isoToday()).replace(/-/g, "").slice(2); // YYMMDD
     const rawCustomer = (q.tenKhachHang || q.nguoiLienHe || "KHACH_HANG")
       .normalize("NFD")
@@ -466,7 +462,35 @@
       .replace(/[^A-Z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "")
       .slice(0, 32);
-    const filename = `${datePart}_BAO_GIA_${rawCustomer || "MINHLONG"}.html`;
+    return `${datePart}_BAO_GIA_${rawCustomer || "MINHLONG"}`;
+  }
+
+  function autoSaveQuoteInBackground(quoteOverride) {
+    if (quoteOverride) return;
+    if (!state.quote || !Array.isArray(state.quote.items) || !state.quote.items.length) return;
+    const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent);
+    state.quote.tongSl = totals.totalQty;
+    state.quote.tongTruocVat = totals.subtotal;
+    state.quote.tienVat = totals.vatAmount;
+    state.quote.tongThanhToan = totals.grandTotal;
+    api
+      .saveQuote(state.quote)
+      .then((res) => {
+        if (state.isAdmin && res && Array.isArray(res.quotes)) {
+          state.quotes = res.quotes;
+          renderHistoryTable();
+        }
+      })
+      .catch(() => {
+        // Ignore background auto-save errors so export is uninterrupted
+      });
+  }
+
+  function exportHtmlFile(quoteOverride) {
+    const q = quoteOverride || state.quote;
+    if (!quoteOverride) readFormIntoQuote();
+    const html = tpl.buildQuotationHTML(q, state.settings);
+    const filename = `${buildQuoteBaseName(q)}.html`;
 
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -487,6 +511,7 @@
     }
     const q = quoteOverride || state.quote;
     if (!quoteOverride) readFormIntoQuote();
+    autoSaveQuoteInBackground(quoteOverride);
 
     const originalText = triggerBtn ? triggerBtn.textContent : "";
     if (triggerBtn) {
@@ -510,22 +535,127 @@
     }
   }
 
-  function printQuotePdf() {
-    readFormIntoQuote();
-    const html = tpl.buildQuotationHTML(state.quote, state.settings);
-    const frame = $("fullPreviewFrame");
-    frame.srcdoc = html;
-    frame.onload = () => {
+  function printQuotePdf(quoteOverride) {
+    const q = quoteOverride || state.quote;
+    if (!quoteOverride) {
+      readFormIntoQuote();
+      renderTotalsAndPreview(true);
+    }
+    autoSaveQuoteInBackground(quoteOverride);
+
+    const html = tpl.buildQuotationHTML(q, state.settings);
+    const baseName = buildQuoteBaseName(q);
+
+    let printFrame = document.getElementById("hiddenPrintFrame");
+    if (!printFrame) {
+      printFrame = document.createElement("iframe");
+      printFrame.id = "hiddenPrintFrame";
+      printFrame.title = "In báo giá PDF";
+      printFrame.style.cssText =
+        "position:fixed;right:0;bottom:0;width:210mm;height:297mm;opacity:0;pointer-events:none;border:0;z-index:-1;";
+      document.body.appendChild(printFrame);
+    }
+
+    let printed = false;
+    const triggerPrint = () => {
+      if (printed) return;
+      printed = true;
+      const prevTitle = document.title;
+      document.title = baseName;
+      const restoreTitle = () => {
+        document.title = prevTitle;
+      };
       try {
-        frame.contentWindow.focus();
-        frame.contentWindow.print();
+        const win = printFrame.contentWindow;
+        win.focus();
+        win.addEventListener("afterprint", restoreTitle, { once: true });
+        win.print();
+        setTimeout(restoreTitle, 2000);
       } catch {
+        restoreTitle();
         showToast("Hãy chuyển sang tab 'Xem trước mẫu A4' và nhấn Ctrl+P", "error");
       }
     };
+
+    printFrame.onload = () => {
+      try {
+        const doc = printFrame.contentDocument;
+        if (doc) doc.title = baseName;
+        const imgs = doc ? Array.from(doc.images || []) : [];
+        const pending = imgs.filter((img) => !img.complete);
+        if (!pending.length) {
+          setTimeout(triggerPrint, 80);
+          return;
+        }
+        let settled = 0;
+        const checkDone = () => {
+          settled++;
+          if (settled >= pending.length) {
+            setTimeout(triggerPrint, 80);
+          }
+        };
+        pending.forEach((img) => {
+          img.addEventListener("load", checkDone, { once: true });
+          img.addEventListener("error", checkDone, { once: true });
+        });
+        setTimeout(triggerPrint, 2500);
+      } catch {
+        triggerPrint();
+      }
+    };
+
+    printFrame.srcdoc = html;
+  }
+
+  function syncAdminUi() {
+    const topControls = $("adminTopControls");
+    const historyTabBtn = $("tabBtnHistory");
+    const toggleBtn = $("btnAdminToggle");
+
+    if (topControls) {
+      topControls.style.display = state.isAdmin ? "flex" : "none";
+    }
+    if (historyTabBtn) {
+      historyTabBtn.style.display = state.isAdmin ? "" : "none";
+    }
+    if (toggleBtn) {
+      if (state.isAdmin) {
+        toggleBtn.textContent = "🔓 Admin • Thoát";
+        toggleBtn.title = "Nhấn để đăng xuất chế độ Admin";
+        toggleBtn.classList.add("btn-admin-active");
+      } else {
+        toggleBtn.textContent = "🔒 Admin";
+        toggleBtn.title = "Đăng nhập Quản trị (Admin)";
+        toggleBtn.classList.remove("btn-admin-active");
+      }
+    }
+
+    if (!state.isAdmin && $("tab-history") && $("tab-history").classList.contains("active")) {
+      const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
+      if (editorBtn) editorBtn.click();
+    }
+  }
+
+  function openAdminLoginModal() {
+    const modal = $("adminLoginModal");
+    if (!modal) return;
+    $("fAdminModalPassword").value = "";
+    $("adminModalError").style.display = "none";
+    modal.classList.add("open");
+    setTimeout(() => $("fAdminModalPassword").focus(), 50);
+  }
+
+  function doAdminLogout() {
+    api.adminLogout();
+    state.isAdmin = false;
+    state.quotes = [];
+    if ($("historySearch")) $("historySearch").value = "";
+    renderHistoryTable();
+    showToast("Đã thoát chế độ Admin");
   }
 
   function renderHistoryTable() {
+    syncAdminUi();
     const badge = $("historyTabBadge");
     const lockedView = $("historyLockedView");
     const adminView = $("historyAdminView");
@@ -568,7 +698,7 @@
         <td style="white-space:nowrap;">
           <button type="button" class="btn btn-outline btn-sm" data-hact="load">Mở sửa</button>
           <button type="button" class="btn btn-outline btn-sm" data-hact="dup">Nhân bản</button>
-          <button type="button" class="btn btn-primary btn-sm" data-hact="html">Xuất HTML</button>
+          <button type="button" class="btn btn-pdf btn-sm" data-hact="pdf">Xuất PDF</button>
           <button type="button" class="btn btn-excel btn-sm" data-hact="excel">Excel</button>
           <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>
         </td>
@@ -586,6 +716,7 @@
   }
 
   async function loadInitialData() {
+    syncAdminUi();
     updateStatusPill("local", "Đang tải dữ liệu...");
     try {
       const res = await api.bootstrap();
@@ -652,10 +783,14 @@
     // Tabs
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        if (tab === "history" && !state.isAdmin) {
+          openAdminLoginModal();
+          return;
+        }
         document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
-        const tab = btn.dataset.tab;
         $(`tab-${tab}`).classList.add("active");
         if (tab === "preview") {
           readFormIntoQuote();
@@ -876,8 +1011,9 @@
     $("btnExportExcel").addEventListener("click", (e) => exportExcelFile(null, e.currentTarget));
     $("btnExportExcel2").addEventListener("click", (e) => exportExcelFile(null, e.currentTarget));
     $("btnExportExcel3").addEventListener("click", (e) => exportExcelFile(null, e.currentTarget));
-    $("btnPrintPdf").addEventListener("click", printQuotePdf);
-    $("btnPrintPdf2").addEventListener("click", printQuotePdf);
+    $("btnPrintPdf").addEventListener("click", () => printQuotePdf());
+    $("btnExportPdf2").addEventListener("click", () => printQuotePdf());
+    $("btnPrintPdf2").addEventListener("click", () => printQuotePdf());
 
     $("btnNewQuote").addEventListener("click", () => {
       state.validityManuallyEdited = false;
@@ -1038,6 +1174,42 @@
       }
     });
 
+    // Topbar Admin Toggle & Modal Login
+    $("btnAdminToggle").addEventListener("click", () => {
+      if (state.isAdmin) {
+        doAdminLogout();
+      } else {
+        openAdminLoginModal();
+      }
+    });
+
+    $("adminModalForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwdInput = $("fAdminModalPassword");
+      const errEl = $("adminModalError");
+      const btn = $("btnAdminModalSubmit");
+      errEl.style.display = "none";
+      btn.disabled = true;
+      btn.textContent = "Đang kiểm tra...";
+      try {
+        const res = await api.adminLogin(pwdInput.value);
+        state.isAdmin = true;
+        state.quotes = res.quotes || [];
+        pwdInput.value = "";
+        $("adminLoginModal").classList.remove("open");
+        renderHistoryTable();
+        showToast(`Đã mở quyền Admin (${state.quotes.length} báo giá đã lưu)`, "success");
+      } catch (err) {
+        state.isAdmin = false;
+        state.quotes = [];
+        errEl.textContent = err.message || "Mật khẩu Admin không đúng";
+        errEl.style.display = "block";
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Đăng nhập";
+      }
+    });
+
     // Admin History Login / Logout / Refresh / Change Password
     $("adminLoginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
@@ -1065,14 +1237,7 @@
       }
     });
 
-    $("btnAdminLogout").addEventListener("click", () => {
-      api.adminLogout();
-      state.isAdmin = false;
-      state.quotes = [];
-      $("historySearch").value = "";
-      renderHistoryTable();
-      showToast("Đã khóa lại Lịch sử báo giá");
-    });
+    $("btnAdminLogout").addEventListener("click", doAdminLogout);
 
     $("btnRefreshQuotes").addEventListener("click", async () => {
       if (!state.isAdmin) return;
@@ -1165,6 +1330,8 @@
         renderItemsTable();
         document.querySelector('.tab-btn[data-tab="editor"]').click();
         showToast("Đã nhân bản sang báo giá mới", "success");
+      } else if (act === "pdf") {
+        printQuotePdf(record.payload || record);
       } else if (act === "html") {
         exportHtmlFile(record.payload || record);
       } else if (act === "excel") {

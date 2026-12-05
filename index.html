@@ -15,18 +15,21 @@
       <div class="brand-badge">ML</div>
       <div>
         <h1>Báo Giá Minh Long I</h1>
-        <div class="brand-sub">Dữ liệu Google Sheets • Tự động tra mã &amp; xuất HTML chuẩn mẫu</div>
+        <div class="brand-sub">Dữ liệu Google Sheets • Tự động tra mã &amp; xuất báo giá chuẩn mẫu</div>
       </div>
     </div>
 
     <div class="topbar-actions">
-      <span id="syncStatusPill" class="status-pill">Đang tải danh mục...</span>
-      <button type="button" id="btnSyncNow" class="btn btn-ghost-light btn-sm">Đồng bộ Sheet</button>
-      <button type="button" id="btnOpenConfig" class="btn btn-ghost-light btn-sm">Cấu hình Google Sheets</button>
-      <button type="button" id="btnSaveQuote" class="btn btn-success btn-sm">Lưu báo giá</button>
-      <button type="button" id="btnExportHtml" class="btn btn-primary btn-sm">Xuất file HTML</button>
-      <button type="button" id="btnExportExcel" class="btn btn-excel btn-sm">Xuất file Excel</button>
-      <button type="button" id="btnPrintPdf" class="btn btn-outline btn-sm">In / Lưu PDF</button>
+      <div id="adminTopControls" class="topbar-admin-controls" style="display:none;">
+        <span id="syncStatusPill" class="status-pill">Đang tải danh mục...</span>
+        <button type="button" id="btnSyncNow" class="btn btn-ghost-light btn-sm">Đồng bộ Sheet</button>
+        <button type="button" id="btnOpenConfig" class="btn btn-ghost-light btn-sm">Cấu hình Google Sheets</button>
+        <button type="button" id="btnSaveQuote" class="btn btn-success btn-sm">Lưu báo giá</button>
+        <button type="button" id="btnExportHtml" class="btn btn-primary btn-sm" style="display:none;">Xuất file HTML</button>
+        <button type="button" id="btnExportExcel" class="btn btn-excel btn-sm">Xuất file Excel</button>
+        <button type="button" id="btnPrintPdf" class="btn btn-outline btn-sm">In / Lưu PDF</button>
+      </div>
+      <button type="button" id="btnAdminToggle" class="btn btn-ghost-light btn-sm" title="Đăng nhập Admin">🔒 Admin</button>
     </div>
   </header>
 
@@ -34,7 +37,7 @@
     <div class="tabs">
       <button type="button" class="tab-btn active" data-tab="editor">Soạn báo giá</button>
       <button type="button" class="tab-btn" data-tab="preview">Xem trước mẫu A4</button>
-      <button type="button" class="tab-btn" data-tab="history">Lịch sử báo giá <span id="historyTabBadge">🔒</span></button>
+      <button type="button" id="tabBtnHistory" class="tab-btn" data-tab="history" style="display:none;">Lịch sử báo giá <span id="historyTabBadge">🔒</span></button>
     </div>
     <div class="subnav-right">
       <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:#475569;cursor:pointer;">
@@ -233,7 +236,8 @@
               </div>
 
               <div style="display:flex;gap:8px;flex-wrap:wrap;">
-                <button type="button" id="btnExportHtml2" class="btn btn-primary">Xuất file HTML</button>
+                <button type="button" id="btnExportHtml2" class="btn btn-primary" style="display:none;">Xuất file HTML</button>
+                <button type="button" id="btnExportPdf2" class="btn btn-pdf">Xuất báo giá PDF</button>
                 <button type="button" id="btnExportExcel2" class="btn btn-excel">Xuất file Excel</button>
               </div>
             </div>
@@ -257,9 +261,9 @@
         <div class="card-header">
           <h2 class="card-title">Bản xem trước chuẩn form mẫu A4</h2>
           <div style="display:flex;gap:8px;flex-wrap:wrap;">
-            <button type="button" id="btnExportHtml3" class="btn btn-primary btn-sm">Tải xuống file .HTML</button>
+            <button type="button" id="btnExportHtml3" class="btn btn-primary btn-sm" style="display:none;">Tải xuống file .HTML</button>
+            <button type="button" id="btnPrintPdf2" class="btn btn-pdf btn-sm">Xuất báo giá PDF</button>
             <button type="button" id="btnExportExcel3" class="btn btn-excel btn-sm">Tải xuống file .XLSX</button>
-            <button type="button" id="btnPrintPdf2" class="btn btn-outline btn-sm">In / Lưu PDF</button>
           </div>
         </div>
         <iframe id="fullPreviewFrame" class="preview-iframe full" title="Xem trước toàn trang"></iframe>
@@ -374,6 +378,30 @@
         </ol>
         <textarea id="gasCodePreview" class="code-box" readonly></textarea>
       </div>
+    </div>
+  </div>
+
+  <!-- MODAL: ADMIN LOGIN -->
+  <div id="adminLoginModal" class="modal-backdrop">
+    <div class="modal" style="max-width:420px;">
+      <div class="modal-header">
+        <h2>🔒 Đăng nhập Quản trị (Admin)</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-close-modal="adminLoginModal">Đóng</button>
+      </div>
+      <p class="muted-note" style="margin-top:0;margin-bottom:12px;">
+        Nhập mật khẩu Admin để mở thanh công cụ cấu hình Google Sheets và xem Lịch sử báo giá.
+      </p>
+      <form id="adminModalForm" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="field">
+          <label for="fAdminModalPassword">Mật khẩu Admin</label>
+          <input type="password" id="fAdminModalPassword" class="input" placeholder="Nhập mật khẩu Admin..." autocomplete="current-password" required>
+        </div>
+        <div id="adminModalError" class="error-text" style="display:none;text-align:left;margin-top:0;"></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+          <button type="button" class="btn btn-outline" data-close-modal="adminLoginModal">Hủy</button>
+          <button type="submit" id="btnAdminModalSubmit" class="btn btn-primary">Đăng nhập</button>
+        </div>
+      </form>
     </div>
   </div>
 
