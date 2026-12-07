@@ -60,7 +60,14 @@
     const map = new Map();
     if (!scriptUrl || !rows.length) return map;
 
-    const uniqueMsps = Array.from(new Set(rows.map((r) => String(r.msp || "").trim()).filter(Boolean)));
+    const uniqueMsps = Array.from(
+      new Set(
+        rows
+          .filter((r) => !r.customImage)
+          .map((r) => String(r.msp || "").trim())
+          .filter(Boolean)
+      )
+    );
     const concurrency = 4;
     let cursor = 0;
 
@@ -336,7 +343,8 @@
 
         const cImg = ws.getCell(r, 8);
         const mspKey = String(row.msp || "").trim();
-        const imgData = mspKey ? imagesMap.get(mspKey) : null;
+        const customImg = row.customImage ? parseDataUri(row.customImage) : null;
+        const imgData = customImg || (mspKey ? imagesMap.get(mspKey) : null);
         if (imgData) {
           const imgId = wb.addImage({
             base64: imgData.base64,
@@ -537,7 +545,7 @@
     cSignRight.alignment = { horizontal: "right", vertical: "middle" };
 
     const buffer = await wb.xlsx.writeBuffer();
-    return { buffer, embeddedImages, totalImages: totals.rows.filter((x) => x.msp).length };
+    return { buffer, embeddedImages, totalImages: totals.rows.filter((x) => x.customImage || x.msp).length };
   }
 
   function makeSafeFilename(quote) {

@@ -16,7 +16,8 @@
     acActiveIdx: -1,
     validityManuallyEdited: false,
     lastSavedSignature: null,
-    previewTimer: null
+    previewTimer: null,
+    uploadTargetIdx: -1
   };
 
   const $ = (id) => document.getElementById(id);
@@ -175,8 +176,59 @@
       giaLe,
       ck: discount,
       giaBan: calcGiaBan(giaLe, discount),
+      customImage: "",
       matched: true
     };
+  }
+
+  function compressImageFileToDataUri(file, maxSize = 240, quality = 0.82) {
+    return new Promise((resolve, reject) => {
+      const readRawFallback = () => {
+        if (file.size > 2 * 1024 * 1024) {
+          reject(new Error("Ảnh quá lớn (tối đa 2MB khi không thể nén tự động)"));
+          return;
+        }
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Không đọc được tệp ảnh"));
+        reader.readAsDataURL(file);
+      };
+
+      const objectUrl = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const srcW = img.naturalWidth || img.width || maxSize;
+          const srcH = img.naturalHeight || img.height || maxSize;
+          const scale = Math.min(1, maxSize / Math.max(srcW, srcH));
+          const targetW = Math.max(1, Math.round(srcW * scale));
+          const targetH = Math.max(1, Math.round(srcH * scale));
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          if (!ctx) {
+            URL.revokeObjectURL(objectUrl);
+            readRawFallback();
+            return;
+          }
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(0, 0, targetW, targetH);
+          ctx.drawImage(img, 0, 0, targetW, targetH);
+          const dataUri = canvas.toDataURL("image/jpeg", quality);
+          URL.revokeObjectURL(objectUrl);
+          resolve(dataUri);
+        } catch {
+          URL.revokeObjectURL(objectUrl);
+          readRawFallback();
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(objectUrl);
+        readRawFallback();
+      };
+      img.src = objectUrl;
+    });
   }
 
   function fillFormFromQuote() {
@@ -274,8 +326,8 @@
     if (!items.length) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="13" style="text-align:center;padding:24px;color:#64748b;">
-            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>031199000</code>) ở ô phía trên hoặc bấm <b>Nhập nhanh nhiều mã</b>.
+          <td colspan="13" class="empty-state-cell">
+            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>031199000</code>) ở ô phía trên hoặc bấm <b>Nhập nhanh nhiều mã…</b>.
           </td>
         </tr>`;
       renderTotalsAndPreview();
@@ -284,12 +336,22 @@
 
     tbody.innerHTML = items
       .map((item, idx) => {
-        const imgUrl = item.msp ? tpl.getImageUrl(item.msp, imgTpl) : "";
+        const hasCustom = Boolean(item.customImage);
+        const imgUrl = hasCustom
+          ? item.customImage
+          : (item.msp ? tpl.getImageUrl(item.msp, imgTpl) : "");
         const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
         const unknownClass = item.msp && item.matched === false ? " msp-unknown" : "";
+        const thumbClasses = [
+          "thumb-box",
+          hasCustom ? "has-custom" : "",
+          !imgUrl ? "is-missing" : ""
+        ]
+          .filter(Boolean)
+          .join(" ");
         return `
         <tr data-idx="${idx}">
-          <td style="text-align:center;font-weight:600;">${idx + 1}</td>
+          <td class="cell-stt">${idx + 1}</td>
           <td>
             <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="Mã SP" title="Nhập mã SP rồi Enter để tự điền">
           </td>
@@ -309,12 +371,31 @@
             <input type="number" class="cell-input center" data-field="sl" min="0" step="1" value="${item.sl}">
           </td>
           <td>
-            <div class="thumb-box">
-              ${
-                imgUrl
-                  ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(item.msp)}" onerror="this.outerHTML='<span>No img</span>'">`
-                  : "<span>—</span>"
-              }
+            <div class="thumb-cell">
+              <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh tự tải lên — bấm để thay ảnh khác" : "Bấm để tải hoặc thay ảnh sản phẩm"}" aria-label="Tải hoặc thay ảnh sản phẩm dòng ${idx + 1}">
+                ${
+                  imgUrl
+                    ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(item.msp || item.ten || "Ảnh SP")}" data-thumb-img>`
+                    : `<span class="thumb-empty">Chưa có ảnh</span>`
+                }
+              </button>
+              <div class="thumb-controls">
+                <button type="button" class="thumb-btn${!imgUrl ? " is-missing-cta" : ""}" data-action="upload-img" title="Tải ảnh thay thế từ máy">
+                  <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                    <polyline points="17 8 12 3 7 8"></polyline>
+                    <line x1="12" y1="3" x2="12" y2="15"></line>
+                  </svg>
+                  <span>${imgUrl ? "Đổi ảnh" : "Tải ảnh"}</span>
+                </button>
+                ${
+                  hasCustom
+                    ? `<button type="button" class="thumb-reset-btn" data-action="reset-img" title="Khôi phục ảnh mặc định từ link" aria-label="Khôi phục ảnh mặc định">
+                        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                      </button>`
+                    : ""
+                }
+              </div>
             </div>
           </td>
           <td>
@@ -326,13 +407,21 @@
           <td>
             <input type="number" class="cell-input num" data-field="giaBan" min="0" step="100" value="${item.giaBan}">
           </td>
-          <td class="line-total-cell" style="text-align:right;font-weight:700;padding-right:8px;">
+          <td class="line-total-cell">
             ${item.sl === 0 || lineTotal === 0 ? "-" : tpl.fmtMoney(lineTotal)}
           </td>
-          <td style="text-align:center;white-space:nowrap;">
-            <button type="button" class="btn btn-outline btn-icon" data-action="up" title="Lên">&uarr;</button>
-            <button type="button" class="btn btn-outline btn-icon" data-action="down" title="Xuống">&darr;</button>
-            <button type="button" class="btn btn-danger-soft btn-icon" data-action="del" title="Xóa">&times;</button>
+          <td class="cell-actions">
+            <div class="row-actions-group">
+              <button type="button" class="btn btn-secondary btn-icon" data-action="up" title="Di chuyển lên" aria-label="Di chuyển lên">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+              </button>
+              <button type="button" class="btn btn-secondary btn-icon" data-action="down" title="Di chuyển xuống" aria-label="Di chuyển xuống">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </button>
+              <button type="button" class="btn btn-danger-soft btn-icon" data-action="del" title="Xóa dòng" aria-label="Xóa dòng">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+              </button>
+            </div>
           </td>
         </tr>`;
       })
@@ -346,6 +435,7 @@
     if (!item) return;
     const code = String(mspValue || "").trim();
     item.msp = code;
+    item.customImage = "";
     const found = findProductByCode(code);
     if (found) {
       item.msp = found.msp;
@@ -384,9 +474,11 @@
     state.acMatches = matches;
     state.acActiveIdx = matches.length ? 0 : -1;
 
+    const quickSearchEl = $("quickSearch");
     if (!query.trim() || !matches.length) {
       box.classList.remove("open");
       box.innerHTML = "";
+      if (quickSearchEl) quickSearchEl.setAttribute("aria-expanded", "false");
       return;
     }
 
@@ -395,7 +487,7 @@
       .map((p, i) => {
         const imgUrl = tpl.getImageUrl(p.msp, imgTpl);
         return `
-        <div class="ac-item${i === 0 ? " active" : ""}" data-ac-idx="${i}">
+        <div class="ac-item${i === 0 ? " active" : ""}" role="option" aria-selected="${i === 0 ? "true" : "false"}" data-ac-idx="${i}">
           <img class="ac-thumb" src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">
           <div>
             <div class="ac-title"><code>${escapeHtml(p.msp)}</code> — ${escapeHtml(p.ten)}</div>
@@ -406,6 +498,7 @@
       })
       .join("");
     box.classList.add("open");
+    if (quickSearchEl) quickSearchEl.setAttribute("aria-expanded", "true");
   }
 
   function addProductFromQuickBar(product) {
@@ -437,6 +530,7 @@
           giaLe: 0,
           ck: discount,
           giaBan: 0,
+          customImage: "",
           matched: false
         });
         showToast(`Mã "${rawCode}" chưa có trong danh mục — đã thêm dòng để nhập tay`);
@@ -444,6 +538,7 @@
     }
 
     $("quickSearch").value = "";
+    $("quickSearch").setAttribute("aria-expanded", "false");
     $("quickAutocomplete").classList.remove("open");
     $("matchedPreview").classList.remove("visible");
     state.acMatches = [];
@@ -552,7 +647,7 @@
     if (!quoteOverride) readFormIntoQuote();
     const savePromise = autoSaveCurrentQuote(quoteOverride);
 
-    const originalText = triggerBtn ? triggerBtn.textContent : "";
+    const originalHtml = triggerBtn ? triggerBtn.innerHTML : "";
     if (triggerBtn) {
       triggerBtn.disabled = true;
       triggerBtn.textContent = "Đang tạo Excel...";
@@ -574,7 +669,7 @@
     } finally {
       if (triggerBtn) {
         triggerBtn.disabled = false;
-        triggerBtn.textContent = originalText;
+        triggerBtn.innerHTML = originalHtml;
       }
     }
   }
@@ -680,11 +775,13 @@
     }
     if (toggleBtn) {
       if (state.isAdmin) {
-        toggleBtn.textContent = "🔓 Admin • Thoát";
+        toggleBtn.innerHTML =
+          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg><span>Admin • Thoát</span>`;
         toggleBtn.title = "Nhấn để đăng xuất chế độ Admin";
         toggleBtn.classList.add("btn-admin-active");
       } else {
-        toggleBtn.textContent = "🔒 Admin";
+        toggleBtn.innerHTML =
+          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>Admin</span>`;
         toggleBtn.title = "Đăng nhập Quản trị (Admin)";
         toggleBtn.classList.remove("btn-admin-active");
       }
@@ -722,7 +819,7 @@
     const tbody = $("historyTbody");
 
     if (!state.isAdmin) {
-      if (badge) badge.textContent = "🔒";
+      if (badge) badge.textContent = "";
       if (lockedView) lockedView.style.display = "block";
       if (adminView) adminView.style.display = "none";
       if (tbody) tbody.innerHTML = "";
@@ -740,7 +837,7 @@
     });
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="8" style="text-align:center;padding:24px;color:#64748b;">Chưa có báo giá nào được lưu.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state-cell">Chưa có báo giá nào được lưu.</td></tr>`;
       return;
     }
 
@@ -753,14 +850,16 @@
         <td>${escapeHtml(item.tenKhachHang || "—")}</td>
         <td>${escapeHtml(item.nguoiLienHe || "—")}</td>
         <td>${escapeHtml(item.tenNvkd || "—")}</td>
-        <td style="text-align:right;">${tpl.fmtInt(item.tongSl)}</td>
-        <td style="text-align:right;font-weight:700;color:#1b365d;">${tpl.fmtMoney(item.tongThanhToan)}</td>
-        <td style="white-space:nowrap;">
-          <button type="button" class="btn btn-outline btn-sm" data-hact="load">Mở sửa</button>
-          <button type="button" class="btn btn-outline btn-sm" data-hact="dup">Nhân bản</button>
-          <button type="button" class="btn btn-pdf btn-sm" data-hact="pdf">Xuất PDF</button>
-          <button type="button" class="btn btn-excel btn-sm" data-hact="excel">Excel</button>
-          <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>
+        <td class="cell-num">${tpl.fmtInt(item.tongSl)}</td>
+        <td class="cell-total">${tpl.fmtMoney(item.tongThanhToan)}</td>
+        <td class="cell-actions">
+          <div class="row-actions-group">
+            <button type="button" class="btn btn-secondary btn-sm" data-hact="load">Mở sửa</button>
+            <button type="button" class="btn btn-secondary btn-sm" data-hact="dup">Nhân bản</button>
+            <button type="button" class="btn btn-primary btn-pdf btn-sm" data-hact="pdf">Xuất PDF</button>
+            <button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
+            <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>
+          </div>
         </td>
       </tr>`
       )
@@ -848,9 +947,13 @@
           openAdminLoginModal();
           return;
         }
-        document.querySelectorAll(".tab-btn").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".tab-btn").forEach((b) => {
+          b.classList.remove("active");
+          b.setAttribute("aria-selected", "false");
+        });
         document.querySelectorAll(".tab-panel").forEach((p) => p.classList.remove("active"));
         btn.classList.add("active");
+        btn.setAttribute("aria-selected", "true");
         $(`tab-${tab}`).classList.add("active");
         if (tab === "preview") {
           readFormIntoQuote();
@@ -928,6 +1031,7 @@
         state.acActiveIdx = Math.max(0, state.acActiveIdx - 1);
       } else if (e.key === "Escape") {
         box.classList.remove("open");
+        quickInput.setAttribute("aria-expanded", "false");
         return;
       } else if (e.key === "Enter") {
         e.preventDefault();
@@ -945,8 +1049,10 @@
       }
 
       box.querySelectorAll(".ac-item").forEach((el, idx) => {
-        el.classList.toggle("active", idx === state.acActiveIdx);
-        if (idx === state.acActiveIdx) el.scrollIntoView({ block: "nearest" });
+        const isCurrent = idx === state.acActiveIdx;
+        el.classList.toggle("active", isCurrent);
+        el.setAttribute("aria-selected", isCurrent ? "true" : "false");
+        if (isCurrent) el.scrollIntoView({ block: "nearest" });
       });
     });
 
@@ -960,6 +1066,7 @@
     document.addEventListener("click", (e) => {
       if (!e.target.closest(".autocomplete-wrap")) {
         $("quickAutocomplete").classList.remove("open");
+        $("quickSearch").setAttribute("aria-expanded", "false");
       }
     });
 
@@ -976,6 +1083,7 @@
         giaLe: 0,
         ck: Number(state.quote.chietKhauMacDinh || 0),
         giaBan: 0,
+        customImage: "",
         matched: true
       });
       renderItemsTable();
@@ -1040,15 +1148,51 @@
       }
     });
 
+    // Handle broken remote product images cleanly
+    tbody.addEventListener(
+      "error",
+      (e) => {
+        const img = e.target;
+        if (!img || !img.matches || !img.matches("img[data-thumb-img]")) return;
+        const thumbBox = img.closest(".thumb-box");
+        const thumbCell = img.closest(".thumb-cell");
+        if (thumbBox) {
+          thumbBox.classList.add("is-missing");
+          img.outerHTML = `<span class="thumb-empty">Lỗi ảnh</span>`;
+        }
+        if (thumbCell) {
+          const uploadBtn = thumbCell.querySelector('.thumb-btn[data-action="upload-img"]');
+          if (uploadBtn) {
+            uploadBtn.classList.add("is-missing-cta");
+            const lbl = uploadBtn.querySelector("span");
+            if (lbl) lbl.textContent = "Tải ảnh";
+          }
+        }
+      },
+      true
+    );
+
     tbody.addEventListener("click", (e) => {
-      const btn = e.target.closest("button[data-action]");
+      const btn = e.target.closest("[data-action]");
       if (!btn) return;
       const tr = btn.closest("tr[data-idx]");
       if (!tr) return;
       const idx = Number(tr.dataset.idx);
       const act = btn.dataset.action;
 
-      if (act === "del") {
+      if (act === "upload-img") {
+        const fileInput = $("rowImageFileInput");
+        if (!fileInput) return;
+        state.uploadTargetIdx = idx;
+        fileInput.value = "";
+        fileInput.click();
+      } else if (act === "reset-img") {
+        if (state.quote.items[idx]) {
+          state.quote.items[idx].customImage = "";
+          renderItemsTable();
+          showToast("Đã khôi phục ảnh mặc định theo mã sản phẩm");
+        }
+      } else if (act === "del") {
         state.quote.items.splice(idx, 1);
         renderItemsTable();
       } else if (act === "up" && idx > 0) {
@@ -1063,6 +1207,29 @@
         renderItemsTable();
       }
     });
+
+    const rowImgInput = $("rowImageFileInput");
+    if (rowImgInput) {
+      rowImgInput.addEventListener("change", async (e) => {
+        const file = e.target.files && e.target.files[0];
+        const targetIdx = state.uploadTargetIdx;
+        state.uploadTargetIdx = -1;
+        e.target.value = "";
+        if (!file || targetIdx < 0 || !state.quote.items[targetIdx]) return;
+        if (file.type && !file.type.startsWith("image/")) {
+          showToast("Vui lòng chọn tệp hình ảnh (PNG, JPG, WebP...)", "error");
+          return;
+        }
+        try {
+          const dataUri = await compressImageFileToDataUri(file);
+          state.quote.items[targetIdx].customImage = dataUri;
+          renderItemsTable();
+          showToast("Đã cập nhật ảnh sản phẩm", "success");
+        } catch (err) {
+          showToast("Không thể tải ảnh: " + (err && err.message ? err.message : "lỗi tệp"), "error");
+        }
+      });
+    }
 
     // Export, Print, Save, New
     $("btnExportHtml").addEventListener("click", () => exportHtmlFile());
@@ -1140,11 +1307,27 @@
       }
     });
 
-    // Modals
+    // Modals: close button, backdrop click, and Escape key
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => {
         $(btn.dataset.closeModal).classList.remove("open");
       });
+    });
+
+    document.querySelectorAll(".modal-backdrop").forEach((backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) {
+          backdrop.classList.remove("open");
+        }
+      });
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        document.querySelectorAll(".modal-backdrop.open").forEach((modal) => {
+          modal.classList.remove("open");
+        });
+      }
     });
 
     $("btnOpenBulk").addEventListener("click", () => {
@@ -1207,14 +1390,16 @@
 
     $("btnTestScript").addEventListener("click", async () => {
       const url = $("fAppsScriptUrl").value.trim();
-      $("scriptTestResult").textContent = "Đang kiểm tra kết nối...";
+      const resultEl = $("scriptTestResult");
+      resultEl.classList.remove("is-success", "is-error");
+      resultEl.textContent = "Đang kiểm tra kết nối...";
       try {
         const res = await api.testConnection(url);
-        $("scriptTestResult").textContent = `Kết nối thành công! Sheet "${res.spreadsheetName}" — ${res.productCount} sản phẩm.`;
-        $("scriptTestResult").style.color = "#15803d";
+        resultEl.textContent = `Kết nối thành công! Sheet "${res.spreadsheetName}" — ${res.productCount} sản phẩm.`;
+        resultEl.classList.add("is-success");
       } catch (err) {
-        $("scriptTestResult").textContent = `Lỗi kết nối: ${err.message}`;
-        $("scriptTestResult").style.color = "#b91c1c";
+        resultEl.textContent = `Lỗi kết nối: ${err.message}`;
+        resultEl.classList.add("is-error");
       }
     });
 

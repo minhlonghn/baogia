@@ -95,7 +95,7 @@
     const itemRowsHtml = totals.rows.length
       ? totals.rows
           .map((row) => {
-            const imgSrc = row.msp ? getImageUrl(row.msp, imageTemplate) : "";
+            const imgSrc = row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : "");
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             return `
           <tr class="item-row">
