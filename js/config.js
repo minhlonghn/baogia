@@ -22,12 +22,62 @@ window.APP_CONFIG = {
     hieu_luc_ngay: "30",
     ghi_chu: "Giá trên đã bao gồm VAT (8%).",
     pttt_title: "Bằng tiền mặt hoặc chuyển khoản.",
-    pttt_line1: "Thanh Toán Tiền mặt ngay khi nhận hàng.",
-    pttt_line2: "Thanh Toán Chuyển khoản trước khi nhận hàng từ 3-7 ngày.",
-    tk_ten: "Công ty TNHH thương mại và dịch vụ Mai Ngọc Anh",
-    tk_so: "2120555382 tại Ngân hàng TMCP đầu tư và phát triển Việt Nam – Chi nhánh Tây Hồ",
+    pttt_line1: "Thanh toán 100% giá trị đơn hàng trước khi nhận hàng.",
+    pttt_line2: "",
+    tk_ten: "CÔNG TY TNHH MINH LONG I",
+    tk_so: "0281000000426 tại ngân hàng TMCP Ngoại thương Việt Nam",
     dia_diem_giao_hang: "Tại Kho của Khách hàng tại nội thành Hà nội.",
     dia_danh_ky: "Tp.Hà Nội",
     image_url_template: "https://product.minhlong.com/product/{MSP}/avatar.png"
-  }
+  },
+  PAYMENT_PRESETS: [
+    {
+      key: "100",
+      label: "100%",
+      title: "Bằng tiền mặt hoặc chuyển khoản.",
+      line1: "Thanh toán 100% giá trị đơn hàng trước khi nhận hàng.",
+      line2: ""
+    },
+    {
+      key: "50-50",
+      label: "50-50",
+      title: "Bằng tiền mặt hoặc chuyển khoản.",
+      line1: "Thanh toán tạm ứng 50% khi xác nhận đơn hàng, 50% còn lại trước khi giao hàng.",
+      line2: ""
+    },
+    {
+      key: "30-70",
+      label: "30-70",
+      title: "Bằng tiền mặt hoặc chuyển khoản.",
+      line1: "Thanh toán tạm ứng 30% khi xác nhận đơn hàng, 70% còn lại trước khi giao hàng.",
+      line2: ""
+    },
+    {
+      key: "70-30",
+      label: "70-30",
+      title: "Bằng tiền mặt hoặc chuyển khoản.",
+      line1: "Thanh toán tạm ứng 70% khi xác nhận đơn hàng, 30% còn lại trước khi giao hàng.",
+      line2: ""
+    }
+  ],
+  BANK_PRESETS: [
+    {
+      key: "minhlong",
+      label: "Minh Long I (Mặc định)",
+      tkTen: "CÔNG TY TNHH MINH LONG I",
+      tkSo: "0281000000426 tại ngân hàng TMCP Ngoại thương Việt Nam"
+    },
+    {
+      key: "maingocanh",
+      label: "Mai Ngọc Anh",
+      tkTen: "Công ty TNHH thương mại và dịch vụ Mai Ngọc Anh",
+      tkSo: "2120555382 tại Ngân hàng TMCP đầu tư và phát triển Việt Nam – Chi nhánh Tây Hồ"
+    },
+    {
+      key: "qrc",
+      label: "QRC",
+      tkTen: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+      tkSo: "27105227 tại Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
+    }
+  ]
 };

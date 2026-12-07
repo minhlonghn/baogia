@@ -5,21 +5,18 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Tạo Báo Giá Minh Long I — Google Sheets</title>
+  <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css">
+  <link rel="stylesheet" href="./css/styles.css?v=20261207b">
 </head>
 <body>
   <header class="app-header">
     <div class="toolbar-main">
       <div class="brand">
-        <div class="brand-badge" aria-hidden="true">
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3L4.5 17.5a2 2 0 0 0 1.75 2.95h11.5a2 2 0 0 0 1.75-2.95L12 3z"></path>
-            <path d="M12 8.5v7.5"></path>
-            <path d="M8.5 16c2.2 1.2 4.8 1.2 7 0"></path>
-          </svg>
+        <div class="brand-badge">
+          <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo-img">
         </div>
         <div class="brand-text">
           <h1>Báo Giá Minh Long I</h1>
@@ -207,42 +204,84 @@
               </div>
             </div>
 
-            <details class="terms-details">
+            <details class="terms-details" open>
               <summary>
                 <svg class="disclosure-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <polyline points="9 18 15 12 9 6"></polyline>
                 </svg>
-                <span>Tùy chỉnh Ghi chú, Thanh toán &amp; Thông tin chuyển khoản</span>
-                <span class="disclosure-hint">Đã điền sẵn theo mẫu</span>
+                <span>Ghi chú, Phương thức thanh toán, Giao hàng &amp; Số tài khoản</span>
+                <span class="disclosure-hint">Chọn nhanh hoặc sửa trực tiếp</span>
               </summary>
-              <div class="grid-form terms-grid">
-                <div class="field span-2">
-                  <label for="fGhiChu">Ghi chú</label>
-                  <input type="text" id="fGhiChu" class="input">
+              <div class="terms-sections-grid">
+                <!-- 1. Ghi chú -->
+                <div class="terms-subcard">
+                  <div class="terms-subcard-head">
+                    <h3 class="terms-subcard-title">1. Ghi chú</h3>
+                  </div>
+                  <div class="field">
+                    <label for="fGhiChu">Nội dung ghi chú</label>
+                    <input type="text" id="fGhiChu" class="input" placeholder="Giá trên đã bao gồm VAT (8%).">
+                  </div>
                 </div>
-                <div class="field span-2">
-                  <label for="fDiaDiemGiaoHang">Địa điểm giao hàng</label>
-                  <input type="text" id="fDiaDiemGiaoHang" class="input">
+
+                <!-- 2. Địa điểm giao hàng -->
+                <div class="terms-subcard">
+                  <div class="terms-subcard-head">
+                    <h3 class="terms-subcard-title">2. Địa điểm giao hàng</h3>
+                  </div>
+                  <div class="field">
+                    <label for="fDiaDiemGiaoHang">Địa điểm nhận / giao hàng</label>
+                    <input type="text" id="fDiaDiemGiaoHang" class="input" placeholder="Tại Kho của Khách hàng tại nội thành Hà nội.">
+                  </div>
                 </div>
-                <div class="field span-2">
-                  <label for="fPtttTitle">Phương thức thanh toán (tiêu đề)</label>
-                  <input type="text" id="fPtttTitle" class="input">
+
+                <!-- 3. Phương thức thanh toán -->
+                <div class="terms-subcard">
+                  <div class="terms-subcard-head">
+                    <h3 class="terms-subcard-title">3. Phương thức thanh toán</h3>
+                    <div id="ptttPresetGroup" class="preset-pills" role="group" aria-label="Chọn tỷ lệ thanh toán">
+                      <button type="button" class="preset-pill" data-pttt-preset="100">100%</button>
+                      <button type="button" class="preset-pill" data-pttt-preset="50-50">50-50</button>
+                      <button type="button" class="preset-pill" data-pttt-preset="30-70">30-70</button>
+                      <button type="button" class="preset-pill" data-pttt-preset="70-30">70-30</button>
+                    </div>
+                  </div>
+                  <div class="terms-subcard-fields">
+                    <div class="field">
+                      <label for="fPtttTitle">Tiêu đề phương thức</label>
+                      <input type="text" id="fPtttTitle" class="input">
+                    </div>
+                    <div class="field">
+                      <label for="fPtttLine1">Chi tiết thanh toán (dòng 1)</label>
+                      <input type="text" id="fPtttLine1" class="input">
+                    </div>
+                    <div class="field">
+                      <label for="fPtttLine2">Ghi chú thêm thanh toán (dòng 2, tùy chọn)</label>
+                      <input type="text" id="fPtttLine2" class="input" placeholder="Để trống nếu không cần dòng 2">
+                    </div>
+                  </div>
                 </div>
-                <div class="field span-2">
-                  <label for="fPtttLine1">Thanh toán dòng 1</label>
-                  <input type="text" id="fPtttLine1" class="input">
-                </div>
-                <div class="field span-2">
-                  <label for="fPtttLine2">Thanh toán dòng 2</label>
-                  <input type="text" id="fPtttLine2" class="input">
-                </div>
-                <div class="field span-2">
-                  <label for="fTkTen">Tên tài khoản chuyển khoản</label>
-                  <input type="text" id="fTkTen" class="input">
-                </div>
-                <div class="field span-2">
-                  <label for="fTkSo">Số tài khoản &amp; Ngân hàng</label>
-                  <input type="text" id="fTkSo" class="input">
+
+                <!-- 4. Số tài khoản chuyển khoản -->
+                <div class="terms-subcard">
+                  <div class="terms-subcard-head">
+                    <h3 class="terms-subcard-title">4. Số tài khoản chuyển khoản</h3>
+                    <div id="bankPresetGroup" class="preset-pills" role="group" aria-label="Chọn tài khoản nhận thanh toán">
+                      <button type="button" class="preset-pill" data-bank-preset="minhlong">Minh Long I (Mặc định)</button>
+                      <button type="button" class="preset-pill" data-bank-preset="maingocanh">Mai Ngọc Anh</button>
+                      <button type="button" class="preset-pill" data-bank-preset="qrc">QRC</button>
+                    </div>
+                  </div>
+                  <div class="terms-subcard-fields">
+                    <div class="field">
+                      <label for="fTkTen">Tên tài khoản</label>
+                      <input type="text" id="fTkTen" class="input">
+                    </div>
+                    <div class="field">
+                      <label for="fTkSo">Số tài khoản &amp; Ngân hàng</label>
+                      <input type="text" id="fTkSo" class="input">
+                    </div>
+                  </div>
                 </div>
               </div>
             </details>
@@ -600,14 +639,14 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261207"></script>
+  <script src="./js/config.js?v=20261207b"></script>
   <script src="./js/header-asset.js"></script>
   <script src="./js/products-data.js"></script>
   <script src="./js/gas-code.js"></script>
-  <script src="./js/sheets-api.js?v=20261207"></script>
-  <script src="./js/quotation-template.js?v=20261207"></script>
+  <script src="./js/sheets-api.js?v=20261207b"></script>
+  <script src="./js/quotation-template.js?v=20261207b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261207"></script>
-  <script src="./js/app.js?v=20261207"></script>
+  <script src="./js/excel-exporter.js?v=20261207b"></script>
+  <script src="./js/app.js?v=20261207b"></script>
 </body>
 </html>

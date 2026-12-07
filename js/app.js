@@ -254,6 +254,37 @@
     $("fPtttLine2").value = q.ptttLine2 || "";
     $("fTkTen").value = q.tkTen || "";
     $("fTkSo").value = q.tkSo || "";
+    syncPresetHighlights();
+  }
+
+  function syncPresetHighlights() {
+    const line1 = ($("fPtttLine1").value || "").trim();
+    const line2 = ($("fPtttLine2").value || "").trim();
+    const ptttList = Array.isArray(cfg.PAYMENT_PRESETS) ? cfg.PAYMENT_PRESETS : [];
+    document.querySelectorAll("[data-pttt-preset]").forEach((btn) => {
+      const key = btn.dataset.ptttPreset;
+      const preset = ptttList.find((p) => p.key === key);
+      const isMatch = Boolean(
+        preset &&
+        preset.line1.trim() === line1 &&
+        (preset.line2 || "").trim() === line2
+      );
+      btn.classList.toggle("active", isMatch);
+    });
+
+    const tkTen = ($("fTkTen").value || "").trim();
+    const tkSo = ($("fTkSo").value || "").trim();
+    const bankList = Array.isArray(cfg.BANK_PRESETS) ? cfg.BANK_PRESETS : [];
+    document.querySelectorAll("[data-bank-preset]").forEach((btn) => {
+      const key = btn.dataset.bankPreset;
+      const preset = bankList.find((b) => b.key === key);
+      const isMatch = Boolean(
+        preset &&
+        preset.tkTen.trim() === tkTen &&
+        preset.tkSo.trim() === tkSo
+      );
+      btn.classList.toggle("active", isMatch);
+    });
   }
 
   function readFormIntoQuote() {
@@ -999,9 +1030,43 @@
           }
         }
         readFormIntoQuote();
+        if (["fPtttTitle", "fPtttLine1", "fPtttLine2", "fTkTen", "fTkSo"].includes(id)) {
+          syncPresetHighlights();
+        }
         renderTotalsAndPreview();
       });
     });
+
+    const ptttGroup = $("ptttPresetGroup");
+    if (ptttGroup) {
+      ptttGroup.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-pttt-preset]");
+        if (!btn) return;
+        const preset = (cfg.PAYMENT_PRESETS || []).find((p) => p.key === btn.dataset.ptttPreset);
+        if (!preset) return;
+        $("fPtttTitle").value = preset.title;
+        $("fPtttLine1").value = preset.line1;
+        $("fPtttLine2").value = preset.line2 || "";
+        readFormIntoQuote();
+        syncPresetHighlights();
+        renderTotalsAndPreview(true);
+      });
+    }
+
+    const bankGroup = $("bankPresetGroup");
+    if (bankGroup) {
+      bankGroup.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-bank-preset]");
+        if (!btn) return;
+        const preset = (cfg.BANK_PRESETS || []).find((b) => b.key === btn.dataset.bankPreset);
+        if (!preset) return;
+        $("fTkTen").value = preset.tkTen;
+        $("fTkSo").value = preset.tkSo;
+        readFormIntoQuote();
+        syncPresetHighlights();
+        renderTotalsAndPreview(true);
+      });
+    }
 
     $("btnApplyAllDiscount").addEventListener("click", () => {
       const ck = Number($("fGlobalDiscount").value) || 0;
