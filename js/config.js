@@ -42,22 +42,22 @@ window.APP_CONFIG = {
       key: "50-50",
       label: "50-50",
       title: "Bằng tiền mặt hoặc chuyển khoản.",
-      line1: "Thanh toán tạm ứng 50% khi xác nhận đơn hàng, 50% còn lại trước khi giao hàng.",
-      line2: ""
+      line1: "Thanh toán tạm ứng 50% khi xác nhận đơn hàng.",
+      line2: "Thanh toán 50% còn lại sau khi nhận hàng."
     },
     {
       key: "30-70",
       label: "30-70",
       title: "Bằng tiền mặt hoặc chuyển khoản.",
-      line1: "Thanh toán tạm ứng 30% khi xác nhận đơn hàng, 70% còn lại trước khi giao hàng.",
-      line2: ""
+      line1: "Thanh toán tạm ứng 30% khi xác nhận đơn hàng.",
+      line2: "Thanh toán 70% còn lại sau khi nhận hàng."
     },
     {
       key: "70-30",
       label: "70-30",
       title: "Bằng tiền mặt hoặc chuyển khoản.",
-      line1: "Thanh toán tạm ứng 70% khi xác nhận đơn hàng, 30% còn lại trước khi giao hàng.",
-      line2: ""
+      line1: "Thanh toán tạm ứng 70% khi xác nhận đơn hàng.",
+      line2: "Thanh toán 30% còn lại sau khi nhận hàng."
     }
   ],
   BANK_PRESETS: [
