@@ -685,10 +685,10 @@
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             const tongCongCell = row.sl === 0 || row.tongCongCoVat === 0 ? "-" : fmtMoney(row.tongCongCoVat);
             const ckInline = showDiscount && row.ck > 0
-              ? `<div class="c-ck-sub">(-${fmtPercent(row.ck)})</div>`
+              ? `<span class="c-ck-sub">(-${fmtPercent(row.ck)})</span>`
               : "";
             const giaSpInner = row.giaBan > 0
-              ? `<div>${fmtMoney(row.giaBan)}</div>${ckInline}`
+              ? `<span class="c-price-anchor"><span>${fmtMoney(row.giaBan)}</span>${ckInline}</span>`
               : "-";
 
             const priceCells = hasExtraFees
@@ -798,6 +798,14 @@
     .quote-table td {
       padding: 6px 4px;
     }
+    .quote-table .item-row td {
+      padding-top: 13px;
+      padding-bottom: 13px;
+    }
+    .c-price-anchor {
+      position: relative;
+      display: inline-block;
+    }
     .c-center { text-align: center; }
     .c-muted { color: #475569; font-weight: 600; }
     .c-sp {
@@ -820,11 +828,15 @@
       margin: 0 auto;
     }
     .c-ck-sub {
-      font-size: 6.6pt;
+      position: absolute;
+      top: 100%;
+      right: 0;
+      margin-top: 2px;
+      font-size: 6.5pt;
       font-weight: 600;
       color: #153866;
-      line-height: 1.2;
-      margin-top: 1px;
+      line-height: 1.15;
+      white-space: nowrap;
     }
     .c-num {
       text-align: right;
