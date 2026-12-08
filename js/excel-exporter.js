@@ -229,21 +229,20 @@
     const showGiaTui = totals.showGiaTui;
     const hasExtraFees = totals.hasExtraFees;
 
-    // Large HÌNH ẢNH column (width 22), compact SẢN PHẨM column (width 21)
+    // Large HÌNH ẢNH column (width 23), compact SẢN PHẨM column (width 21), inline (-CK%) inside GIÁ SP
     const colDefs = [
       { key: "stt", width: 5 },
       { key: "sp", width: 21 },
-      { key: "img", width: 22 },
+      { key: "img", width: 23 },
       { key: "dvt", width: 6.5 },
-      { key: "giaLe", width: 13 }
+      { key: "giaLe", width: 14 },
+      { key: "giaBan", width: 14.5 }
     ];
-    if (showDiscount) colDefs.push({ key: "ck", width: 8 });
-    colDefs.push({ key: "giaBan", width: 13 });
     if (hasExtraFees) {
       if (showGiaIn) colDefs.push({ key: "giaIn", width: 12 });
       if (showGiaHop) colDefs.push({ key: "giaHop", width: 12 });
       if (showGiaTui) colDefs.push({ key: "giaTui", width: 12 });
-      colDefs.push({ key: "donGia", width: 13 });
+      colDefs.push({ key: "donGia", width: 13.5 });
     }
     colDefs.push(
       { key: "sl", width: 9 },
@@ -256,7 +255,6 @@
     const lastColLetter = colLetter(totalCols);
 
     const idxOf = (k) => colDefs.findIndex((c) => c.key === k) + 1;
-    const colCk = idxOf("ck");
     const colGiaBan = idxOf("giaBan");
     const colDonGia = hasExtraFees ? idxOf("donGia") : colGiaBan;
     const colSl = idxOf("sl");
@@ -298,7 +296,7 @@
       const cLeftLbl = ws.getCell(r, 1);
       cLeftLbl.value = pair[0];
       cLeftLbl.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF334155" } };
-      cLeftLbl.alignment = { horizontal: "left", vertical: "middle" };
+      cLeftLbl.alignment = { horizontal: "right", vertical: "middle" };
 
       const cLeftVal = ws.getCell(r, 3);
       cLeftVal.value = pair[1];
@@ -313,7 +311,7 @@
       const cRightLbl = ws.getCell(r, rightLblCol);
       cRightLbl.value = pair[2];
       cRightLbl.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF334155" } };
-      cRightLbl.alignment = { horizontal: "left", vertical: "middle" };
+      cRightLbl.alignment = { horizontal: "right", vertical: "middle" };
 
       const cRightVal = ws.getCell(r, rightLblCol + 1);
       cRightVal.value = pair[3];
@@ -373,14 +371,11 @@
         [2, "SẢN PHẨM"],
         [3, "HÌNH ẢNH"],
         [4, "ĐVT"],
-        [5, "GIÁ\nBÁN LẺ"]
-      ];
-      if (showDiscount) topRowspans.push([colCk, "% CK"]);
-      topRowspans.push(
+        [5, "GIÁ BÁN LẺ\n(+VAT)"],
         [colSl, "SỐ\nLƯỢNG"],
         [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
         [colTongCong, "TỔNG CỘNG\n(+VAT)"]
-      );
+      ];
 
       topRowspans.forEach(([c, label]) => {
         ws.mergeCells(hRow1, c, hRow2, c);
@@ -390,7 +385,7 @@
 
       ws.mergeCells(hRow1, colGiaBan, hRow1, colDonGia);
       for (let c = colGiaBan; c <= colDonGia; c++) {
-        styleHeaderCell(ws.getCell(hRow1, c), c === colGiaBan ? "GIÁ BÁN" : undefined, NAVY_HEX);
+        styleHeaderCell(ws.getCell(hRow1, c), c === colGiaBan ? "GIÁ BÁN (-VAT)" : undefined, NAVY_HEX);
       }
 
       styleHeaderCell(ws.getCell(hRow2, colGiaBan), "GIÁ SP", SUB_NAVY_HEX);
@@ -409,15 +404,12 @@
         [2, "SẢN PHẨM"],
         [3, "HÌNH ẢNH"],
         [4, "ĐVT"],
-        [5, "GIÁ\nBÁN LẺ"]
-      ];
-      if (showDiscount) singleHeaders.push([colCk, "% CK"]);
-      singleHeaders.push(
-        [colGiaBan, "GIÁ BÁN"],
+        [5, "GIÁ BÁN LẺ\n(+VAT)"],
+        [colGiaBan, "GIÁ BÁN\n(-VAT)"],
         [colSl, "SỐ\nLƯỢNG"],
         [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
         [colTongCong, "TỔNG CỘNG\n(+VAT)"]
-      );
+      ];
       singleHeaders.forEach(([c, label]) => styleHeaderCell(ws.getCell(hRow, c), label, NAVY_HEX));
       firstItemRow = 18;
     }
@@ -490,20 +482,14 @@
         cGiaLe.font = { name: FONT_NAME, size: 8.5 };
         cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
 
-        if (showDiscount) {
-          const ckVal = Number(row.ck) || 0;
-          const cCk = ws.getCell(r, colCk);
-          cCk.value = ckVal / 100;
-          cCk.numFmt = Number.isInteger(ckVal) ? "0%" : "0.0%";
-          cCk.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
-          cCk.alignment = { horizontal: "center", vertical: "middle" };
-        }
-
+        const ckVal = Number(Number(row.ck || 0).toFixed(2));
         const cGiaBan = ws.getCell(r, colGiaBan);
         cGiaBan.value = Number(row.giaBan) || 0;
-        cGiaBan.numFmt = '#,##0;-#,##0;"-"';
+        cGiaBan.numFmt = showDiscount && ckVal > 0
+          ? `#,##0" (-${ckVal}%)";-#,##0;"-"`
+          : '#,##0;-#,##0;"-"';
         cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: !hasExtraFees };
-        cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
+        cGiaBan.alignment = { horizontal: "right", vertical: "middle", wrapText: true };
 
         if (hasExtraFees) {
           let fCol = colGiaBan + 1;
@@ -868,7 +854,7 @@
       const cLeftLbl = ws.getCell(r, 1);
       cLeftLbl.value = pair[0];
       cLeftLbl.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF334155" } };
-      cLeftLbl.alignment = { horizontal: "left", vertical: "middle" };
+      cLeftLbl.alignment = { horizontal: "right", vertical: "middle" };
 
       const cLeftVal = ws.getCell(r, 3);
       cLeftVal.value = pair[1];
@@ -883,7 +869,7 @@
       const cRightLbl = ws.getCell(r, 8);
       cRightLbl.value = pair[2];
       cRightLbl.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF334155" } };
-      cRightLbl.alignment = { horizontal: "left", vertical: "middle" };
+      cRightLbl.alignment = { horizontal: "right", vertical: "middle" };
 
       const cRightVal = ws.getCell(r, 9);
       cRightVal.value = pair[3];

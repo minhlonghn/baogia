@@ -340,28 +340,39 @@
       vertical-align: middle;
     }
     .info-label {
-      width: 108px;
+      width: 96px;
       white-space: nowrap;
       font-weight: 600;
       color: #334155;
-    }
-    .info-val {
-      color: #0F172A;
-      font-weight: 500;
-    }
-    .info-val-strong {
-      color: #153866;
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-    .info-divider {
-      border-left: 0.75pt solid #CBD5E1;
+      padding: 4.5px 4px 4.5px 10px !important;
     }
     .info-label-right {
       width: 78px;
       white-space: nowrap;
       font-weight: 600;
       color: #334155;
+      padding: 4.5px 4px 4.5px 10px !important;
+    }
+    .lbl-flex {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 4px;
+      width: 100%;
+    }
+    .info-val {
+      color: #0F172A;
+      font-weight: 500;
+      padding-left: 3px !important;
+    }
+    .info-val-strong {
+      color: #153866;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      padding-left: 3px !important;
+    }
+    .info-divider {
+      border-left: 0.75pt solid #CBD5E1;
     }
     .greeting {
       font-size: 8.4pt;
@@ -554,65 +565,61 @@
     const extraFeeCount = totals.extraFeeCount;
     const hasExtraFees = totals.hasExtraFees;
 
-    // Price group columns: if extra fees exist -> [GIÁ SP] + active fees + [ĐƠN GIÁ]; otherwise single [GIÁ BÁN]
+    // Price group columns: if extra fees exist -> [GIÁ SP] + active fees + [ĐƠN GIÁ]; otherwise single [GIÁ BÁN (-VAT)]
     const priceSubColCount = hasExtraFees ? extraFeeCount + 2 : 1;
-    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, GIÁ BÁN LẺ, [CK], priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
-    const totalCols = 5 + (showDiscount ? 1 : 0) + priceSubColCount + 3;
+    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, GIÁ BÁN LẺ (+VAT), priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
+    const totalCols = 5 + priceSubColCount + 3;
     const summaryLabelColspan = totalCols - 2;
 
     // Dynamic geometry: keep HÌNH ẢNH large & prominent, SẢN PHẨM compact & balanced
-    let imgColW = 158;
-    let imgMaxW = 146;
-    let imgMaxH = 120;
-    let numColW = 58;
-    let feeColW = 48;
-    let ckColW = 36;
+    let imgColW = 178;
+    let imgMaxW = 164;
+    let imgMaxH = 126;
+    let numColW = 64;
+    let feeColW = 50;
     let slColW = 48;
-    let ttColW = 74;
-    let tcColW = 78;
+    let ttColW = 76;
+    let tcColW = 80;
     let sttColW = 29;
-    let dvtColW = 31;
-    let tblFontPt = "7.5pt";
+    let dvtColW = 32;
+    let tblFontPt = "7.6pt";
 
     if (extraFeeCount === 1) {
-      imgColW = 132;
-      imgMaxW = 122;
-      imgMaxH = 106;
-      numColW = 53;
-      feeColW = 47;
-      ckColW = 34;
-      slColW = 47;
-      ttColW = 71;
-      tcColW = 75;
+      imgColW = 152;
+      imgMaxW = 140;
+      imgMaxH = 114;
+      numColW = 58;
+      feeColW = 50;
+      slColW = 48;
+      ttColW = 73;
+      tcColW = 77;
       sttColW = 29;
       dvtColW = 31;
-      tblFontPt = "7.2pt";
+      tblFontPt = "7.4pt";
     } else if (extraFeeCount === 2) {
-      imgColW = 116;
-      imgMaxW = 108;
-      imgMaxH = 96;
-      numColW = 50;
-      feeColW = 44;
-      ckColW = 32;
-      slColW = 45;
-      ttColW = 68;
-      tcColW = 72;
+      imgColW = 132;
+      imgMaxW = 122;
+      imgMaxH = 104;
+      numColW = 55;
+      feeColW = 47;
+      slColW = 46;
+      ttColW = 70;
+      tcColW = 74;
       sttColW = 28;
       dvtColW = 30;
-      tblFontPt = "7pt";
+      tblFontPt = "7.2pt";
     } else if (extraFeeCount >= 3) {
-      imgColW = 104;
-      imgMaxW = 96;
-      imgMaxH = 88;
-      numColW = 48;
-      feeColW = 42;
-      ckColW = 31;
-      slColW = 43;
-      ttColW = 65;
-      tcColW = 69;
+      imgColW = 116;
+      imgMaxW = 108;
+      imgMaxH = 94;
+      numColW = 52;
+      feeColW = 45;
+      slColW = 44;
+      ttColW = 67;
+      tcColW = 71;
       sttColW = 27;
       dvtColW = 29;
-      tblFontPt = "6.8pt";
+      tblFontPt = "7pt";
     }
 
     const colgroupHtml = `
@@ -621,8 +628,8 @@
         <col>
         <col style="width:${imgColW}px;">
         <col style="width:${dvtColW}px;">
-        <col style="width:${numColW}px;">${showDiscount ? `\n        <col style="width:${ckColW}px;">` : ""}
-        <col style="width:${numColW}px;">${
+        <col style="width:${numColW}px;">
+        <col style="width:${numColW + 4}px;">${
           hasExtraFees
             ? `${showGiaIn ? `\n        <col style="width:${feeColW}px;">` : ""}${
                 showGiaHop ? `\n        <col style="width:${feeColW}px;">` : ""
@@ -642,8 +649,8 @@
           <th rowspan="2">SẢN PHẨM</th>
           <th rowspan="2">HÌNH ẢNH</th>
           <th rowspan="2">ĐVT</th>
-          <th rowspan="2">GIÁ<br>BÁN LẺ</th>${showDiscount ? '\n          <th rowspan="2">% CK</th>' : ""}
-          <th colspan="${priceSubColCount}">GIÁ BÁN</th>
+          <th rowspan="2">GIÁ BÁN LẺ<br>(+VAT)</th>
+          <th colspan="${priceSubColCount}">GIÁ BÁN (-VAT)</th>
           <th rowspan="2">SỐ<br>LƯỢNG</th>
           <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>
           <th rowspan="2">TỔNG CỘNG<br>(+VAT)</th>
@@ -661,8 +668,8 @@
           <th>SẢN PHẨM</th>
           <th>HÌNH ẢNH</th>
           <th>ĐVT</th>
-          <th>GIÁ<br>BÁN LẺ</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
-          <th>GIÁ BÁN</th>
+          <th>GIÁ BÁN LẺ<br>(+VAT)</th>
+          <th>GIÁ BÁN<br>(-VAT)</th>
           <th>SỐ<br>LƯỢNG</th>
           <th>THÀNH TIỀN<br>(-VAT)</th>
           <th>TỔNG CỘNG<br>(+VAT)</th>
@@ -677,10 +684,16 @@
               : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             const tongCongCell = row.sl === 0 || row.tongCongCoVat === 0 ? "-" : fmtMoney(row.tongCongCoVat);
-            const ckCell = showDiscount ? `\n            <td class="c-ck">${fmtPercent(row.ck)}</td>` : "";
+            const ckInline = showDiscount && row.ck > 0
+              ? `<div class="c-ck-sub">(-${fmtPercent(row.ck)})</div>`
+              : "";
+            const giaSpInner = row.giaBan > 0
+              ? `<div>${fmtMoney(row.giaBan)}</div>${ckInline}`
+              : "-";
+
             const priceCells = hasExtraFees
               ? `
-            <td class="c-num">${row.giaBan > 0 ? fmtMoney(row.giaBan) : "-"}</td>${
+            <td class="c-num">${giaSpInner}</td>${
                 showGiaIn ? `\n            <td class="c-num">${row.giaIn > 0 ? fmtMoney(row.giaIn) : "-"}</td>` : ""
               }${
                 showGiaHop ? `\n            <td class="c-num">${row.giaHop > 0 ? fmtMoney(row.giaHop) : "-"}</td>` : ""
@@ -688,7 +701,7 @@
                 showGiaTui ? `\n            <td class="c-num">${row.giaTui > 0 ? fmtMoney(row.giaTui) : "-"}</td>` : ""
               }
             <td class="c-num c-strong">${row.donGiaB2b > 0 ? fmtMoney(row.donGiaB2b) : "-"}</td>`
-              : `\n            <td class="c-num c-strong">${row.giaBan > 0 ? fmtMoney(row.giaBan) : "-"}</td>`;
+              : `\n            <td class="c-num c-strong">${giaSpInner}</td>`;
 
             return `
           <tr class="item-row">
@@ -700,7 +713,7 @@
                 : ""
             }</td>
             <td class="c-center">${escapeHtml(row.dvt)}</td>
-            <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>${ckCell}${priceCells}
+            <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>${priceCells}
             <td class="c-center c-strong">${fmtInt(row.sl)}</td>
             <td class="c-num">${thanhTienCell}</td>
             <td class="c-num c-grand-cell">${tongCongCell}</td>
@@ -806,11 +819,12 @@
       display: block;
       margin: 0 auto;
     }
-    .c-ck {
-      text-align: center;
+    .c-ck-sub {
+      font-size: 6.6pt;
       font-weight: 600;
       color: #153866;
-      white-space: nowrap;
+      line-height: 1.2;
+      margin-top: 1px;
     }
     .c-num {
       text-align: right;
@@ -838,27 +852,27 @@
     <div class="info-card">
       <table class="info-box">
         <tr>
-          <td class="info-label">Số báo giá:</td>
-          <td class="info-val-strong" style="width: 43%;">${escapeHtml(quote.soBg)}</td>
-          <td class="info-label-right info-divider">QLKH:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Số báo giá</span><span>:</span></span></td>
+          <td class="info-val-strong" style="width: 44%;">${escapeHtml(quote.soBg)}</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>QLKH</span><span>:</span></span></td>
           <td class="info-val"><strong>${escapeHtml(quote.tenNvkd)}</strong></td>
         </tr>
         <tr>
-          <td class="info-label">Khách hàng:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Khách hàng</span><span>:</span></span></td>
           <td class="info-val"><strong>${escapeHtml(quote.tenKhachHang)}</strong></td>
-          <td class="info-label-right info-divider">Điện thoại:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Điện thoại</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.telNvkd)}</td>
         </tr>
         <tr>
-          <td class="info-label">Người liên hệ:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Người liên hệ</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(contactWithTel)}</td>
-          <td class="info-label-right info-divider">Email:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Email</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.emailNvkd)}</td>
         </tr>
         <tr>
-          <td class="info-label">Địa chỉ:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Địa chỉ</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.diaChi)}</td>
-          <td class="info-label-right info-divider">Ngày lập:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Ngày lập</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(dateText)}</td>
         </tr>
       </table>
@@ -1066,27 +1080,27 @@
     <div class="info-card">
       <table class="info-box">
         <tr>
-          <td class="info-label">Số báo giá:</td>
-          <td class="info-val-strong" style="width: 43%;">${escapeHtml(quote.soBg)}</td>
-          <td class="info-label-right info-divider">Ngày lập:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Số báo giá</span><span>:</span></span></td>
+          <td class="info-val-strong" style="width: 44%;">${escapeHtml(quote.soBg)}</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Ngày lập</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(dateText)}</td>
         </tr>
         <tr>
-          <td class="info-label">Khách hàng:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Khách hàng</span><span>:</span></span></td>
           <td class="info-val"><strong>${escapeHtml(quote.tenKhachHang)}</strong></td>
-          <td class="info-label-right info-divider">Tên NVKD:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Tên NVKD</span><span>:</span></span></td>
           <td class="info-val"><strong>${escapeHtml(quote.tenNvkd)}</strong></td>
         </tr>
         <tr>
-          <td class="info-label">Địa chỉ:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Địa chỉ</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.diaChi)}</td>
-          <td class="info-label-right info-divider">Điện thoại:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Điện thoại</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.telNvkd)}</td>
         </tr>
         <tr>
-          <td class="info-label">Người liên hệ:</td>
+          <td class="info-label"><span class="lbl-flex"><span>Người liên hệ</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(contactWithTel)}</td>
-          <td class="info-label-right info-divider">Email:</td>
+          <td class="info-label-right info-divider"><span class="lbl-flex"><span>Email</span><span>:</span></span></td>
           <td class="info-val">${escapeHtml(quote.emailNvkd)}</td>
         </tr>
       </table>
