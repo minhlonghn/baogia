@@ -458,7 +458,7 @@
         return true;
       }
       state.quote = JSON.parse(JSON.stringify(quoteOverride));
-      state.lastSavedSignature = buildSignature(state.quote);
+      state.lastSavedSignature = buildSignature(quoteOverride);
       fillFormFromQuote();
       renderItemsTable();
       const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
@@ -835,12 +835,72 @@
     return `${datePart}_BAO_GIA_${rawCustomer || "MINHLONG"}`;
   }
 
+  function computeQuoteFingerprint(q) {
+    if (!q) return "";
+    return JSON.stringify({
+      soBg: String(q.soBg || "").trim(),
+      ngayBg: String(q.ngayBg || ""),
+      hieuLucDen: String(q.hieuLucDen || ""),
+      vatPercent: Number(q.vatPercent != null ? q.vatPercent : 8),
+      hideDiscount: Boolean(q.hideDiscount),
+      tenKhachHang: String(q.tenKhachHang || "").trim(),
+      nguoiLienHe: String(q.nguoiLienHe || "").trim(),
+      telKh: String(q.telKh || "").trim(),
+      diaChi: String(q.diaChi || "").trim(),
+      tenNvkd: String(q.tenNvkd || "").trim(),
+      telNvkd: String(q.telNvkd || "").trim(),
+      emailNvkd: String(q.emailNvkd || "").trim(),
+      chietKhauMacDinh: Number(q.chietKhauMacDinh || 0),
+      diaDanhKy: String(q.diaDanhKy || "").trim(),
+      ghiChu: String(q.ghiChu || "").trim(),
+      diaDiemGiaoHang: String(q.diaDiemGiaoHang || "").trim(),
+      ptttTitle: String(q.ptttTitle || "").trim(),
+      ptttLine1: String(q.ptttLine1 || "").trim(),
+      ptttLine2: String(q.ptttLine2 || "").trim(),
+      tkTen: String(q.tkTen || "").trim(),
+      tkSo: String(q.tkSo || "").trim(),
+      items: (Array.isArray(q.items) ? q.items : []).map((it) => ({
+        msp: String(it.msp || "").trim(),
+        ten: String(it.ten || "").trim(),
+        bo: String(it.bo || "").trim(),
+        hoaVan: String(it.hoaVan || "").trim(),
+        dvt: String(it.dvt || "").trim(),
+        sl: Number(it.sl || 0),
+        giaLe: Number(it.giaLe || 0),
+        ck: Number(it.ck || 0),
+        giaBan: Number(it.giaBan || 0),
+        customImage: String(it.customImage || "")
+      }))
+    });
+  }
+
   function buildSignature(q) {
     return {
       id: q.id,
-      soBg: String(q.soBg || "").trim().toUpperCase(),
-      tenKhachHang: String(q.tenKhachHang || "").trim().toUpperCase()
+      fingerprint: computeQuoteFingerprint(q)
     };
+  }
+
+  function prepareQuoteVersionForSave() {
+    const currFp = computeQuoteFingerprint(state.quote);
+    const prevSig = state.lastSavedSignature;
+    const existingSaved = state.quotes.find((x) => x.id === state.quote.id);
+    const prevFp =
+      prevSig && prevSig.id === state.quote.id
+        ? prevSig.fingerprint
+        : existingSaved
+          ? computeQuoteFingerprint(existingSaved.payload || existingSaved)
+          : null;
+
+    if (prevFp !== null) {
+      if (currFp === prevFp) {
+        return { shouldSave: false, unchanged: true, branchedNew: false };
+      }
+      // Báo giá cũ đã được chỉnh sửa -> cấp ID mới để lưu thêm 1 bản mới, giữ nguyên bản cũ
+      state.quote.id = newQuoteId();
+      return { shouldSave: true, unchanged: false, branchedNew: true };
+    }
+    return { shouldSave: true, unchanged: false, branchedNew: false };
   }
 
   async function autoSaveCurrentQuote(quoteOverride) {
@@ -849,24 +909,13 @@
       return { skipped: true };
     }
 
-    // Nếu người dùng đổi tên khách hàng hoặc số BG trên cùng form vừa xuất trước đó
-    // mà chưa bấm "+ Báo giá mới", tự cấp ID mới để không ghi đè báo giá cũ.
-    const prevSig = state.lastSavedSignature;
-    if (prevSig && prevSig.id === state.quote.id) {
-      const nextCust = String(state.quote.tenKhachHang || "").trim().toUpperCase();
-      const nextSoBg = String(state.quote.soBg || "").trim().toUpperCase();
-      const custChanged = Boolean(prevSig.tenKhachHang) && Boolean(nextCust) && prevSig.tenKhachHang !== nextCust;
-      const soBgChanged = Boolean(prevSig.soBg) && Boolean(nextSoBg) && prevSig.soBg !== nextSoBg;
-      if (custChanged || soBgChanged) {
-        state.quote.id = newQuoteId();
-      }
-    }
-
     const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent);
     state.quote.tongSl = totals.totalQty;
     state.quote.tongTruocVat = totals.subtotal;
     state.quote.tienVat = totals.vatAmount;
     state.quote.tongThanhToan = totals.grandTotal;
+
+    const versionCheck = prepareQuoteVersionForSave();
     saveDraftLocal();
 
     if (state.quote.tenNvkd && String(state.quote.tenNvkd).trim()) {
@@ -877,6 +926,10 @@
       });
     }
 
+    if (!versionCheck.shouldSave) {
+      return { skipped: true, unchanged: true };
+    }
+
     try {
       const res = await api.saveQuote(state.quote);
       state.lastSavedSignature = buildSignature(state.quote);
@@ -884,7 +937,11 @@
         state.quotes = res.quotes;
         renderHistoryTable();
       }
-      return { saved: true, synced: Boolean(res && res.synced) };
+      return {
+        saved: true,
+        synced: Boolean(res && res.synced),
+        branchedNew: Boolean(versionCheck.branchedNew || (res && res.createdNew))
+      };
     } catch (err) {
       return { saved: false, error: err && err.message ? err.message : String(err) };
     }
@@ -893,6 +950,9 @@
   function formatAutoSaveSuffix(saveRes) {
     if (!saveRes || saveRes.skipped) return "";
     if (saveRes.saved) {
+      if (saveRes.branchedNew) {
+        return saveRes.synced ? " & đã lưu thêm bản mới lên Google Sheets" : " & đã lưu thêm bản mới vào lịch sử";
+      }
       return saveRes.synced ? " & đã tự lưu lên Google Sheets" : " & đã tự lưu vào lịch sử";
     }
     return ` (chưa lưu được: ${saveRes.error || "lỗi kết nối"})`;
@@ -1010,7 +1070,9 @@
       if (!saveRes || saveRes.skipped) return;
       if (saveRes.saved) {
         showToast(
-          saveRes.synced ? "Đã tự lưu báo giá lên Google Sheets!" : "Đã tự lưu báo giá vào lịch sử!",
+          saveRes.branchedNew
+            ? (saveRes.synced ? "Đã tự lưu thành 1 bản báo giá mới trên Google Sheets!" : "Đã tự lưu thành 1 bản báo giá mới vào lịch sử!")
+            : (saveRes.synced ? "Đã tự lưu báo giá lên Google Sheets!" : "Đã tự lưu báo giá vào lịch sử!"),
           "success"
         );
       } else {
@@ -1200,6 +1262,10 @@
         draft = null;
       }
       state.quote = draft && Array.isArray(draft.items) ? draft : createEmptyQuote(state.settings);
+      const matchedExisting = state.quotes.find((x) => x.id === state.quote.id);
+      if (matchedExisting) {
+        state.lastSavedSignature = buildSignature(matchedExisting.payload || matchedExisting);
+      }
       const rememberedRep = loadActiveRep();
       if (!state.quote.tenNvkd && rememberedRep && rememberedRep.ten) {
         state.quote.tenNvkd = rememberedRep.ten;
@@ -1654,6 +1720,12 @@
     $("btnSaveQuote").addEventListener("click", async () => {
       readFormIntoQuote();
       renderTotalsAndPreview(true);
+      const versionCheck = prepareQuoteVersionForSave();
+      if (!versionCheck.shouldSave) {
+        showToast("Báo giá chưa có thay đổi so với bản đã lưu");
+        return;
+      }
+      saveDraftLocal();
       const btn = $("btnSaveQuote");
       btn.disabled = true;
       try {
@@ -1663,10 +1735,11 @@
           state.quotes = res.quotes;
           renderHistoryTable();
         }
+        const isBranched = Boolean(versionCheck.branchedNew || (res && res.createdNew));
         showToast(
           res.synced
-            ? "Đã lưu báo giá lên Google Sheets!"
-            : "Đã lưu báo giá thành công (kết nối Apps Script để đồng bộ Google Sheets)",
+            ? (isBranched ? "Đã lưu thành 1 bản báo giá mới trên Google Sheets!" : "Đã lưu báo giá lên Google Sheets!")
+            : (isBranched ? "Đã lưu thành 1 bản báo giá mới trong lịch sử!" : "Đã lưu báo giá thành công!"),
           "success"
         );
       } catch (err) {
@@ -1954,7 +2027,7 @@
         fillFormFromQuote();
         renderItemsTable();
         document.querySelector('.tab-btn[data-tab="editor"]').click();
-        showToast(`Đã mở báo giá ${record.soBg}`);
+        showToast(`Đã mở báo giá ${record.soBg} (khi chỉnh sửa sẽ lưu thành bản mới)`);
       } else if (act === "dup") {
         const copy = JSON.parse(JSON.stringify(record.payload || record));
         copy.id = newQuoteId();

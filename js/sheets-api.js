@@ -155,7 +155,7 @@
     return await res.json();
   }
 
-  async function fetchAppsScript(url, params) {
+  async function fetchAppsScriptOnce(url, params) {
     const target = new URL(url);
     Object.entries(params || {}).forEach(([k, v]) => target.searchParams.set(k, v));
     const res = await fetch(target.toString(), { method: "GET", redirect: "follow" });
@@ -165,7 +165,19 @@
     return data;
   }
 
-  async function postAppsScript(url, payload) {
+  async function fetchAppsScript(url, params) {
+    try {
+      return await fetchAppsScriptOnce(url, params);
+    } catch (err) {
+      const backup = (cfg.BACKUP_APPS_SCRIPT_URL || "").trim();
+      if (backup && backup !== url && url === (cfg.DEFAULT_APPS_SCRIPT_URL || "").trim()) {
+        return await fetchAppsScriptOnce(backup, params);
+      }
+      throw err;
+    }
+  }
+
+  async function postAppsScriptOnce(url, payload) {
     const res = await fetch(url, {
       method: "POST",
       headers: { "Content-Type": "text/plain;charset=utf-8" },
@@ -176,6 +188,18 @@
     const data = await res.json();
     if (!data.ok) throw new Error(data.error || "Apps Script trả về lỗi");
     return data;
+  }
+
+  async function postAppsScript(url, payload) {
+    try {
+      return await postAppsScriptOnce(url, payload);
+    } catch (err) {
+      const backup = (cfg.BACKUP_APPS_SCRIPT_URL || "").trim();
+      if (backup && backup !== url && url === (cfg.DEFAULT_APPS_SCRIPT_URL || "").trim()) {
+        return await postAppsScriptOnce(backup, payload);
+      }
+      throw err;
+    }
   }
 
   async function bootstrap() {
@@ -293,10 +317,37 @@
     return readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
   }
 
+  function normalizeQuotePayload(q) {
+    if (!q || typeof q !== "object") return "";
+    const copy = JSON.parse(JSON.stringify(q));
+    delete copy.id;
+    delete copy.updatedAt;
+    return JSON.stringify(copy);
+  }
+
+  function mintId() {
+    if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+    return "bg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
+  }
+
   async function saveQuote(quoteObj) {
+    const localQuotes = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
+    const existingIdx = localQuotes.findIndex((q) => q.id === quoteObj.id);
+    let createdNew = false;
+
+    if (existingIdx >= 0) {
+      const oldPayload = localQuotes[existingIdx].payload || localQuotes[existingIdx];
+      const unchanged = normalizeQuotePayload(oldPayload) === normalizeQuotePayload(quoteObj);
+      if (!unchanged) {
+        // Không bao giờ ghi đè bản cũ khi đã chỉnh sửa: cấp ID mới để lưu thành bản mới
+        quoteObj.id = mintId();
+        createdNew = true;
+      }
+    }
+
     const nowIso = new Date().toISOString();
-    const record = {
-      id: quoteObj.id,
+    const buildRecord = (idVal) => ({
+      id: idVal,
       soBg: quoteObj.soBg,
       ngayBg: quoteObj.ngayBg,
       tenKhachHang: quoteObj.tenKhachHang,
@@ -312,30 +363,44 @@
       tongTruocVat: quoteObj.tongTruocVat,
       tienVat: quoteObj.tienVat,
       tongThanhToan: quoteObj.tongThanhToan,
-      payload: quoteObj,
+      payload: JSON.parse(JSON.stringify(quoteObj)),
       updatedAt: nowIso
-    };
-
-    const localQuotes = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
-    const idx = localQuotes.findIndex((q) => q.id === record.id);
-    if (idx >= 0) localQuotes[idx] = record;
-    else localQuotes.unshift(record);
-    writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, localQuotes);
+    });
 
     const scriptUrl = getAppsScriptUrl();
     if (scriptUrl) {
-      await postAppsScript(scriptUrl, { action: "saveQuote", quote: quoteObj });
+      const remoteRes = await postAppsScript(scriptUrl, { action: "saveQuote", quote: quoteObj });
+      if (remoteRes && remoteRes.id && remoteRes.id !== quoteObj.id) {
+        quoteObj.id = remoteRes.id;
+        createdNew = true;
+      } else if (remoteRes && remoteRes.createdNew) {
+        createdNew = true;
+      }
+      const rec = buildRecord(quoteObj.id);
+      const afterIdx = localQuotes.findIndex((q) => q.id === rec.id);
+      if (afterIdx < 0) {
+        localQuotes.unshift(rec);
+        writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, localQuotes);
+      }
       if (isAdminLoggedIn()) {
         const quotes = await fetchAdminQuotes();
-        return { synced: true, quotes };
+        return { synced: true, quotes, id: quoteObj.id, createdNew };
       }
       const quotes = await fetchPublicQuotes();
-      return { synced: true, quotes };
+      return { synced: true, quotes, id: quoteObj.id, createdNew };
     }
 
+    const rec = buildRecord(quoteObj.id);
+    const idx = localQuotes.findIndex((q) => q.id === rec.id);
+    if (idx < 0) {
+      localQuotes.unshift(rec);
+      writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, localQuotes);
+    }
     return {
       synced: false,
-      quotes: isAdminLoggedIn() ? localQuotes : filterPublicQuotes(localQuotes)
+      quotes: isAdminLoggedIn() ? localQuotes : filterPublicQuotes(localQuotes),
+      id: quoteObj.id,
+      createdNew
     };
   }
 

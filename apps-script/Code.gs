@@ -194,8 +194,8 @@ function doPost(e) {
     }
 
     if (action === "saveQuote") {
-      var id = saveQuote_(ss, body.quote || {});
-      return jsonResponse_({ ok: true, id: id });
+      var saveRes = saveQuote_(ss, body.quote || {});
+      return jsonResponse_({ ok: true, id: saveRes.id, createdNew: saveRes.createdNew });
     }
 
     if (action === "deleteQuote") {
@@ -326,10 +326,45 @@ function readQuotes_(ss) {
   return quotes;
 }
 
+function normalizeQuoteForCompare_(q) {
+  if (!q || typeof q !== "object") return "";
+  var copy = JSON.parse(JSON.stringify(q));
+  delete copy.id;
+  delete copy.updatedAt;
+  return JSON.stringify(copy);
+}
+
 function saveQuote_(ss, q) {
   var sheet = ss.getSheetByName("LichSuBaoGia");
   if (!sheet) throw new Error("Không tìm thấy sheet LichSuBaoGia");
-  var id = String(q.id || Utilities.getUuid());
+  var requestedId = String(q.id || "").trim();
+  var id = requestedId || Utilities.getUuid();
+  var createdNew = !requestedId;
+
+  var lastRow = sheet.getLastRow();
+  if (requestedId && lastRow >= 2) {
+    var existingRows = sheet.getRange(2, 1, lastRow - 1, 17).getDisplayValues();
+    for (var i = 0; i < existingRows.length; i++) {
+      if (String(existingRows[i][0] || "").trim() === requestedId) {
+        var oldPayload = null;
+        try {
+          oldPayload = existingRows[i][16] ? JSON.parse(existingRows[i][16]) : null;
+        } catch (err) {
+          oldPayload = null;
+        }
+        if (oldPayload && normalizeQuoteForCompare_(oldPayload) === normalizeQuoteForCompare_(q)) {
+          // Nội dung không thay đổi: giữ nguyên bản cũ, không ghi đè và không nhân đôi
+          return { id: requestedId, createdNew: false };
+        }
+        // Đã chỉnh sửa trên báo giá cũ: cấp ID mới để lưu thành 1 bản mới, tuyệt đối không sửa bản cũ
+        id = Utilities.getUuid();
+        createdNew = true;
+        break;
+      }
+    }
+  }
+
+  q.id = id;
   var nowIso = new Date().toISOString();
   var payloadStr = JSON.stringify(q);
 
@@ -354,18 +389,8 @@ function saveQuote_(ss, q) {
     nowIso
   ];
 
-  var lastRow = sheet.getLastRow();
-  if (lastRow >= 2) {
-    var ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
-    for (var i = 0; i < ids.length; i++) {
-      if (String(ids[i][0] || "").trim() === id) {
-        sheet.getRange(i + 2, 1, 1, rowValues.length).setValues([rowValues]);
-        return id;
-      }
-    }
-  }
   sheet.appendRow(rowValues);
-  return id;
+  return { id: id, createdNew: createdNew };
 }
 
 function deleteQuote_(ss, id) {
