@@ -156,12 +156,12 @@
       });
     });
 
-    const hasGiaIn = rows.some((r) => r.giaIn > 0);
-    const hasGiaHop = rows.some((r) => r.giaHop > 0);
-    const hasGiaTui = rows.some((r) => r.giaTui > 0);
-    const showGiaIn = isB2b && (hasGiaIn || (!hasGiaHop && !hasGiaTui));
-    const showGiaHop = isB2b && hasGiaHop;
-    const showGiaTui = isB2b && hasGiaTui;
+    // Strict auto-hide: only display add-on fee columns that actually have a price > 0
+    const showGiaIn = isB2b && rows.some((r) => r.giaIn > 0);
+    const showGiaHop = isB2b && rows.some((r) => r.giaHop > 0);
+    const showGiaTui = isB2b && rows.some((r) => r.giaTui > 0);
+    const extraFeeCount = (showGiaIn ? 1 : 0) + (showGiaHop ? 1 : 0) + (showGiaTui ? 1 : 0);
+    const hasExtraFees = extraFeeCount > 0;
 
     const shippingFee = isB2b ? Math.max(0, Math.round(Number(opts.phiVanChuyen) || 0)) : 0;
     const subtotal = itemsSubtotal + shippingFee;
@@ -180,23 +180,366 @@
       grandTotal,
       showGiaIn,
       showGiaHop,
-      showGiaTui
+      showGiaTui,
+      extraFeeCount,
+      hasExtraFees
     };
   }
 
-  function renderMultilineNotesHtml(text, italic) {
+  function renderMultilineNotesHtml(text) {
     const lines = String(text || "")
       .split(/\r?\n/)
       .map((l) => l.trim())
       .filter(Boolean);
     if (!lines.length) return "";
     return lines
-      .map((line) => `<div class="indent">${italic ? `<em>${escapeHtml(line)}</em>` : escapeHtml(line)}</div>`)
-      .join("\n        ");
+      .map((line) => `<div class="term-line">${escapeHtml(line)}</div>`)
+      .join("\n          ");
+  }
+
+  function buildLetterheadHtml() {
+    const logoSrc = window.MINHLONG_LOGO_DATA_URI || "";
+    const bannerFallback = window.MINHLONG_HEADER_DATA_URI || "";
+    if (logoSrc) {
+      return `
+    <header class="letterhead">
+      <div class="lh-logo">
+        <img src="${logoSrc}" alt="Minh Long I Since 1970">
+      </div>
+      <div class="lh-body">
+        <div class="lh-vn-name">CÔNG TY TNHH MINH LONG I</div>
+        <div class="lh-en-name">MINH LONG I COMPANY LIMITED</div>
+        <div class="lh-tagline">SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES</div>
+        <div class="lh-rule"></div>
+        <div class="lh-addr">VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM &bull; ĐT: (028) 3930 2634 &ndash; 3930 2635</div>
+        <div class="lh-addr">Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương &bull; ĐT: (0274) 366 8899 &bull; Email: sales@minhlong.com &bull; Website: www.minhlong.com</div>
+      </div>
+    </header>`;
+    }
+    if (bannerFallback) {
+      return `<div class="banner-fallback"><img src="${bannerFallback}" alt="CÔNG TY TNHH MINH LONG I"></div>`;
+    }
+    return `<div style="font-weight:700;color:#153866;font-size:14pt;text-align:center;">CÔNG TY TNHH MINH LONG I</div>`;
+  }
+
+  function buildSharedStyles() {
+    return `
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 18px 0;
+      background: #E8EDF4;
+      font-family: "Be Vietnam Pro", "Segoe UI", Roboto, Arial, sans-serif;
+      color: #0F172A;
+      font-size: 8.5pt;
+      line-height: 1.48;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    .page-wrap {
+      width: 210mm;
+      min-height: 297mm;
+      margin: 0 auto;
+      padding: 9mm 9.5mm 12mm 9.5mm;
+      background: #FFFFFF;
+      box-shadow: 0 6px 28px rgba(15, 23, 42, 0.12);
+    }
+    .letterhead {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      padding-bottom: 8px;
+      margin-bottom: 8px;
+    }
+    .lh-logo {
+      width: 72px;
+      flex-shrink: 0;
+      text-align: center;
+    }
+    .lh-logo img {
+      width: 68px;
+      height: auto;
+      display: block;
+      margin: 0 auto;
+    }
+    .lh-body {
+      flex: 1;
+      text-align: center;
+      min-width: 0;
+    }
+    .lh-vn-name {
+      font-size: 13.5pt;
+      font-weight: 700;
+      color: #153866;
+      letter-spacing: 0.04em;
+      line-height: 1.2;
+    }
+    .lh-en-name {
+      font-size: 9pt;
+      font-weight: 600;
+      color: #1E4B85;
+      letter-spacing: 0.06em;
+      line-height: 1.25;
+      margin-top: 1px;
+    }
+    .lh-tagline {
+      font-size: 6.8pt;
+      font-weight: 600;
+      color: #475569;
+      letter-spacing: 0.07em;
+      margin-top: 1px;
+    }
+    .lh-rule {
+      margin: 4px auto 4px;
+      height: 3px;
+      border-top: 1.4pt solid #153866;
+      border-bottom: 0.7pt solid #2B5B9E;
+    }
+    .lh-addr {
+      font-size: 6.9pt;
+      color: #334155;
+      line-height: 1.35;
+    }
+    .banner-fallback img {
+      width: 100%;
+      max-width: 685px;
+      height: auto;
+      display: block;
+      margin: 0 auto 8px;
+    }
+    .doc-title-wrap {
+      text-align: center;
+      margin: 4px 0 10px 0;
+    }
+    .doc-title {
+      margin: 0;
+      font-size: 15.5pt;
+      font-weight: 700;
+      color: #153866;
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+    }
+    .info-card {
+      border: 1pt solid #CBD5E1;
+      border-top: 2pt solid #153866;
+      border-radius: 4px;
+      background: #F8FAFC;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+    .info-box {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 8.3pt;
+    }
+    .info-box tr + tr td {
+      border-top: 0.6pt solid #E2E8F0;
+    }
+    .info-box td {
+      padding: 4.5px 9px;
+      vertical-align: middle;
+    }
+    .info-label {
+      width: 108px;
+      white-space: nowrap;
+      font-weight: 600;
+      color: #334155;
+    }
+    .info-val {
+      color: #0F172A;
+      font-weight: 500;
+    }
+    .info-val-strong {
+      color: #153866;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+    }
+    .info-divider {
+      border-left: 0.75pt solid #CBD5E1;
+    }
+    .info-label-right {
+      width: 78px;
+      white-space: nowrap;
+      font-weight: 600;
+      color: #334155;
+    }
+    .greeting {
+      font-size: 8.4pt;
+      color: #1E293B;
+      margin: 6px 0 9px 0;
+      line-height: 1.48;
+    }
+    .greeting strong {
+      color: #0F172A;
+    }
+    .quote-table {
+      width: 100%;
+      table-layout: fixed;
+      border-collapse: collapse;
+      font-variant-numeric: tabular-nums;
+      border: 1.2pt solid #153866;
+    }
+    .quote-table thead {
+      display: table-header-group;
+    }
+    .quote-table th,
+    .quote-table td {
+      border: 0.65pt solid #CBD5E1;
+      vertical-align: middle;
+      overflow-wrap: break-word;
+    }
+    .quote-table thead th {
+      background: #153866;
+      color: #FFFFFF;
+      font-weight: 600;
+      text-align: center;
+      line-height: 1.24;
+      border-color: #2B548A;
+      letter-spacing: 0.01em;
+    }
+    .quote-table thead tr.sub-head th {
+      background: #214B82;
+      color: #FFFFFF;
+      font-weight: 600;
+      border-color: #35629E;
+    }
+    .item-row {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .item-row:nth-child(even) td {
+      background: #FAFBFD;
+    }
+    .item-row td.img-cell {
+      background: #FFFFFF !important;
+      text-align: center;
+    }
+    .summary-row td {
+      background: #F8FAFC;
+      border-top: 0.8pt solid #94A3B8;
+    }
+    .summary-label {
+      text-align: right;
+      font-weight: 600;
+      color: #1E293B;
+      padding: 5.5px 9px !important;
+    }
+    .summary-val {
+      text-align: right;
+      font-weight: 700;
+      color: #0F172A;
+      padding: 5.5px 6px !important;
+      white-space: nowrap;
+    }
+    .summary-qty {
+      text-align: center;
+      font-weight: 700;
+      color: #153866;
+    }
+    .grand-row td {
+      background: #EBF2FA !important;
+      border-top: 1.2pt solid #153866 !important;
+      border-bottom: 1.2pt solid #153866 !important;
+    }
+    .grand-row .summary-label,
+    .grand-row .summary-val {
+      color: #153866 !important;
+      font-weight: 700 !important;
+      font-size: 8.6pt !important;
+      padding-top: 6.5px !important;
+      padding-bottom: 6.5px !important;
+    }
+    .no-border {
+      border: none !important;
+      background: transparent !important;
+    }
+    .terms-block {
+      margin-top: 13px;
+      font-size: 8.3pt;
+      color: #1E293B;
+      line-height: 1.5;
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
+    .terms-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 7px;
+    }
+    .terms-section-title {
+      font-weight: 700;
+      color: #153866;
+      margin-bottom: 2px;
+    }
+    .term-line {
+      padding-left: 12px;
+      color: #1E293B;
+    }
+    .bank-callout {
+      margin: 4px 0;
+      padding: 6px 10px;
+      background: #F8FAFC;
+      border: 0.75pt solid #CBD5E1;
+      border-left: 2.5pt solid #153866;
+      border-radius: 3px;
+    }
+    .bank-callout .terms-section-title {
+      margin-bottom: 2px;
+    }
+    .meta-inline {
+      margin-top: 2px;
+    }
+    .validity-pill {
+      display: inline-block;
+      font-weight: 700;
+      color: #153866;
+    }
+    .closing-line {
+      margin: 8px 0 6px 0;
+      color: #1E293B;
+    }
+    .sign-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 8px;
+      font-size: 8.4pt;
+    }
+    .sign-table td {
+      border: none;
+      vertical-align: top;
+      padding: 0 0 38px 0;
+    }
+    .sign-dept {
+      font-weight: 700;
+      color: #153866;
+      margin-top: 3px;
+      text-transform: uppercase;
+      font-size: 8.2pt;
+      letter-spacing: 0.03em;
+    }
+    @media print {
+      @page {
+        size: A4 portrait;
+        margin: 8.5mm 9mm;
+      }
+      body {
+        margin: 0;
+        padding: 0;
+        background: #FFFFFF;
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+      .page-wrap {
+        width: 100%;
+        min-height: auto;
+        padding: 0;
+        margin: 0;
+        box-shadow: none;
+      }
+    }`;
   }
 
   function buildB2bQuotationHTML(quote, s, totals) {
-    const headerImgSrc = window.MINHLONG_HEADER_DATA_URI || "";
     const dateParts = extractDateParts(quote.ngayBg);
     const dateText = formatDmy(quote.ngayBg);
     const validUntilText = formatDmy(quote.hieuLucDen);
@@ -204,13 +547,127 @@
     const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
 
+    const showDiscount = !quote.hideDiscount;
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
-    const subColCount = 2 + (showGiaIn ? 1 : 0) + (showGiaHop ? 1 : 0) + (showGiaTui ? 1 : 0);
-    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, GIÁ BÁN LẺ + subColCount + SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
-    const totalCols = 5 + subColCount + 3;
-    const summaryLabelColspan = totalCols - 1;
+    const extraFeeCount = totals.extraFeeCount;
+    const hasExtraFees = totals.hasExtraFees;
+
+    // Price group columns: if extra fees exist -> [GIÁ SP] + active fees + [ĐƠN GIÁ]; otherwise single [GIÁ BÁN]
+    const priceSubColCount = hasExtraFees ? extraFeeCount + 2 : 1;
+    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, GIÁ BÁN LẺ, [CK], priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
+    const totalCols = 5 + (showDiscount ? 1 : 0) + priceSubColCount + 3;
+    const summaryLabelColspan = totalCols - 2;
+
+    // Dynamic geometry: keep HÌNH ẢNH large & prominent, SẢN PHẨM compact & balanced
+    let imgColW = 158;
+    let imgMaxW = 146;
+    let imgMaxH = 120;
+    let numColW = 58;
+    let feeColW = 48;
+    let ckColW = 36;
+    let slColW = 48;
+    let ttColW = 74;
+    let tcColW = 78;
+    let sttColW = 29;
+    let dvtColW = 31;
+    let tblFontPt = "7.5pt";
+
+    if (extraFeeCount === 1) {
+      imgColW = 132;
+      imgMaxW = 122;
+      imgMaxH = 106;
+      numColW = 53;
+      feeColW = 47;
+      ckColW = 34;
+      slColW = 47;
+      ttColW = 71;
+      tcColW = 75;
+      sttColW = 29;
+      dvtColW = 31;
+      tblFontPt = "7.2pt";
+    } else if (extraFeeCount === 2) {
+      imgColW = 116;
+      imgMaxW = 108;
+      imgMaxH = 96;
+      numColW = 50;
+      feeColW = 44;
+      ckColW = 32;
+      slColW = 45;
+      ttColW = 68;
+      tcColW = 72;
+      sttColW = 28;
+      dvtColW = 30;
+      tblFontPt = "7pt";
+    } else if (extraFeeCount >= 3) {
+      imgColW = 104;
+      imgMaxW = 96;
+      imgMaxH = 88;
+      numColW = 48;
+      feeColW = 42;
+      ckColW = 31;
+      slColW = 43;
+      ttColW = 65;
+      tcColW = 69;
+      sttColW = 27;
+      dvtColW = 29;
+      tblFontPt = "6.8pt";
+    }
+
+    const colgroupHtml = `
+      <colgroup>
+        <col style="width:${sttColW}px;">
+        <col>
+        <col style="width:${imgColW}px;">
+        <col style="width:${dvtColW}px;">
+        <col style="width:${numColW}px;">${showDiscount ? `\n        <col style="width:${ckColW}px;">` : ""}
+        <col style="width:${numColW}px;">${
+          hasExtraFees
+            ? `${showGiaIn ? `\n        <col style="width:${feeColW}px;">` : ""}${
+                showGiaHop ? `\n        <col style="width:${feeColW}px;">` : ""
+              }${showGiaTui ? `\n        <col style="width:${feeColW}px;">` : ""}
+        <col style="width:${numColW}px;">`
+            : ""
+        }
+        <col style="width:${slColW}px;">
+        <col style="width:${ttColW}px;">
+        <col style="width:${tcColW}px;">
+      </colgroup>`;
+
+    const theadHtml = hasExtraFees
+      ? `<thead>
+        <tr>
+          <th rowspan="2">STT</th>
+          <th rowspan="2">SẢN PHẨM</th>
+          <th rowspan="2">HÌNH ẢNH</th>
+          <th rowspan="2">ĐVT</th>
+          <th rowspan="2">GIÁ<br>BÁN LẺ</th>${showDiscount ? '\n          <th rowspan="2">% CK</th>' : ""}
+          <th colspan="${priceSubColCount}">GIÁ BÁN</th>
+          <th rowspan="2">SỐ<br>LƯỢNG</th>
+          <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>
+          <th rowspan="2">TỔNG CỘNG<br>(+VAT)</th>
+        </tr>
+        <tr class="sub-head">
+          <th>GIÁ SP</th>${showGiaIn ? "\n          <th>PHÍ IN</th>" : ""}${
+            showGiaHop ? "\n          <th>LÀM HỘP</th>" : ""
+          }${showGiaTui ? "\n          <th>LÀM TÚI</th>" : ""}
+          <th>ĐƠN GIÁ</th>
+        </tr>
+      </thead>`
+      : `<thead>
+        <tr>
+          <th>STT</th>
+          <th>SẢN PHẨM</th>
+          <th>HÌNH ẢNH</th>
+          <th>ĐVT</th>
+          <th>GIÁ<br>BÁN LẺ</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
+          <th>GIÁ BÁN</th>
+          <th>SỐ<br>LƯỢNG</th>
+          <th>THÀNH TIỀN<br>(-VAT)</th>
+          <th>TỔNG CỘNG<br>(+VAT)</th>
+        </tr>
+      </thead>`;
 
     const itemRowsHtml = totals.rows.length
       ? totals.rows
@@ -220,70 +677,75 @@
               : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             const tongCongCell = row.sl === 0 || row.tongCongCoVat === 0 ? "-" : fmtMoney(row.tongCongCoVat);
+            const ckCell = showDiscount ? `\n            <td class="c-ck">${fmtPercent(row.ck)}</td>` : "";
+            const priceCells = hasExtraFees
+              ? `
+            <td class="c-num">${row.giaBan > 0 ? fmtMoney(row.giaBan) : "-"}</td>${
+                showGiaIn ? `\n            <td class="c-num">${row.giaIn > 0 ? fmtMoney(row.giaIn) : "-"}</td>` : ""
+              }${
+                showGiaHop ? `\n            <td class="c-num">${row.giaHop > 0 ? fmtMoney(row.giaHop) : "-"}</td>` : ""
+              }${
+                showGiaTui ? `\n            <td class="c-num">${row.giaTui > 0 ? fmtMoney(row.giaTui) : "-"}</td>` : ""
+              }
+            <td class="c-num c-strong">${row.donGiaB2b > 0 ? fmtMoney(row.donGiaB2b) : "-"}</td>`
+              : `\n            <td class="c-num c-strong">${row.giaBan > 0 ? fmtMoney(row.giaBan) : "-"}</td>`;
+
             return `
           <tr class="item-row">
-            <td class="col-stt">${row.stt}</td>
-            <td class="col-sp-b2b">${escapeHtml(row.tenB2bDisplay || row.ten || row.msp)}</td>
-            <td class="col-img-b2b">${
+            <td class="c-center c-muted">${row.stt}</td>
+            <td class="c-sp">${escapeHtml(row.tenB2bDisplay || row.ten || row.msp)}</td>
+            <td class="img-cell">${
               imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.tenB2bDisplay || row.msp)}" onerror="this.style.display='none'">`
                 : ""
             }</td>
-            <td class="col-dvt">${escapeHtml(row.dvt)}</td>
-            <td class="col-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>
-            <td class="col-num">${row.giaBan > 0 ? fmtMoney(row.giaBan) : "-"}</td>${
-              showGiaIn ? `\n            <td class="col-fee-b2b">${row.giaIn > 0 ? fmtMoney(row.giaIn) : "-"}</td>` : ""
-            }${
-              showGiaHop ? `\n            <td class="col-fee-b2b">${row.giaHop > 0 ? fmtMoney(row.giaHop) : "-"}</td>` : ""
-            }${
-              showGiaTui ? `\n            <td class="col-fee-b2b">${row.giaTui > 0 ? fmtMoney(row.giaTui) : "-"}</td>` : ""
-            }
-            <td class="col-num col-dongia">${row.donGiaB2b > 0 ? fmtMoney(row.donGiaB2b) : "-"}</td>
-            <td class="col-sl">${fmtInt(row.sl)}</td>
-            <td class="col-tt-b2b">${thanhTienCell}</td>
-            <td class="col-tongcong">${tongCongCell}</td>
+            <td class="c-center">${escapeHtml(row.dvt)}</td>
+            <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>${ckCell}${priceCells}
+            <td class="c-center c-strong">${fmtInt(row.sl)}</td>
+            <td class="c-num">${thanhTienCell}</td>
+            <td class="c-num c-grand-cell">${tongCongCell}</td>
           </tr>`;
           })
           .join("\n")
       : `
           <tr class="item-row">
-            <td colspan="${totalCols}" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá B2B</td>
+            <td colspan="${totalCols}" style="text-align:center;color:#64748B;padding:22px;">Chưa có sản phẩm trong báo giá B2B</td>
           </tr>`;
 
     let summaryRowsHtml = "";
     if (quote.b2bOptionsMode) {
       if (totals.shippingFee > 0) {
         summaryRowsHtml = `
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN DỰ KIẾN (CHƯA VAT) :</td>
-          <td class="summary-val">${fmtMoney(totals.shippingFee)}</td>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
         </tr>`;
       }
     } else {
       const shippingRows = totals.shippingFee > 0
         ? `
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label">TIỀN HÀNG (CHƯA VAT) :</td>
-          <td class="summary-val">${fmtMoney(totals.itemsSubtotal)}</td>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">TIỀN HÀNG (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.itemsSubtotal)}</td>
         </tr>
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT) :</td>
-          <td class="summary-val">${fmtMoney(totals.shippingFee)}</td>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
         </tr>`
         : "";
 
       summaryRowsHtml = `${shippingRows}
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label">THÀNH TIỀN (CHƯA VAT) :</td>
-          <td class="summary-val">${fmtMoney(totals.subtotal)}</td>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">THÀNH TIỀN (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label">THUẾ VAT ${totals.vatRate}% :</td>
-          <td class="summary-val">${fmtMoney(totals.vatAmount)}</td>
+        <tr class="summary-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
-        <tr>
-          <td colspan="${summaryLabelColspan}" class="summary-label highlight-yellow">TỔNG GIÁ TRỊ THANH TOÁN :</td>
-          <td class="summary-val highlight-yellow">${fmtMoney(totals.grandTotal)}</td>
+        <tr class="grand-row">
+          <td colspan="${summaryLabelColspan}" class="summary-label">TỔNG GIÁ TRỊ THANH TOÁN</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
         </tr>`;
     }
 
@@ -302,274 +764,114 @@
       ? `Quý khách hàng ${escapeHtml(quote.tenKhachHang)}`
       : "Quý khách hàng";
 
-    const colgroupHtml = `
-      <colgroup>
-        <col style="width:28px;">
-        <col>
-        <col style="width:66px;">
-        <col style="width:28px;">
-        <col style="width:54px;">
-        <col style="width:54px;">${showGiaIn ? '\n        <col style="width:52px;">' : ""}${showGiaHop ? '\n        <col style="width:48px;">' : ""}${showGiaTui ? '\n        <col style="width:48px;">' : ""}
-        <col style="width:54px;">
-        <col style="width:45px;">
-        <col style="width:72px;">
-        <col style="width:74px;">
-      </colgroup>`;
-
     return `<!DOCTYPE html>
 <html lang="vi">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bảng Báo Giá B2B - ${escapeHtml(quote.tenKhachHang || quote.soBg || "Minh Long I")}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 16px 0;
-      background: #eef1f5;
-      font-family: Verdana, Geneva, Tahoma, sans-serif;
-      color: #000;
-      font-size: 8.5pt;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-    }
-    .page-wrap {
-      width: 210mm;
-      min-height: 297mm;
-      margin: 0 auto;
-      padding: 10mm 10mm 14mm 10mm;
-      background: #fff;
-      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
-    }
-    .banner {
-      text-align: center;
-      margin-bottom: 4px;
-    }
-    .banner img {
-      width: 100%;
-      max-width: 685px;
-      height: auto;
-      display: block;
-      margin: 0 auto;
-    }
-    .doc-title {
-      text-align: center;
-      font-size: 15pt;
-      font-weight: bold;
-      color: #1b365d;
-      margin: 8px 0 10px 0;
-      letter-spacing: 0.8px;
-    }
-    .info-box {
-      width: 100%;
-      border: 1.25pt solid #000;
-      border-collapse: collapse;
-      margin-bottom: 9px;
-      font-size: 8.5pt;
-    }
-    .info-box td {
-      padding: 3.5px 8px;
-      vertical-align: top;
-      border: none;
-    }
-    .info-label {
-      width: 112px;
-      white-space: nowrap;
-      font-weight: bold;
-    }
-    .info-label-right {
-      width: 68px;
-      white-space: nowrap;
-      font-weight: bold;
-    }
-    .greeting {
-      font-size: 8.5pt;
-      margin: 7px 0 9px 0;
-      line-height: 1.45;
-    }
+    ${buildSharedStyles()}
     .quote-table {
-      width: 100%;
-      table-layout: fixed;
-      border-collapse: collapse;
-      font-size: 7pt;
-      font-variant-numeric: tabular-nums;
-      border: 1.25pt solid #000;
+      font-size: ${tblFontPt};
     }
-    .quote-table thead {
-      display: table-header-group;
+    .quote-table th {
+      padding: 6px 3px;
+      font-size: ${tblFontPt};
     }
-    .quote-table th,
     .quote-table td {
-      border: 0.75pt solid #222;
-      padding: 4px 3px;
-      vertical-align: middle;
-      overflow-wrap: break-word;
+      padding: 6px 4px;
     }
-    .quote-table thead th {
-      background: #b4c6e7;
-      color: #000;
-      font-weight: bold;
-      font-size: 7pt;
-      text-align: center;
-      line-height: 1.22;
-      padding: 4.5px 2.5px;
+    .c-center { text-align: center; }
+    .c-muted { color: #475569; font-weight: 600; }
+    .c-sp {
+      text-align: left;
+      padding: 6px 7px !important;
+      font-weight: 600;
+      color: #0F172A;
+      line-height: 1.38;
     }
-    .item-row {
-      page-break-inside: avoid;
-      break-inside: avoid;
+    .img-cell {
+      padding: 6px !important;
     }
-    .col-stt { width: 24px; text-align: center; }
-    .col-sp-b2b { width: auto; text-align: left; padding-left: 5px !important; padding-right: 5px !important; }
-    .col-img-b2b { width: 68px; text-align: center; padding: 3px; }
-    .col-img-b2b img {
-      max-width: 62px;
-      max-height: 58px;
+    .img-cell img {
+      max-width: ${imgMaxW}px;
+      max-height: ${imgMaxH}px;
       width: auto;
       height: auto;
       object-fit: contain;
       display: block;
       margin: 0 auto;
     }
-    .col-dvt { width: 28px; text-align: center; }
-    .col-sl { width: 38px; text-align: center; font-weight: bold; }
-    .col-num { width: 54px; text-align: right; white-space: nowrap; }
-    .col-fee-b2b { width: 48px; text-align: right; white-space: nowrap; }
-    .col-dongia { width: 54px; font-weight: bold; }
-    .col-tt-b2b { width: 66px; text-align: right; white-space: nowrap; }
-    .col-tongcong { width: 70px; text-align: right; white-space: nowrap; font-weight: bold; }
-    .summary-label {
-      text-align: right;
-      font-weight: bold;
-      padding: 5px 8px;
-    }
-    .summary-val {
-      text-align: right;
-      font-weight: bold;
-      padding: 5px 5px;
+    .c-ck {
+      text-align: center;
+      font-weight: 600;
+      color: #153866;
       white-space: nowrap;
     }
-    .highlight-yellow {
-      background: #ffff00 !important;
+    .c-num {
+      text-align: right;
+      white-space: nowrap;
+      color: #1E293B;
     }
-    .terms-block {
-      margin-top: 14px;
-      font-size: 8.5pt;
-      line-height: 1.5;
-      page-break-inside: avoid;
-      break-inside: avoid;
+    .c-strong {
+      font-weight: 700;
+      color: #0F172A;
     }
-    .terms-section {
-      margin-bottom: 8px;
-    }
-    .indent {
-      padding-left: 16px;
-    }
-    .bank-block {
-      color: #c00000;
-      margin-bottom: 8px;
-    }
-    .closing-line {
-      margin: 8px 0 6px 0;
-    }
-    .sign-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 8px;
-      font-size: 8.5pt;
-    }
-    .sign-table td {
-      border: none;
-      vertical-align: top;
-      padding: 0 0 36px 0;
-    }
-    @media print {
-      @page {
-        size: A4 portrait;
-        margin: 9mm 9mm;
-      }
-      body {
-        margin: 0;
-        padding: 0;
-        background: #fff;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .page-wrap {
-        width: 100%;
-        min-height: auto;
-        padding: 0;
-        margin: 0;
-        box-shadow: none;
-      }
+    .c-grand-cell {
+      font-weight: 700;
+      color: #153866;
     }
   </style>
 </head>
 <body>
   <div class="page-wrap">
-    <div class="banner">
-      ${headerImgSrc ? `<img src="${headerImgSrc}" alt="CÔNG TY TNHH MINH LONG I">` : `<div style="font-weight:bold;color:#1b4f9c;font-size:14pt;">CÔNG TY TNHH MINH LONG I</div>`}
+    ${buildLetterheadHtml()}
+
+    <div class="doc-title-wrap">
+      <h1 class="doc-title">BẢNG BÁO GIÁ</h1>
     </div>
 
-    <div class="doc-title">BẢNG BÁO GIÁ</div>
-
-    <table class="info-box">
-      <tr>
-        <td class="info-label">Số BG:</td>
-        <td style="width: 44%;">${escapeHtml(quote.soBg)}</td>
-        <td class="info-label-right">QLKH:</td>
-        <td>${escapeHtml(quote.tenNvkd)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Khách hàng:</td>
-        <td>${escapeHtml(quote.tenKhachHang)}</td>
-        <td class="info-label-right">Tel:</td>
-        <td>${escapeHtml(quote.telNvkd)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Người liên hệ:</td>
-        <td>${escapeHtml(contactWithTel)}</td>
-        <td class="info-label-right">Email:</td>
-        <td>${escapeHtml(quote.emailNvkd)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Địa chỉ:</td>
-        <td>${escapeHtml(quote.diaChi)}</td>
-        <td class="info-label-right">Ngày:</td>
-        <td>${escapeHtml(dateText)}</td>
-      </tr>
-    </table>
+    <div class="info-card">
+      <table class="info-box">
+        <tr>
+          <td class="info-label">Số báo giá:</td>
+          <td class="info-val-strong" style="width: 43%;">${escapeHtml(quote.soBg)}</td>
+          <td class="info-label-right info-divider">QLKH:</td>
+          <td class="info-val"><strong>${escapeHtml(quote.tenNvkd)}</strong></td>
+        </tr>
+        <tr>
+          <td class="info-label">Khách hàng:</td>
+          <td class="info-val"><strong>${escapeHtml(quote.tenKhachHang)}</strong></td>
+          <td class="info-label-right info-divider">Điện thoại:</td>
+          <td class="info-val">${escapeHtml(quote.telNvkd)}</td>
+        </tr>
+        <tr>
+          <td class="info-label">Người liên hệ:</td>
+          <td class="info-val">${escapeHtml(contactWithTel)}</td>
+          <td class="info-label-right info-divider">Email:</td>
+          <td class="info-val">${escapeHtml(quote.emailNvkd)}</td>
+        </tr>
+        <tr>
+          <td class="info-label">Địa chỉ:</td>
+          <td class="info-val">${escapeHtml(quote.diaChi)}</td>
+          <td class="info-label-right info-divider">Ngày lập:</td>
+          <td class="info-val">${escapeHtml(dateText)}</td>
+        </tr>
+      </table>
+    </div>
 
     <div class="greeting">
-      <div><strong>Kính gửi:</strong> ${escapeHtml(greetingTarget)};</div>
-      <div>Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty chúng tôi.</div>
-      <div>Theo yêu cầu của Quý khách, chúng tôi xin gửi bảng chào giá các sản phẩm theo chi tiết như sau:</div>
+      <div><strong>Kính gửi: ${escapeHtml(greetingTarget)}</strong></div>
+      <div>Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.</div>
+      <div>Theo yêu cầu của Quý khách, chúng tôi trân trọng gửi bảng chào giá chi tiết như sau:</div>
     </div>
 
     <table class="quote-table">${colgroupHtml}
-      <thead>
-        <tr>
-          <th rowspan="2" class="col-stt">STT</th>
-          <th rowspan="2" class="col-sp-b2b">SẢN PHẨM</th>
-          <th rowspan="2" class="col-img-b2b">HÌNH ẢNH</th>
-          <th rowspan="2" class="col-dvt">ĐVT</th>
-          <th rowspan="2" class="col-num">GIÁ<br>BÁN LẺ</th>
-          <th colspan="${subColCount}">GIÁ BÁN (-VAT)</th>
-          <th rowspan="2" class="col-sl">SỐ<br>LƯỢNG</th>
-          <th rowspan="2" class="col-tt-b2b">THÀNH TIỀN<br>(-VAT)</th>
-          <th rowspan="2" class="col-tongcong">TỔNG CỘNG<br>(+VAT)</th>
-        </tr>
-        <tr>
-          <th class="col-num">GIÁ BÁN<br>(-VAT)</th>${
-            showGiaIn ? '\n          <th class="col-fee-b2b">PHÍ IN<br>(Dự kiến)</th>' : ""
-          }${
-            showGiaHop ? '\n          <th class="col-fee-b2b">LÀM<br>HỘP</th>' : ""
-          }${
-            showGiaTui ? '\n          <th class="col-fee-b2b">LÀM<br>TÚI</th>' : ""
-          }
-          <th class="col-num col-dongia">ĐƠN<br>GIÁ</th>
-        </tr>
-      </thead>
+      ${theadHtml}
       <tbody>
         ${itemRowsHtml}
         ${summaryRowsHtml}
@@ -577,53 +879,51 @@
     </table>
 
     <div class="terms-block">
-      <div class="terms-section">
-        <div><strong><u>GHI CHÚ:</u></strong></div>
-        ${renderMultilineNotesHtml(ghiChuText, false)}
-      </div>
+      <div class="terms-grid">
+        <div>
+          <div class="terms-section-title">GHI CHÚ:</div>
+          ${renderMultilineNotesHtml(ghiChuText)}
+        </div>
 
-      <div class="terms-section">
-        <div><strong><u>Phương thức thanh toán:</u></strong> ${escapeHtml(ptttTitle)}</div>
-        ${ptttLine1 ? `<div class="indent">${escapeHtml(ptttLine1)}</div>` : ""}
-        ${ptttLine2 ? `<div class="indent">${escapeHtml(ptttLine2)}</div>` : ""}
-      </div>
+        <div>
+          <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
+          ${ptttLine1 ? `<div class="term-line">${escapeHtml(ptttLine1)}</div>` : ""}
+          ${ptttLine2 ? `<div class="term-line">${escapeHtml(ptttLine2)}</div>` : ""}
+        </div>
 
-      ${
-        tkTen || tkSo
-          ? `<div class="bank-block">
-        <div><strong><em><u>Thông tin chuyển khoản:</u></em></strong></div>
-        ${tkTen ? `<div>- Tên tài khoản: ${escapeHtml(tkTen)}</div>` : ""}
-        ${tkSo ? `<div>- Số tài khoản : ${escapeHtml(tkSo)}</div>` : ""}
-      </div>`
-          : ""
-      }
+        ${
+          tkTen || tkSo
+            ? `<div class="bank-callout">
+          <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
+          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+          ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
+        </div>`
+            : ""
+        }
 
-      ${
-        diaDiemGiaoHang
-          ? `<div style="margin-bottom: 4px;">
-        <strong><u>Địa điểm giao hàng:</u></strong> ${escapeHtml(diaDiemGiaoHang)}
-      </div>`
-          : ""
-      }
+        ${
+          diaDiemGiaoHang
+            ? `<div class="meta-inline"><span class="terms-section-title">ĐỊA ĐIỂM GIAO HÀNG:</span> ${escapeHtml(diaDiemGiaoHang)}</div>`
+            : ""
+        }
 
-      <div style="margin-bottom: 4px;">
-        <strong>Báo giá có hiệu lực đến ngày :</strong>
-        <span style="display:inline-block; min-width:16px;"></span>
-        <strong>${escapeHtml(validUntilText)}</strong>
+        <div class="meta-inline">
+          <span class="terms-section-title">HIỆU LỰC BÁO GIÁ:</span> Đến hết ngày <span class="validity-pill">${escapeHtml(validUntilText)}</span>
+        </div>
       </div>
 
       <div class="closing-line">
-        Rất hi vọng được hợp tác với ${partnerLabel}, mọi thắc mắc vui lòng liên hệ với nhân viên phụ trách.
+        Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
       </div>
 
       <table class="sign-table">
         <tr>
-          <td style="width: 50%;">
-            <div><strong>Trân trọng,</strong></div>
+          <td style="width: 48%;">
+            <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
           </td>
-          <td style="width: 50%; text-align: center;">
-            <div><em>${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</em></div>
-            <div style="font-weight: bold; margin-top: 3px;">Phòng Kinh Doanh</div>
+          <td style="width: 52%; text-align: center;">
+            <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
+            <div class="sign-dept">Phòng Kinh Doanh</div>
           </td>
         </tr>
       </table>
@@ -645,7 +945,6 @@
       return buildB2bQuotationHTML(quote, s, totals);
     }
 
-    const headerImgSrc = window.MINHLONG_HEADER_DATA_URI || "";
     const dateParts = extractDateParts(quote.ngayBg);
     const dateText = formatDmy(quote.ngayBg);
     const validUntilText = formatDmy(quote.hieuLucDen);
@@ -655,6 +954,22 @@
     const showDiscount = !quote.hideDiscount;
     const totalCols = showDiscount ? 12 : 11;
     const rightSummaryColspan = showDiscount ? 4 : 3;
+
+    // Standard mode: large HÌNH ẢNH (98px), compact TÊN HÀNG / BỘ / HOA VĂN
+    const stdColgroup = `
+      <colgroup>
+        <col style="width:25px;">
+        <col style="width:68px;">
+        <col>
+        <col style="width:52px;">
+        <col style="width:50px;">
+        <col style="width:28px;">
+        <col style="width:32px;">
+        <col style="width:98px;">
+        <col style="width:58px;">${showDiscount ? '\n        <col style="width:36px;">' : ""}
+        <col style="width:58px;">
+        <col style="width:68px;">
+      </colgroup>`;
 
     const itemRowsHtml = totals.rows.length
       ? totals.rows
@@ -673,20 +988,20 @@
             <td class="col-hv">${escapeHtml(row.hoaVan)}</td>
             <td class="col-dvt">${escapeHtml(row.dvt)}</td>
             <td class="col-sl">${fmtInt(row.sl)}</td>
-            <td class="col-img">${
+            <td class="img-cell col-img">${
               imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.msp)}" onerror="this.style.display='none'">`
                 : ""
             }</td>
             <td class="col-num">${fmtMoney(row.giaLe)}</td>${ckCell}
-            <td class="col-num">${fmtMoney(row.giaBan)}</td>
-            <td class="col-num">${thanhTienCell}</td>
+            <td class="col-num col-strong">${fmtMoney(row.giaBan)}</td>
+            <td class="col-num col-grand">${thanhTienCell}</td>
           </tr>`;
           })
           .join("\n")
       : `
           <tr class="item-row">
-            <td colspan="${totalCols}" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá</td>
+            <td colspan="${totalCols}" style="text-align:center;color:#64748B;padding:22px;">Chưa có sản phẩm trong báo giá</td>
           </tr>`;
 
     const ghiChuText = quote.ghiChu != null ? quote.ghiChu : `Giá trên đã bao gồm VAT (${totals.vatRate}%).`;
@@ -704,313 +1019,164 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Bảng Báo Giá - ${escapeHtml(quote.tenKhachHang || quote.soBg || "Minh Long I")}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
   <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      padding: 16px 0;
-      background: #eef1f5;
-      font-family: Verdana, Geneva, Tahoma, sans-serif;
-      color: #000;
-      font-size: 9pt;
-      line-height: 1.45;
-      -webkit-font-smoothing: antialiased;
-    }
-    .page-wrap {
-      width: 210mm;
-      min-height: 297mm;
-      margin: 0 auto;
-      padding: 10mm 12mm 14mm 12mm;
-      background: #fff;
-      box-shadow: 0 2px 14px rgba(0, 0, 0, 0.12);
-    }
-    .banner {
-      text-align: center;
-      margin-bottom: 4px;
-    }
-    .banner img {
-      width: 100%;
-      max-width: 685px;
-      height: auto;
-      display: block;
-      margin: 0 auto;
-    }
-    .doc-title {
-      text-align: center;
-      font-size: 15pt;
-      font-weight: bold;
-      color: #1b365d;
-      margin: 8px 0 10px 0;
-      letter-spacing: 0.8px;
-    }
-    .info-box {
-      width: 100%;
-      border: 1.25pt solid #000;
-      border-collapse: collapse;
-      margin-bottom: 9px;
-      font-size: 8.5pt;
-    }
-    .info-box td {
-      padding: 3.5px 8px;
-      vertical-align: top;
-      border: none;
-    }
-    .info-label {
-      width: 122px;
-      white-space: nowrap;
-      font-weight: bold;
-    }
-    .info-label-right {
-      width: 90px;
-      white-space: nowrap;
-      font-weight: bold;
-    }
-    .greeting {
-      font-size: 8.5pt;
-      margin: 7px 0 9px 0;
-      line-height: 1.45;
-    }
+    ${buildSharedStyles()}
     .quote-table {
-      width: 100%;
-      border-collapse: collapse;
-      font-size: 8pt;
-      font-variant-numeric: tabular-nums;
-      border: 1.25pt solid #000;
+      font-size: 7.5pt;
     }
-    .quote-table thead {
-      display: table-header-group;
+    .quote-table th {
+      padding: 6px 3px;
+      font-size: 7.4pt;
     }
-    .quote-table th,
     .quote-table td {
-      border: 0.75pt solid #222;
-      padding: 5px 5px;
-      vertical-align: middle;
+      padding: 5.5px 4px;
     }
-    .quote-table thead th {
-      background: #b4c6e7;
-      color: #000;
-      font-weight: bold;
-      font-size: 8pt;
-      text-align: center;
-      line-height: 1.28;
-      padding: 6px 4px;
-    }
-    .item-row {
-      page-break-inside: avoid;
-      break-inside: avoid;
-    }
-    .col-stt { width: 26px; text-align: center; }
-    .col-msp { width: 72px; text-align: left; white-space: nowrap; font-variant-numeric: tabular-nums; }
-    .col-ten { min-width: 104px; text-align: left; }
-    .col-bo { width: 60px; text-align: center; }
-    .col-hv { width: 58px; text-align: center; }
-    .col-dvt { width: 32px; text-align: center; }
-    .col-sl { width: 30px; text-align: center; }
-    .col-img { width: 76px; text-align: center; padding: 3px; }
+    .col-stt { text-align: center; color: #475569; font-weight: 600; }
+    .col-msp { text-align: left; font-weight: 600; color: #1E293B; font-size: 7.1pt; }
+    .col-ten { text-align: left; font-weight: 600; color: #0F172A; padding-left: 6px !important; }
+    .col-bo, .col-hv, .col-dvt { text-align: center; color: #334155; }
+    .col-sl { text-align: center; font-weight: 700; color: #0F172A; }
+    .col-img { padding: 5px !important; }
     .col-img img {
-      max-width: 70px;
-      max-height: 60px;
+      max-width: 90px;
+      max-height: 78px;
       width: auto;
       height: auto;
       object-fit: contain;
       display: block;
       margin: 0 auto;
     }
-    .col-ck { width: 38px; text-align: center; white-space: nowrap; }
-    .col-num { width: 62px; text-align: right; white-space: nowrap; }
-    .summary-label {
-      text-align: right;
-      font-weight: bold;
-      padding: 5px 6px;
-    }
-    .summary-val {
-      text-align: right;
-      font-weight: bold;
-      padding: 5px 5px;
-      white-space: nowrap;
-    }
-    .summary-qty {
-      text-align: center;
-      font-weight: bold;
-    }
-    .no-border {
-      border: none !important;
-      background: transparent !important;
-    }
-    .highlight-yellow {
-      background: #ffff00 !important;
-    }
-    .terms-block {
-      margin-top: 16px;
-      font-size: 8.5pt;
-      line-height: 1.5;
-      page-break-inside: avoid;
-      break-inside: avoid;
-    }
-    .terms-section {
-      margin-bottom: 10px;
-    }
-    .indent {
-      padding-left: 26px;
-    }
-    .bank-block {
-      color: #c00000;
-      margin-bottom: 8px;
-    }
-    .sign-table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-      font-size: 8.5pt;
-    }
-    .sign-table td {
-      border: none;
-      vertical-align: top;
-      padding: 0 0 36px 0;
-    }
-    @media print {
-      @page {
-        size: A4 portrait;
-        margin: 10mm 10mm;
-      }
-      body {
-        margin: 0;
-        padding: 0;
-        background: #fff;
-        -webkit-print-color-adjust: exact;
-        print-color-adjust: exact;
-      }
-      .page-wrap {
-        width: 100%;
-        min-height: auto;
-        padding: 0;
-        margin: 0;
-        box-shadow: none;
-      }
-    }
+    .col-ck { text-align: center; white-space: nowrap; font-weight: 600; color: #153866; }
+    .col-num { text-align: right; white-space: nowrap; color: #1E293B; }
+    .col-strong { font-weight: 700; color: #0F172A; }
+    .col-grand { font-weight: 700; color: #153866; }
   </style>
 </head>
 <body>
   <div class="page-wrap">
-    <div class="banner">
-      ${headerImgSrc ? `<img src="${headerImgSrc}" alt="CÔNG TY TNHH MINH LONG I">` : `<div style="font-weight:bold;color:#1b4f9c;font-size:14pt;">CÔNG TY TNHH MINH LONG I</div>`}
+    ${buildLetterheadHtml()}
+
+    <div class="doc-title-wrap">
+      <h1 class="doc-title">BẢNG BÁO GIÁ</h1>
     </div>
 
-    <div class="doc-title">BẢNG BÁO GIÁ</div>
-
-    <table class="info-box">
-      <tr>
-        <td class="info-label">Số BG:</td>
-        <td style="width: 42%;">${escapeHtml(quote.soBg)}</td>
-        <td class="info-label-right">Ngày:</td>
-        <td>${escapeHtml(dateText)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Tên khách hàng:</td>
-        <td>${escapeHtml(quote.tenKhachHang)}</td>
-        <td class="info-label-right">Tên NVKD:</td>
-        <td>${escapeHtml(quote.tenNvkd)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Địa chỉ:</td>
-        <td>${escapeHtml(quote.diaChi)}</td>
-        <td class="info-label-right">Tel:</td>
-        <td>${escapeHtml(quote.telNvkd)}</td>
-      </tr>
-      <tr>
-        <td class="info-label">Người liên hệ:</td>
-        <td>${escapeHtml(contactWithTel)}</td>
-        <td class="info-label-right">Email:</td>
-        <td>${escapeHtml(quote.emailNvkd)}</td>
-      </tr>
-    </table>
+    <div class="info-card">
+      <table class="info-box">
+        <tr>
+          <td class="info-label">Số báo giá:</td>
+          <td class="info-val-strong" style="width: 43%;">${escapeHtml(quote.soBg)}</td>
+          <td class="info-label-right info-divider">Ngày lập:</td>
+          <td class="info-val">${escapeHtml(dateText)}</td>
+        </tr>
+        <tr>
+          <td class="info-label">Khách hàng:</td>
+          <td class="info-val"><strong>${escapeHtml(quote.tenKhachHang)}</strong></td>
+          <td class="info-label-right info-divider">Tên NVKD:</td>
+          <td class="info-val"><strong>${escapeHtml(quote.tenNvkd)}</strong></td>
+        </tr>
+        <tr>
+          <td class="info-label">Địa chỉ:</td>
+          <td class="info-val">${escapeHtml(quote.diaChi)}</td>
+          <td class="info-label-right info-divider">Điện thoại:</td>
+          <td class="info-val">${escapeHtml(quote.telNvkd)}</td>
+        </tr>
+        <tr>
+          <td class="info-label">Người liên hệ:</td>
+          <td class="info-val">${escapeHtml(contactWithTel)}</td>
+          <td class="info-label-right info-divider">Email:</td>
+          <td class="info-val">${escapeHtml(quote.emailNvkd)}</td>
+        </tr>
+      </table>
+    </div>
 
     <div class="greeting">
-      <div><strong>Kính gửi:</strong> ${escapeHtml(greetingTarget)};</div>
-      <div>Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty chúng tôi.</div>
-      <div>Theo yêu cầu của Quý khách, chúng tôi xin gửi bảng chào giá các sản phẩm sứ theo chi tiết như sau:</div>
+      <div><strong>Kính gửi: ${escapeHtml(greetingTarget)}</strong></div>
+      <div>Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.</div>
+      <div>Theo yêu cầu của Quý khách, chúng tôi trân trọng gửi bảng chào giá các sản phẩm sứ theo chi tiết như sau:</div>
     </div>
 
-    <table class="quote-table">
+    <table class="quote-table">${stdColgroup}
       <thead>
         <tr>
-          <th class="col-stt">STT</th>
-          <th class="col-msp">MÃ HÀNG</th>
-          <th class="col-ten">TÊN HÀNG</th>
-          <th class="col-bo">BỘ</th>
-          <th class="col-hv">HOA VĂN</th>
-          <th class="col-dvt">ĐVT</th>
-          <th class="col-sl">SL</th>
-          <th class="col-img">Hình Ảnh</th>
-          <th class="col-num">GIÁ LẺ<br>(-VAT)</th>${showDiscount ? '\n          <th class="col-ck">CK</th>' : ""}
-          <th class="col-num">GIÁ BÁN<br>(-VAT)</th>
-          <th class="col-num">THÀNH TIỀN<br>(-VAT)</th>
+          <th>STT</th>
+          <th>MÃ HÀNG</th>
+          <th>TÊN HÀNG</th>
+          <th>BỘ</th>
+          <th>HOA VĂN</th>
+          <th>ĐVT</th>
+          <th>SL</th>
+          <th>HÌNH ẢNH</th>
+          <th>GIÁ LẺ</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
+          <th>GIÁ BÁN</th>
+          <th>THÀNH TIỀN<br>(-VAT)</th>
         </tr>
       </thead>
       <tbody>
         ${itemRowsHtml}
-        <tr>
-          <td colspan="6" class="summary-label">SỐ LƯỢNG</td>
+        <tr class="summary-row">
+          <td colspan="6" class="summary-label">TỔNG SỐ LƯỢNG</td>
           <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
-          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN (-VAT)</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN (CHƯA VAT)</td>
           <td class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
-        <tr>
+        <tr class="summary-row">
           <td colspan="7" class="no-border"></td>
-          <td colspan="${rightSummaryColspan}" class="summary-label">VAT ${totals.vatRate}%</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
           <td class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
-        <tr>
+        <tr class="grand-row">
           <td colspan="7" class="no-border"></td>
-          <td colspan="${rightSummaryColspan}" class="summary-label highlight-yellow">TỔNG TIỀN THANH TOÁN</td>
-          <td class="summary-val highlight-yellow">${fmtMoney(totals.grandTotal)}</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
+          <td class="summary-val">${fmtMoney(totals.grandTotal)}</td>
         </tr>
       </tbody>
     </table>
 
     <div class="terms-block">
-      <div class="terms-section">
-        <div><strong><em><u>Ghi chú:</u></em></strong></div>
-        ${renderMultilineNotesHtml(ghiChuText, true)}
-      </div>
+      <div class="terms-grid">
+        <div>
+          <div class="terms-section-title">GHI CHÚ:</div>
+          ${renderMultilineNotesHtml(ghiChuText)}
+        </div>
 
-      <div class="terms-section">
-        <div><strong><em><u>Phương thức thanh toán:</u></em></strong> ${escapeHtml(ptttTitle)}</div>
-        ${ptttLine1 ? `<div class="indent">${escapeHtml(ptttLine1)}</div>` : ""}
-        ${ptttLine2 ? `<div class="indent">${escapeHtml(ptttLine2)}</div>` : ""}
-      </div>
+        <div>
+          <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
+          ${ptttLine1 ? `<div class="term-line">${escapeHtml(ptttLine1)}</div>` : ""}
+          ${ptttLine2 ? `<div class="term-line">${escapeHtml(ptttLine2)}</div>` : ""}
+        </div>
 
-      ${
-        tkTen || tkSo
-          ? `<div class="bank-block">
-        <div><strong><em><u>Thông tin chuyển khoản:</u></em></strong></div>
-        ${tkTen ? `<div>- Tên tài khoản: ${escapeHtml(tkTen)}</div>` : ""}
-        ${tkSo ? `<div>- Số tài khoản : ${escapeHtml(tkSo)}</div>` : ""}
-      </div>`
-          : ""
-      }
+        ${
+          tkTen || tkSo
+            ? `<div class="bank-callout">
+          <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
+          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+          ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
+        </div>`
+            : ""
+        }
 
-      ${
-        diaDiemGiaoHang
-          ? `<div style="margin-bottom: 4px;">
-        <strong><em><u>Địa điểm giao hàng:</u></em></strong> ${escapeHtml(diaDiemGiaoHang)}
-      </div>`
-          : ""
-      }
+        ${
+          diaDiemGiaoHang
+            ? `<div class="meta-inline"><span class="terms-section-title">ĐỊA ĐIỂM GIAO HÀNG:</span> ${escapeHtml(diaDiemGiaoHang)}</div>`
+            : ""
+        }
 
-      <div style="margin-bottom: 4px;">
-        <strong><em>Báo giá có hiệu lực đến ngày</em></strong>
-        <span style="display:inline-block; min-width:90px;"></span>
-        <strong>${escapeHtml(validUntilText)}</strong>
+        <div class="meta-inline">
+          <span class="terms-section-title">HIỆU LỰC BÁO GIÁ:</span> Đến hết ngày <span class="validity-pill">${escapeHtml(validUntilText)}</span>
+        </div>
       </div>
 
       <table class="sign-table">
         <tr>
-          <td style="width: 55%;">
-            <div>Trân trọng,</div>
+          <td style="width: 50%;">
+            <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
           </td>
-          <td style="width: 45%; text-align: right;">
-            ${escapeHtml(diaDanhKy)}, Ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}
+          <td style="width: 50%; text-align: right;">
+            <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
+            <div class="sign-dept">Đại diện Kinh Doanh</div>
           </td>
         </tr>
       </table>

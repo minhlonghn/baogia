@@ -344,7 +344,7 @@
     };
   }
 
-  function compressImageFileToDataUri(file, maxSize = 340, quality = 0.84) {
+  function compressImageFileToDataUri(file, maxSize = 560, quality = 0.88) {
     return new Promise((resolve, reject) => {
       const readRawFallback = () => {
         if (file.size > 2 * 1024 * 1024) {
@@ -408,7 +408,7 @@
     if (b2bBand) b2bBand.style.display = isB2b ? "flex" : "none";
 
     const hideCkWrap = $("wrapHideDiscount");
-    if (hideCkWrap) hideCkWrap.style.display = isB2b ? "none" : "";
+    if (hideCkWrap) hideCkWrap.style.display = "";
 
     const editorTable = $("editorTable");
     if (editorTable) editorTable.classList.toggle("is-b2b", isB2b);
@@ -436,13 +436,13 @@
             <th class="col-ten-b2b">Sản phẩm (hiển thị B2B)</th>
             <th class="col-img-b2b">Ảnh MQT (In ấn)</th>
             <th class="col-dvt">ĐVT</th>
-            <th class="col-price text-right" title="Giá gốc chưa VAT trong danh mục (khi xuất B2B cột Giá bán lẻ sẽ tự nhân +VAT)">Giá gốc (-VAT)</th>
-            <th class="col-ck text-right">CK %</th>
-            <th class="col-price text-right">Giá bán (-VAT)</th>
+            <th class="col-price text-right" title="Giá gốc chưa VAT trong danh mục (khi xuất B2B cột Giá bán lẻ sẽ tự nhân +VAT)">Giá gốc</th>
+            <th class="col-ck text-right">% CK</th>
+            <th class="col-price text-right">Giá bán</th>
             <th class="col-fee text-right">Phí in</th>
             <th class="col-fee text-right">Làm hộp</th>
             <th class="col-fee text-right">Làm túi</th>
-            <th class="col-price text-right">Đơn giá (-VAT)</th>
+            <th class="col-price text-right">Đơn giá</th>
             <th class="col-sl">SL</th>
             <th class="col-total text-right">Tổng cộng (+VAT)</th>
             <th class="col-actions">Thao tác</th>

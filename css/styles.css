@@ -1326,13 +1326,13 @@ details.terms-details[open] .terms-summary {
 .col-stt { width: 42px; min-width: 40px; }
 .col-msp { width: 128px; min-width: 124px; }
 .col-ten { min-width: 210px; text-align: left !important; padding-left: 10px !important; }
-.col-ten-b2b { min-width: 250px; text-align: left !important; padding-left: 10px !important; }
+.col-ten-b2b { min-width: 210px; max-width: 240px; text-align: left !important; padding-left: 10px !important; }
 .col-bo { width: 108px; min-width: 96px; }
 .col-hoavan { width: 112px; min-width: 96px; }
 .col-dvt { width: 68px; min-width: 62px; }
 .col-sl { width: 70px; min-width: 66px; }
 .col-img { width: 98px; min-width: 92px; }
-.col-img-b2b { width: 112px; min-width: 106px; }
+.col-img-b2b { width: 132px; min-width: 126px; }
 .col-price { width: 108px; min-width: 102px; }
 .col-fee { width: 96px; min-width: 92px; }
 .col-ck { width: 68px; min-width: 64px; }
@@ -1340,7 +1340,12 @@ details.terms-details[open] .terms-summary {
 .col-actions { width: 112px; min-width: 108px; }
 
 .editor-table.is-b2b {
-  min-width: 1520px;
+  min-width: 1500px;
+}
+
+.editor-table.is-b2b .thumb-box {
+  width: 86px;
+  height: 70px;
 }
 
 .b2b-unit-cell {
