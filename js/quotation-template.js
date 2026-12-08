@@ -1010,15 +1010,15 @@
     // Standard mode: large HÌNH ẢNH (98px), compact TÊN HÀNG / BỘ / HOA VĂN
     const stdColgroup = `
       <colgroup>
-        <col style="width:25px;">
+        <col style="width:29px;">
         <col style="width:68px;">
         <col>
-        <col style="width:52px;">
         <col style="width:50px;">
-        <col style="width:28px;">
+        <col style="width:48px;">
+        <col style="width:32px;">
         <col style="width:32px;">
         <col style="width:98px;">
-        <col style="width:58px;">${showDiscount ? '\n        <col style="width:36px;">' : ""}
+        <col style="width:58px;">${showDiscount ? '\n        <col style="width:38px;">' : ""}
         <col style="width:58px;">
         <col style="width:68px;">
       </colgroup>`;
