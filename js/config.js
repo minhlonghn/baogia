@@ -11,7 +11,9 @@ window.APP_CONFIG = {
     PRODUCTS_CACHE: "ml_products_cache_v1",
     DRAFT_QUOTE: "ml_draft_quote_v1",
     ADMIN_HASH_LOCAL: "ml_admin_hash_v1",
-    ADMIN_SESSION_KEY: "ml_admin_session_v1"
+    ADMIN_SESSION_KEY: "ml_admin_session_v1",
+    SAVED_REPS_LOCAL: "ml_saved_reps_v1",
+    ACTIVE_REP_LOCAL: "ml_active_rep_v1"
   },
   DEFAULT_SETTINGS: {
     ten_nvkd: "",

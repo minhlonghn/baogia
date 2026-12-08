@@ -91,12 +91,16 @@
     const validUntilText = formatDmy(quote.hieuLucDen);
     const greetingTarget = quote.nguoiLienHe || quote.tenKhachHang || "";
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
+    const showDiscount = !quote.hideDiscount;
+    const totalCols = showDiscount ? 12 : 11;
+    const rightSummaryColspan = showDiscount ? 4 : 3;
 
     const itemRowsHtml = totals.rows.length
       ? totals.rows
           .map((row) => {
             const imgSrc = row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : "");
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
+            const ckCell = showDiscount ? `\n            <td class="col-ck">${fmtPercent(row.ck)}</td>` : "";
             return `
           <tr class="item-row">
             <td class="col-stt">${row.stt}</td>
@@ -111,8 +115,7 @@
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.msp)}" onerror="this.style.display='none'">`
                 : ""
             }</td>
-            <td class="col-num">${fmtMoney(row.giaLe)}</td>
-            <td class="col-ck">${fmtPercent(row.ck)}</td>
+            <td class="col-num">${fmtMoney(row.giaLe)}</td>${ckCell}
             <td class="col-num">${fmtMoney(row.giaBan)}</td>
             <td class="col-num">${thanhTienCell}</td>
           </tr>`;
@@ -120,7 +123,7 @@
           .join("\n")
       : `
           <tr class="item-row">
-            <td colspan="12" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá</td>
+            <td colspan="${totalCols}" style="text-align:center;color:#666;padding:18px;">Chưa có sản phẩm trong báo giá</td>
           </tr>`;
 
     const ghiChuText = quote.ghiChu != null ? quote.ghiChu : `Giá trên đã bao gồm VAT (${totals.vatRate}%).`;
@@ -376,8 +379,7 @@
           <th class="col-dvt">ĐVT</th>
           <th class="col-sl">SL</th>
           <th class="col-img">Hình Ảnh</th>
-          <th class="col-num">GIÁ LẺ<br>(-VAT)</th>
-          <th class="col-ck">CK</th>
+          <th class="col-num">GIÁ LẺ<br>(-VAT)</th>${showDiscount ? '\n          <th class="col-ck">CK</th>' : ""}
           <th class="col-num">GIÁ BÁN<br>(-VAT)</th>
           <th class="col-num">THÀNH TIỀN<br>(-VAT)</th>
         </tr>
@@ -387,17 +389,17 @@
         <tr>
           <td colspan="6" class="summary-label">SỐ LƯỢNG</td>
           <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
-          <td colspan="4" class="summary-label">TỔNG TIỀN (-VAT)</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN (-VAT)</td>
           <td class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
         <tr>
           <td colspan="7" class="no-border"></td>
-          <td colspan="4" class="summary-label">VAT ${totals.vatRate}%</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label">VAT ${totals.vatRate}%</td>
           <td class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
         <tr>
           <td colspan="7" class="no-border"></td>
-          <td colspan="4" class="summary-label highlight-yellow">TỔNG TIỀN THANH TOÁN</td>
+          <td colspan="${rightSummaryColspan}" class="summary-label highlight-yellow">TỔNG TIỀN THANH TOÁN</td>
           <td class="summary-val highlight-yellow">${fmtMoney(totals.grandTotal)}</td>
         </tr>
       </tbody>

@@ -758,6 +758,17 @@ body {
   color: var(--label-secondary);
 }
 
+.rep-header-actions {
+  gap: 6px;
+}
+
+.rep-selector-bar {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
 .editor-main-column {
   min-width: 0;
 }

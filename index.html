@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261207b">
+  <link rel="stylesheet" href="./css/styles.css?v=20261208">
 </head>
 <body>
   <header class="app-header">
@@ -184,7 +184,18 @@
                       <p class="party-subtitle">Người lập &amp; gửi báo giá</p>
                     </div>
                   </div>
-                  <button type="button" id="btnSaveDefaults" class="btn btn-secondary btn-sm">Lưu mặc định NVKD</button>
+                  <div class="header-actions rep-header-actions">
+                    <button type="button" id="btnSaveRepLocal" class="btn btn-secondary btn-sm">Lưu NVKD</button>
+                    <button type="button" id="btnDeleteRepLocal" class="btn btn-danger-soft btn-sm" style="display:none;">Xóa</button>
+                  </div>
+                </div>
+                <div class="rep-selector-bar">
+                  <div class="field" style="flex:1;">
+                    <label for="fRepSelect">Chọn NVKD đã lưu trên máy</label>
+                    <select id="fRepSelect" class="select">
+                      <option value="__new__">+ Nhập NVKD mới</option>
+                    </select>
+                  </div>
                 </div>
                 <div class="party-fields">
                   <div class="field span-2">
@@ -200,7 +211,7 @@
                     <input type="email" id="fEmailNvkd" class="input" placeholder="email@minhlong.com">
                   </div>
                 </div>
-                <p class="party-note">Bấm <b>Lưu mặc định NVKD</b> để tự động điền sẵn cho các báo giá tiếp theo.</p>
+                <p class="party-note">Thông tin NVKD được tự động ghi nhớ trên máy tính này. Bấm <b>Lưu NVKD</b> để thêm vào danh sách chọn nhanh.</p>
               </div>
             </div>
 
@@ -295,6 +306,11 @@
                 <p class="card-subtitle">Tra cứu theo mã MSP hoặc tên sản phẩm từ danh mục Minh Long I</p>
               </div>
               <div class="header-actions">
+                <label class="switch-control" for="fHideDiscount" title="Ẩn cột chiết khấu (CK) khi xem trước và xuất PDF/Excel">
+                  <input type="checkbox" id="fHideDiscount">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="switch-label">Ẩn chiết khấu khi xuất</span>
+                </label>
                 <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhanh nhiều mã…</button>
                 <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm">+ Thêm dòng trống</button>
                 <button type="button" id="btnClearItems" class="btn btn-danger-soft btn-sm">Xóa hết dòng</button>
@@ -639,14 +655,14 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261207c"></script>
+  <script src="./js/config.js?v=20261208"></script>
   <script src="./js/header-asset.js"></script>
   <script src="./js/products-data.js"></script>
   <script src="./js/gas-code.js"></script>
-  <script src="./js/sheets-api.js?v=20261207b"></script>
-  <script src="./js/quotation-template.js?v=20261207b"></script>
+  <script src="./js/sheets-api.js?v=20261208"></script>
+  <script src="./js/quotation-template.js?v=20261208"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261207b"></script>
-  <script src="./js/app.js?v=20261207b"></script>
+  <script src="./js/excel-exporter.js?v=20261208"></script>
+  <script src="./js/app.js?v=20261208"></script>
 </body>
 </html>

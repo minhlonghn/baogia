@@ -148,21 +148,39 @@
       }
     });
 
-    // Columns A..L (1..12)
-    ws.columns = [
-      { width: 5 },    // A: STT
-      { width: 14 },   // B: MÃ HÀNG
-      { width: 26 },   // C: TÊN HÀNG
-      { width: 12 },   // D: BỘ
-      { width: 12 },   // E: HOA VĂN
-      { width: 6.5 },  // F: ĐVT
-      { width: 6.5 },  // G: SL
-      { width: 14 },   // H: Hình Ảnh
-      { width: 13 },   // I: GIÁ LẺ (-VAT)
-      { width: 8 },    // J: CK
-      { width: 13 },   // K: GIÁ BÁN (-VAT)
-      { width: 15 }    // L: THÀNH TIỀN (-VAT)
-    ];
+    const showDiscount = !quote.hideDiscount;
+    const totalCols = showDiscount ? 12 : 11;
+    const lastColLetter = showDiscount ? "L" : "K";
+
+    // Columns A..L (12 cols) or A..K (11 cols when CK is hidden)
+    ws.columns = showDiscount
+      ? [
+          { width: 5 },    // A: STT
+          { width: 14 },   // B: MÃ HÀNG
+          { width: 26 },   // C: TÊN HÀNG
+          { width: 12 },   // D: BỘ
+          { width: 12 },   // E: HOA VĂN
+          { width: 6.5 },  // F: ĐVT
+          { width: 6.5 },  // G: SL
+          { width: 14 },   // H: Hình Ảnh
+          { width: 13 },   // I: GIÁ LẺ (-VAT)
+          { width: 8 },    // J: CK
+          { width: 13 },   // K: GIÁ BÁN (-VAT)
+          { width: 15 }    // L: THÀNH TIỀN (-VAT)
+        ]
+      : [
+          { width: 6 },    // A: STT
+          { width: 15 },   // B: MÃ HÀNG
+          { width: 28 },   // C: TÊN HÀNG
+          { width: 13 },   // D: BỘ
+          { width: 13 },   // E: HOA VĂN
+          { width: 7 },    // F: ĐVT
+          { width: 7 },    // G: SL
+          { width: 15 },   // H: Hình Ảnh
+          { width: 14 },   // I: GIÁ LẺ (-VAT)
+          { width: 14 },   // J: GIÁ BÁN (-VAT)
+          { width: 16 }    // K: THÀNH TIỀN (-VAT)
+        ];
 
     // 1. Header Banner (Rows 1..4)
     for (let r = 1; r <= 4; r++) ws.getRow(r).height = 24;
@@ -177,7 +195,7 @@
         ext: { width: 685, height: 95 }
       });
     } else {
-      ws.mergeCells("A1:L2");
+      ws.mergeCells(`A1:${lastColLetter}2`);
       const cell = ws.getCell("A1");
       cell.value = "CÔNG TY TNHH MINH LONG I";
       cell.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: "FF1B365D" } };
@@ -187,7 +205,7 @@
     ws.getRow(5).height = 8;
 
     // 2. Document Title (Row 6)
-    ws.mergeCells("A6:L6");
+    ws.mergeCells(`A6:${lastColLetter}6`);
     ws.getRow(6).height = 26;
     const titleCell = ws.getCell("A6");
     titleCell.value = "BẢNG BÁO GIÁ";
@@ -210,7 +228,7 @@
       ws.getRow(r).height = 19;
       ws.mergeCells(r, 1, r, 2); // A..B left label
       ws.mergeCells(r, 3, r, 7); // C..G left value
-      ws.mergeCells(r, 9, r, 12); // I..L right value (col H = 8 is right label)
+      ws.mergeCells(r, 9, r, totalCols); // I..lastCol right value (col H = 8 is right label)
 
       const cLeftLbl = ws.getCell(r, 1);
       cLeftLbl.value = pair[0];
@@ -232,13 +250,13 @@
       cRightVal.font = { name: FONT_NAME, size: 8.5 };
       cRightVal.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
     });
-    styleRangeBoxBorder(ws, 8, 1, 11, 12);
+    styleRangeBoxBorder(ws, 8, 1, 11, totalCols);
 
     ws.getRow(12).height = 8;
 
     // 4. Greeting (Rows 13..15)
     const greetingTarget = quote.nguoiLienHe || quote.tenKhachHang || "";
-    ws.mergeCells("A13:L13");
+    ws.mergeCells(`A13:${lastColLetter}13`);
     ws.getRow(13).height = 17;
     ws.getCell("A13").value = {
       richText: [
@@ -247,12 +265,12 @@
       ]
     };
 
-    ws.mergeCells("A14:L14");
+    ws.mergeCells(`A14:${lastColLetter}14`);
     ws.getRow(14).height = 17;
     ws.getCell("A14").value = "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty chúng tôi.";
     ws.getCell("A14").font = { name: FONT_NAME, size: 8.5 };
 
-    ws.mergeCells("A15:L15");
+    ws.mergeCells(`A15:${lastColLetter}15`);
     ws.getRow(15).height = 17;
     ws.getCell("A15").value = "Theo yêu cầu của Quý khách, chúng tôi xin gửi bảng chào giá các sản phẩm sứ theo chi tiết như sau:";
     ws.getCell("A15").font = { name: FONT_NAME, size: 8.5 };
@@ -271,11 +289,10 @@
       "ĐVT",
       "SL",
       "Hình Ảnh",
-      "GIÁ LẺ\n(-VAT)",
-      "CK",
-      "GIÁ BÁN\n(-VAT)",
-      "THÀNH TIỀN\n(-VAT)"
+      "GIÁ LẺ\n(-VAT)"
     ];
+    if (showDiscount) headers.push("CK");
+    headers.push("GIÁ BÁN\n(-VAT)", "THÀNH TIỀN\n(-VAT)");
     headers.forEach((hText, i) => {
       const cell = ws.getCell(headerRowIdx, i + 1);
       cell.value = hText;
@@ -291,13 +308,13 @@
     let embeddedImages = 0;
 
     if (totals.rows.length === 0) {
-      ws.mergeCells(currentRow, 1, currentRow, 12);
+      ws.mergeCells(currentRow, 1, currentRow, totalCols);
       ws.getRow(currentRow).height = 24;
       const emptyCell = ws.getCell(currentRow, 1);
       emptyCell.value = "Chưa có sản phẩm trong báo giá";
       emptyCell.font = { name: FONT_NAME, size: 8.5, italic: true, color: { argb: "FF666666" } };
       emptyCell.alignment = { horizontal: "center", vertical: "middle" };
-      for (let c = 1; c <= 12; c++) applyCellBorder(ws.getCell(currentRow, c));
+      for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(currentRow, c));
       currentRow++;
     } else {
       totals.rows.forEach((row) => {
@@ -368,28 +385,42 @@
         cGiaLe.font = { name: FONT_NAME, size: 8 };
         cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
 
-        const ckVal = Number(row.ck) || 0;
-        const cCk = ws.getCell(r, 10);
-        cCk.value = ckVal / 100;
-        cCk.numFmt = Number.isInteger(ckVal) ? "0%" : "0.0%";
-        cCk.font = { name: FONT_NAME, size: 8 };
-        cCk.alignment = { horizontal: "center", vertical: "middle" };
+        if (showDiscount) {
+          const ckVal = Number(row.ck) || 0;
+          const cCk = ws.getCell(r, 10);
+          cCk.value = ckVal / 100;
+          cCk.numFmt = Number.isInteger(ckVal) ? "0%" : "0.0%";
+          cCk.font = { name: FONT_NAME, size: 8 };
+          cCk.alignment = { horizontal: "center", vertical: "middle" };
 
-        const cGiaBan = ws.getCell(r, 11);
-        cGiaBan.value = row.giaLe > 0
-          ? { formula: `ROUND(I${r}*(1-J${r}),0)`, result: row.giaBan }
-          : (Number(row.giaBan) || 0);
-        cGiaBan.numFmt = "#,##0";
-        cGiaBan.font = { name: FONT_NAME, size: 8 };
-        cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
+          const cGiaBan = ws.getCell(r, 11);
+          cGiaBan.value = row.giaLe > 0
+            ? { formula: `ROUND(I${r}*(1-J${r}),0)`, result: row.giaBan }
+            : (Number(row.giaBan) || 0);
+          cGiaBan.numFmt = "#,##0";
+          cGiaBan.font = { name: FONT_NAME, size: 8 };
+          cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
 
-        const cTotal = ws.getCell(r, 12);
-        cTotal.value = { formula: `G${r}*K${r}`, result: row.thanhTien };
-        cTotal.numFmt = '#,##0;-#,##0;"-"';
-        cTotal.font = { name: FONT_NAME, size: 8 };
-        cTotal.alignment = { horizontal: "right", vertical: "middle" };
+          const cTotal = ws.getCell(r, 12);
+          cTotal.value = { formula: `G${r}*K${r}`, result: row.thanhTien };
+          cTotal.numFmt = '#,##0;-#,##0;"-"';
+          cTotal.font = { name: FONT_NAME, size: 8 };
+          cTotal.alignment = { horizontal: "right", vertical: "middle" };
+        } else {
+          const cGiaBan = ws.getCell(r, 10);
+          cGiaBan.value = Number(row.giaBan) || 0;
+          cGiaBan.numFmt = "#,##0";
+          cGiaBan.font = { name: FONT_NAME, size: 8 };
+          cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
 
-        for (let c = 1; c <= 12; c++) applyCellBorder(ws.getCell(r, c));
+          const cTotal = ws.getCell(r, 11);
+          cTotal.value = { formula: `G${r}*J${r}`, result: row.thanhTien };
+          cTotal.numFmt = '#,##0;-#,##0;"-"';
+          cTotal.font = { name: FONT_NAME, size: 8 };
+          cTotal.alignment = { horizontal: "right", vertical: "middle" };
+        }
+
+        for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(r, c));
       });
     }
 
@@ -413,55 +444,55 @@
     cQtyVal.font = { name: FONT_NAME, size: 8.5, bold: true };
     cQtyVal.alignment = { horizontal: "center", vertical: "middle" };
 
-    ws.mergeCells(sumRow, 8, sumRow, 11);
+    ws.mergeCells(sumRow, 8, sumRow, totalCols - 1);
     const cSubLbl = ws.getCell(sumRow, 8);
     cSubLbl.value = "TỔNG TIỀN (-VAT)";
     cSubLbl.font = { name: FONT_NAME, size: 8.5, bold: true };
     cSubLbl.alignment = { horizontal: "right", vertical: "middle" };
 
-    const cSubVal = ws.getCell(sumRow, 12);
+    const cSubVal = ws.getCell(sumRow, totalCols);
     cSubVal.value = hasItems
-      ? { formula: `SUM(L${firstItemRow}:L${lastItemRow})`, result: totals.subtotal }
+      ? { formula: `SUM(${lastColLetter}${firstItemRow}:${lastColLetter}${lastItemRow})`, result: totals.subtotal }
       : 0;
     cSubVal.numFmt = "#,##0";
     cSubVal.font = { name: FONT_NAME, size: 8.5, bold: true };
     cSubVal.alignment = { horizontal: "right", vertical: "middle" };
 
-    for (let c = 1; c <= 12; c++) applyCellBorder(ws.getCell(sumRow, c));
+    for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(sumRow, c));
 
     // VAT Row
     const vatRow = currentRow++;
     ws.getRow(vatRow).height = 20;
-    ws.mergeCells(vatRow, 8, vatRow, 11);
+    ws.mergeCells(vatRow, 8, vatRow, totalCols - 1);
     const cVatLbl = ws.getCell(vatRow, 8);
     cVatLbl.value = `VAT ${totals.vatRate}%`;
     cVatLbl.font = { name: FONT_NAME, size: 8.5, bold: true };
     cVatLbl.alignment = { horizontal: "right", vertical: "middle" };
 
-    const cVatVal = ws.getCell(vatRow, 12);
-    cVatVal.value = { formula: `ROUND(L${sumRow}*${totals.vatRate}/100,0)`, result: totals.vatAmount };
+    const cVatVal = ws.getCell(vatRow, totalCols);
+    cVatVal.value = { formula: `ROUND(${lastColLetter}${sumRow}*${totals.vatRate}/100,0)`, result: totals.vatAmount };
     cVatVal.numFmt = "#,##0";
     cVatVal.font = { name: FONT_NAME, size: 8.5, bold: true };
     cVatVal.alignment = { horizontal: "right", vertical: "middle" };
 
-    for (let c = 8; c <= 12; c++) applyCellBorder(ws.getCell(vatRow, c));
+    for (let c = 8; c <= totalCols; c++) applyCellBorder(ws.getCell(vatRow, c));
 
     // Grand Total Row (#FFFF00)
     const grandRow = currentRow++;
     ws.getRow(grandRow).height = 22;
-    ws.mergeCells(grandRow, 8, grandRow, 11);
+    ws.mergeCells(grandRow, 8, grandRow, totalCols - 1);
     const cGrandLbl = ws.getCell(grandRow, 8);
     cGrandLbl.value = "TỔNG TIỀN THANH TOÁN";
     cGrandLbl.font = { name: FONT_NAME, size: 8.5, bold: true };
     cGrandLbl.alignment = { horizontal: "right", vertical: "middle" };
 
-    const cGrandVal = ws.getCell(grandRow, 12);
-    cGrandVal.value = { formula: `L${sumRow}+L${vatRow}`, result: totals.grandTotal };
+    const cGrandVal = ws.getCell(grandRow, totalCols);
+    cGrandVal.value = { formula: `${lastColLetter}${sumRow}+${lastColLetter}${vatRow}`, result: totals.grandTotal };
     cGrandVal.numFmt = "#,##0";
     cGrandVal.font = { name: FONT_NAME, size: 8.5, bold: true };
     cGrandVal.alignment = { horizontal: "right", vertical: "middle" };
 
-    for (let c = 8; c <= 12; c++) {
+    for (let c = 8; c <= totalCols; c++) {
       const cell = ws.getCell(grandRow, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFF00" } };
       applyCellBorder(cell);
@@ -482,7 +513,7 @@
     let r = grandRow + 2;
 
     const writeMergedLine = (rowNum, richOrText, opts = {}) => {
-      ws.mergeCells(rowNum, 1, rowNum, 12);
+      ws.mergeCells(rowNum, 1, rowNum, totalCols);
       ws.getRow(rowNum).height = opts.height || 17;
       const cell = ws.getCell(rowNum, 1);
       cell.value = richOrText;
@@ -538,7 +569,7 @@
     cSignLeft.font = { name: FONT_NAME, size: 8.5 };
     cSignLeft.alignment = { horizontal: "left", vertical: "middle" };
 
-    ws.mergeCells(r, 7, r, 12);
+    ws.mergeCells(r, 7, r, totalCols);
     const cSignRight = ws.getCell(r, 7);
     cSignRight.value = `${diaDanhKy}, Ngày ${dateParts.dd} tháng ${dateParts.mm} năm ${dateParts.yyyy}`;
     cSignRight.font = { name: FONT_NAME, size: 8.5 };

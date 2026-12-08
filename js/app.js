@@ -64,24 +64,158 @@
     return "bg_" + Date.now() + "_" + Math.random().toString(36).slice(2, 8);
   }
 
+  function loadSavedReps() {
+    try {
+      const raw = localStorage.getItem(cfg.STORAGE_KEYS.SAVED_REPS_LOCAL);
+      const list = raw ? JSON.parse(raw) : [];
+      return Array.isArray(list) ? list : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveSavedReps(list) {
+    try {
+      localStorage.setItem(cfg.STORAGE_KEYS.SAVED_REPS_LOCAL, JSON.stringify(list || []));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  function loadActiveRep() {
+    try {
+      const raw = localStorage.getItem(cfg.STORAGE_KEYS.ACTIVE_REP_LOCAL);
+      if (!raw) return null;
+      const obj = JSON.parse(raw);
+      return obj && typeof obj === "object" ? obj : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function saveActiveRep(rep) {
+    try {
+      if (!rep || (!rep.ten && !rep.tel && !rep.email)) {
+        localStorage.removeItem(cfg.STORAGE_KEYS.ACTIVE_REP_LOCAL);
+        return;
+      }
+      localStorage.setItem(
+        cfg.STORAGE_KEYS.ACTIVE_REP_LOCAL,
+        JSON.stringify({
+          id: rep.id || "",
+          ten: String(rep.ten || "").trim(),
+          tel: String(rep.tel || "").trim(),
+          email: String(rep.email || "").trim()
+        })
+      );
+    } catch {
+      // ignore
+    }
+  }
+
+  function findMatchingSavedRep(reps, rep) {
+    const tenFold = foldVi(rep.ten || "").trim();
+    const telNorm = String(rep.tel || "").trim();
+    const emailNorm = String(rep.email || "").trim().toLowerCase();
+    if (!tenFold) return null;
+
+    return reps.find((r) => {
+      const rTen = foldVi(r.ten || "").trim();
+      const rTel = String(r.tel || "").trim();
+      const rEmail = String(r.email || "").trim().toLowerCase();
+      if (rTen !== tenFold) return false;
+      if (telNorm && rTel && rTel === telNorm) return true;
+      if (emailNorm && rEmail && rEmail === emailNorm) return true;
+      return (!telNorm && !rTel) || (!emailNorm && !rEmail) || rTen === tenFold;
+    }) || null;
+  }
+
+  function upsertSavedRep(rep) {
+    const ten = String((rep && rep.ten) || "").trim();
+    const tel = String((rep && rep.tel) || "").trim();
+    const email = String((rep && rep.email) || "").trim();
+    if (!ten) return null;
+
+    const reps = loadSavedReps();
+    const existing = findMatchingSavedRep(reps, { ten, tel, email });
+    const nowIso = new Date().toISOString();
+    let saved;
+
+    if (existing) {
+      existing.ten = ten;
+      existing.tel = tel;
+      existing.email = email;
+      existing.updatedAt = nowIso;
+      saved = existing;
+    } else {
+      saved = {
+        id: "rep_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6),
+        ten,
+        tel,
+        email,
+        updatedAt: nowIso
+      };
+      reps.unshift(saved);
+    }
+
+    saveSavedReps(reps);
+    saveActiveRep(saved);
+    renderRepSelect();
+    return saved;
+  }
+
+  function renderRepSelect() {
+    const sel = $("fRepSelect");
+    const delBtn = $("btnDeleteRepLocal");
+    if (!sel) return;
+
+    const reps = loadSavedReps();
+    const currTen = foldVi($("fTenNvkd") ? $("fTenNvkd").value : "").trim();
+    const currTel = ($("fTelNvkd") ? $("fTelNvkd").value : "").trim();
+    const currEmail = ($("fEmailNvkd") ? $("fEmailNvkd").value : "").trim().toLowerCase();
+
+    const matched = reps.find((r) => {
+      return (
+        foldVi(r.ten || "").trim() === currTen &&
+        String(r.tel || "").trim() === currTel &&
+        String(r.email || "").trim().toLowerCase() === currEmail
+      );
+    });
+
+    sel.innerHTML =
+      reps
+        .map((r) => {
+          const label = r.tel ? `${r.ten} — ${r.tel}` : r.ten;
+          return `<option value="${escapeHtml(r.id)}">${escapeHtml(label)}</option>`;
+        })
+        .join("") + `<option value="__new__">+ Nhập NVKD mới</option>`;
+
+    sel.value = matched ? matched.id : "__new__";
+    if (delBtn) {
+      delBtn.style.display = matched ? "inline-flex" : "none";
+    }
+  }
+
   function createEmptyQuote(settings) {
     const s = settings || state.settings;
     const today = isoToday();
     const ck = Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10);
     const vat = Number(s.vat_percent != null ? s.vat_percent : 8);
     const validDays = Number(s.hieu_luc_ngay != null ? s.hieu_luc_ngay : 30);
+    const rememberedRep = loadActiveRep();
     return {
       id: newQuoteId(),
       soBg: tpl.formatDmy(today),
       ngayBg: today,
       hieuLucDen: addDaysIso(today, validDays),
+      hideDiscount: false,
       tenKhachHang: "",
       nguoiLienHe: "",
       diaChi: "",
       telKh: "",
-      tenNvkd: s.ten_nvkd || "",
-      telNvkd: s.tel_nvkd || "",
-      emailNvkd: s.email_nvkd || "",
+      tenNvkd: (rememberedRep && rememberedRep.ten) || s.ten_nvkd || "",
+      telNvkd: (rememberedRep && rememberedRep.tel) || s.tel_nvkd || "",
+      emailNvkd: (rememberedRep && rememberedRep.email) || s.email_nvkd || "",
       chietKhauMacDinh: ck,
       vatPercent: vat,
       diaDanhKy: s.dia_danh_ky || "Tp.Hà Nội",
@@ -237,6 +371,7 @@
     $("fNgayBg").value = q.ngayBg || "";
     $("fHieuLucDen").value = q.hieuLucDen || "";
     $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 8;
+    if ($("fHideDiscount")) $("fHideDiscount").checked = Boolean(q.hideDiscount);
     $("fTenKhachHang").value = q.tenKhachHang || "";
     $("fNguoiLienHe").value = q.nguoiLienHe || "";
     $("fTelKh").value = q.telKh || "";
@@ -255,6 +390,7 @@
     $("fTkTen").value = q.tkTen || "";
     $("fTkSo").value = q.tkSo || "";
     syncPresetHighlights();
+    renderRepSelect();
   }
 
   function syncPresetHighlights() {
@@ -293,6 +429,7 @@
     q.ngayBg = $("fNgayBg").value;
     q.hieuLucDen = $("fHieuLucDen").value;
     q.vatPercent = Number($("fVatPercent").value) || 0;
+    q.hideDiscount = Boolean($("fHideDiscount") && $("fHideDiscount").checked);
     q.tenKhachHang = $("fTenKhachHang").value.trim();
     q.nguoiLienHe = $("fNguoiLienHe").value.trim();
     q.telKh = $("fTelKh").value.trim();
@@ -626,6 +763,14 @@
     state.quote.tongThanhToan = totals.grandTotal;
     saveDraftLocal();
 
+    if (state.quote.tenNvkd && String(state.quote.tenNvkd).trim()) {
+      upsertSavedRep({
+        ten: state.quote.tenNvkd,
+        tel: state.quote.telNvkd,
+        email: state.quote.emailNvkd
+      });
+    }
+
     try {
       const res = await api.saveQuote(state.quote);
       state.lastSavedSignature = buildSignature(state.quote);
@@ -936,6 +1081,18 @@
         draft = null;
       }
       state.quote = draft && Array.isArray(draft.items) ? draft : createEmptyQuote(state.settings);
+      const rememberedRep = loadActiveRep();
+      if (!state.quote.tenNvkd && rememberedRep && rememberedRep.ten) {
+        state.quote.tenNvkd = rememberedRep.ten;
+        state.quote.telNvkd = rememberedRep.tel || "";
+        state.quote.emailNvkd = rememberedRep.email || "";
+      } else if (state.quote.tenNvkd && !rememberedRep) {
+        saveActiveRep({
+          ten: state.quote.tenNvkd,
+          tel: state.quote.telNvkd,
+          email: state.quote.emailNvkd
+        });
+      }
 
       fillFormFromQuote();
       renderItemsTable();
@@ -1030,12 +1187,54 @@
           }
         }
         readFormIntoQuote();
+        if (["fTenNvkd", "fTelNvkd", "fEmailNvkd"].includes(id)) {
+          saveActiveRep({
+            ten: state.quote.tenNvkd,
+            tel: state.quote.telNvkd,
+            email: state.quote.emailNvkd
+          });
+          renderRepSelect();
+        }
         if (["fPtttTitle", "fPtttLine1", "fPtttLine2", "fTkTen", "fTkSo"].includes(id)) {
           syncPresetHighlights();
         }
         renderTotalsAndPreview();
       });
     });
+
+    if ($("fHideDiscount")) {
+      $("fHideDiscount").addEventListener("change", () => {
+        readFormIntoQuote();
+        renderTotalsAndPreview(true);
+      });
+    }
+
+    const repSelectEl = $("fRepSelect");
+    if (repSelectEl) {
+      repSelectEl.addEventListener("change", () => {
+        const val = repSelectEl.value;
+        if (val === "__new__") {
+          $("fTenNvkd").value = "";
+          $("fTelNvkd").value = "";
+          $("fEmailNvkd").value = "";
+          saveActiveRep(null);
+          readFormIntoQuote();
+          renderRepSelect();
+          renderTotalsAndPreview(true);
+          $("fTenNvkd").focus();
+          return;
+        }
+        const rep = loadSavedReps().find((r) => r.id === val);
+        if (!rep) return;
+        $("fTenNvkd").value = rep.ten || "";
+        $("fTelNvkd").value = rep.tel || "";
+        $("fEmailNvkd").value = rep.email || "";
+        saveActiveRep(rep);
+        readFormIntoQuote();
+        renderRepSelect();
+        renderTotalsAndPreview(true);
+      });
+    }
 
     const ptttGroup = $("ptttPresetGroup");
     if (ptttGroup) {
@@ -1341,36 +1540,44 @@
       }
     });
 
-    $("btnSaveDefaults").addEventListener("click", async () => {
-      readFormIntoQuote();
-      const updated = Object.assign({}, state.settings, {
-        ten_nvkd: state.quote.tenNvkd,
-        tel_nvkd: state.quote.telNvkd,
-        email_nvkd: state.quote.emailNvkd,
-        chiet_khau_mac_dinh: String(state.quote.chietKhauMacDinh),
-        vat_percent: String(state.quote.vatPercent),
-        ghi_chu: state.quote.ghiChu,
-        pttt_title: state.quote.ptttTitle,
-        pttt_line1: state.quote.ptttLine1,
-        pttt_line2: state.quote.ptttLine2,
-        tk_ten: state.quote.tkTen,
-        tk_so: state.quote.tkSo,
-        dia_diem_giao_hang: state.quote.diaDiemGiaoHang,
-        dia_danh_ky: state.quote.diaDanhKy
+    const btnSaveRepLocal = $("btnSaveRepLocal");
+    if (btnSaveRepLocal) {
+      btnSaveRepLocal.addEventListener("click", () => {
+        readFormIntoQuote();
+        if (!state.quote.tenNvkd) {
+          showToast("Vui lòng nhập Tên NVKD trước khi lưu", "error");
+          $("fTenNvkd").focus();
+          return;
+        }
+        const saved = upsertSavedRep({
+          ten: state.quote.tenNvkd,
+          tel: state.quote.telNvkd,
+          email: state.quote.emailNvkd
+        });
+        if (saved) {
+          showToast(`Đã lưu & ghi nhớ NVKD "${saved.ten}" trên máy này`, "success");
+        }
       });
-      try {
-        const res = await api.saveSettings(updated);
-        state.settings = res.settings;
-        showToast(
-          res.synced
-            ? "Đã lưu thông tin NVKD & điều khoản lên Google Sheets!"
-            : "Đã lưu mặc định trên máy (cấu hình Apps Script để lưu lên Google Sheets)",
-          "success"
-        );
-      } catch (err) {
-        showToast("Lỗi lưu cấu hình: " + err.message, "error");
-      }
-    });
+    }
+
+    const btnDeleteRepLocal = $("btnDeleteRepLocal");
+    if (btnDeleteRepLocal) {
+      btnDeleteRepLocal.addEventListener("click", () => {
+        const sel = $("fRepSelect");
+        if (!sel || sel.value === "__new__") return;
+        const reps = loadSavedReps();
+        const target = reps.find((r) => r.id === sel.value);
+        if (!target) return;
+        const remaining = reps.filter((r) => r.id !== target.id);
+        saveSavedReps(remaining);
+        const active = loadActiveRep();
+        if (active && active.id === target.id) {
+          saveActiveRep(null);
+        }
+        renderRepSelect();
+        showToast(`Đã xóa NVKD "${target.ten}" khỏi máy này`);
+      });
+    }
 
     // Modals: close button, backdrop click, and Escape key
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
