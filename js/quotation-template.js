@@ -89,7 +89,8 @@
     const dateParts = extractDateParts(quote.ngayBg);
     const dateText = formatDmy(quote.ngayBg);
     const validUntilText = formatDmy(quote.hieuLucDen);
-    const greetingTarget = quote.nguoiLienHe || quote.tenKhachHang || "";
+    const greetingTarget = quote.tenKhachHang || quote.nguoiLienHe || "";
+    const telWithContact = [quote.telKh, quote.nguoiLienHe].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
     const showDiscount = !quote.hideDiscount;
     const totalCols = showDiscount ? 12 : 11;
@@ -356,7 +357,7 @@
       </tr>
       <tr>
         <td class="info-label">Tel:</td>
-        <td>${escapeHtml(quote.telKh)}</td>
+        <td>${escapeHtml(telWithContact)}</td>
         <td class="info-label-right">Email:</td>
         <td>${escapeHtml(quote.emailNvkd)}</td>
       </tr>

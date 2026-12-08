@@ -216,11 +216,12 @@
 
     // 3. Info Box (Rows 8..11)
     const dateText = tpl.formatDmy(quote.ngayBg);
+    const telWithContact = [quote.telKh, quote.nguoiLienHe].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const infoRows = [
       ["Số BG:", quote.soBg || "", "Ngày:", dateText],
       ["Tên khách hàng:", quote.tenKhachHang || "", "Tên NVKD:", quote.tenNvkd || ""],
       ["Địa chỉ:", quote.diaChi || "", "Tel:", quote.telNvkd || ""],
-      ["Tel:", quote.telKh || "", "Email:", quote.emailNvkd || ""]
+      ["Tel:", telWithContact, "Email:", quote.emailNvkd || ""]
     ];
 
     infoRows.forEach((pair, idx) => {
@@ -255,7 +256,7 @@
     ws.getRow(12).height = 8;
 
     // 4. Greeting (Rows 13..15)
-    const greetingTarget = quote.nguoiLienHe || quote.tenKhachHang || "";
+    const greetingTarget = quote.tenKhachHang || quote.nguoiLienHe || "";
     ws.mergeCells(`A13:${lastColLetter}13`);
     ws.getRow(13).height = 17;
     ws.getCell("A13").value = {
