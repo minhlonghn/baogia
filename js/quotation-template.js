@@ -90,7 +90,7 @@
     const dateText = formatDmy(quote.ngayBg);
     const validUntilText = formatDmy(quote.hieuLucDen);
     const greetingTarget = quote.tenKhachHang || quote.nguoiLienHe || "";
-    const telWithContact = [quote.telKh, quote.nguoiLienHe].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
+    const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
     const showDiscount = !quote.hideDiscount;
     const totalCols = showDiscount ? 12 : 11;
@@ -356,8 +356,8 @@
         <td>${escapeHtml(quote.telNvkd)}</td>
       </tr>
       <tr>
-        <td class="info-label">Tel:</td>
-        <td>${escapeHtml(telWithContact)}</td>
+        <td class="info-label">Người liên hệ:</td>
+        <td>${escapeHtml(contactWithTel)}</td>
         <td class="info-label-right">Email:</td>
         <td>${escapeHtml(quote.emailNvkd)}</td>
       </tr>

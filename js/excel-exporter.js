@@ -216,12 +216,12 @@
 
     // 3. Info Box (Rows 8..11)
     const dateText = tpl.formatDmy(quote.ngayBg);
-    const telWithContact = [quote.telKh, quote.nguoiLienHe].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
+    const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const infoRows = [
       ["Số BG:", quote.soBg || "", "Ngày:", dateText],
       ["Tên khách hàng:", quote.tenKhachHang || "", "Tên NVKD:", quote.tenNvkd || ""],
       ["Địa chỉ:", quote.diaChi || "", "Tel:", quote.telNvkd || ""],
-      ["Tel:", telWithContact, "Email:", quote.emailNvkd || ""]
+      ["Người liên hệ:", contactWithTel, "Email:", quote.emailNvkd || ""]
     ];
 
     infoRows.forEach((pair, idx) => {
