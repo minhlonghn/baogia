@@ -185,7 +185,7 @@
     sel.innerHTML =
       reps
         .map((r) => {
-          const label = r.tel ? `${r.ten} — ${r.tel}` : r.ten;
+          const label = r.tel ? `${r.ten} · ${r.tel}` : r.ten;
           return `<option value="${escapeHtml(r.id)}">${escapeHtml(label)}</option>`;
         })
         .join("") + `<option value="__new__">+ Nhập NVKD mới</option>`;
@@ -391,6 +391,112 @@
     $("fTkSo").value = q.tkSo || "";
     syncPresetHighlights();
     renderRepSelect();
+    clearCustomerValidationErrors();
+  }
+
+  const CUSTOMER_FIELD_RULES = [
+    {
+      key: "tenKhachHang",
+      inputId: "fTenKhachHang",
+      errId: "errTenKhachHang",
+      validate(val) {
+        return String(val || "").trim() ? "" : "Vui lòng nhập tên khách hàng / công ty";
+      }
+    },
+    {
+      key: "nguoiLienHe",
+      inputId: "fNguoiLienHe",
+      errId: "errNguoiLienHe",
+      validate(val) {
+        return String(val || "").trim() ? "" : "Vui lòng nhập tên người liên hệ";
+      }
+    },
+    {
+      key: "telKh",
+      inputId: "fTelKh",
+      errId: "errTelKh",
+      validate(val) {
+        const raw = String(val || "").trim();
+        if (!raw) return "Vui lòng nhập số điện thoại khách hàng (đúng 10 số)";
+        const clean = raw.replace(/\s+/g, "");
+        if (!/^\d{10}$/.test(clean)) return "Số điện thoại khách hàng phải đúng 10 chữ số";
+        return "";
+      }
+    },
+    {
+      key: "diaChi",
+      inputId: "fDiaChi",
+      errId: "errDiaChi",
+      validate(val) {
+        return String(val || "").trim() ? "" : "Vui lòng nhập địa chỉ khách hàng";
+      }
+    }
+  ];
+
+  function setCustomerFieldError(rule, errMsg) {
+    const inputEl = $(rule.inputId);
+    const errEl = $(rule.errId);
+    if (inputEl) {
+      inputEl.classList.toggle("is-invalid", Boolean(errMsg));
+      if (errMsg) inputEl.setAttribute("aria-invalid", "true");
+      else inputEl.removeAttribute("aria-invalid");
+    }
+    if (errEl) {
+      errEl.textContent = errMsg || "";
+    }
+  }
+
+  function clearCustomerValidationErrors() {
+    CUSTOMER_FIELD_RULES.forEach((rule) => setCustomerFieldError(rule, ""));
+  }
+
+  function validateCustomerForExport(quoteOverride) {
+    if (quoteOverride) {
+      const hasMissing = CUSTOMER_FIELD_RULES.some((rule) => Boolean(rule.validate(quoteOverride[rule.key])));
+      if (!hasMissing) {
+        quoteOverride.telKh = String(quoteOverride.telKh || "").replace(/\s+/g, "");
+        return true;
+      }
+      state.quote = JSON.parse(JSON.stringify(quoteOverride));
+      state.lastSavedSignature = buildSignature(state.quote);
+      fillFormFromQuote();
+      renderItemsTable();
+      const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
+      if (editorBtn && !editorBtn.classList.contains("active")) editorBtn.click();
+      validateCustomerForExport(null);
+      showToast("Báo giá chưa đủ thông tin khách (SĐT đúng 10 số). Vui lòng bổ sung trước khi xuất.", "error");
+      return false;
+    }
+
+    readFormIntoQuote();
+    let firstInvalidInput = null;
+    let firstErrorMsg = "";
+
+    CUSTOMER_FIELD_RULES.forEach((rule) => {
+      const errMsg = rule.validate(state.quote[rule.key]);
+      setCustomerFieldError(rule, errMsg);
+      if (!errMsg && rule.key === "telKh") {
+        const cleanTel = String(state.quote.telKh || "").replace(/\s+/g, "");
+        state.quote.telKh = cleanTel;
+        if ($("fTelKh")) $("fTelKh").value = cleanTel;
+      }
+      if (errMsg && !firstInvalidInput) {
+        firstInvalidInput = $(rule.inputId);
+        firstErrorMsg = errMsg;
+      }
+    });
+
+    if (firstInvalidInput) {
+      const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
+      if (editorBtn && !editorBtn.classList.contains("active")) {
+        editorBtn.click();
+      }
+      firstInvalidInput.scrollIntoView({ behavior: "smooth", block: "center" });
+      firstInvalidInput.focus({ preventScroll: true });
+      showToast(firstErrorMsg, "error");
+      return false;
+    }
+    return true;
   }
 
   function syncPresetHighlights() {
@@ -540,7 +646,7 @@
           </td>
           <td>
             <div class="thumb-cell">
-              <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh tự tải lên — bấm để thay ảnh khác" : "Bấm để tải hoặc thay ảnh sản phẩm"}" aria-label="Tải hoặc thay ảnh sản phẩm dòng ${idx + 1}">
+              <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh tự tải lên, bấm để thay ảnh khác" : "Bấm để tải hoặc thay ảnh sản phẩm"}" aria-label="Tải hoặc thay ảnh sản phẩm dòng ${idx + 1}">
                 ${
                   imgUrl
                     ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(item.msp || item.ten || "Ảnh SP")}" data-thumb-img>`
@@ -619,7 +725,7 @@
     } else {
       item.matched = false;
       renderItemsTable();
-      if (code) showToast(`Không tìm thấy mã "${code}" trong danh mục — bạn có thể tự nhập tay`, "error");
+      if (code) showToast(`Không tìm thấy mã "${code}" trong danh mục, bạn có thể tự nhập tay`, "error");
     }
   }
 
@@ -632,7 +738,7 @@
       const imgUrl = tpl.getImageUrl(exact.msp, state.settings.image_url_template);
       $("matchedPreviewImg").src = imgUrl;
       $("matchedPreviewImg").style.display = "block";
-      $("matchedPreviewText").innerHTML = `<b>${escapeHtml(exact.msp)}</b> — ${escapeHtml(exact.ten)} (${escapeHtml(exact.bo)} / ${escapeHtml(exact.hoaVan)}) • Giá lẻ: <b>${tpl.fmtMoney(exact.gia)}</b> đ`;
+      $("matchedPreviewText").innerHTML = `<b>${escapeHtml(exact.msp)}</b> · ${escapeHtml(exact.ten)} (${escapeHtml(exact.bo)} / ${escapeHtml(exact.hoaVan)}) • Giá lẻ: <b>${tpl.fmtMoney(exact.gia)}</b> đ`;
       matchedBar.classList.add("visible");
     } else {
       matchedBar.classList.remove("visible");
@@ -658,8 +764,8 @@
         <div class="ac-item${i === 0 ? " active" : ""}" role="option" aria-selected="${i === 0 ? "true" : "false"}" data-ac-idx="${i}">
           <img class="ac-thumb" src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="" onerror="this.style.visibility='hidden'">
           <div>
-            <div class="ac-title"><code>${escapeHtml(p.msp)}</code> — ${escapeHtml(p.ten)}</div>
-            <div class="ac-meta">Bộ: ${escapeHtml(p.bo || "—")} • Hoa văn: ${escapeHtml(p.hoaVan || "—")} • ĐVT: ${escapeHtml(p.dvt)}</div>
+            <div class="ac-title"><span class="ac-code">${escapeHtml(p.msp)}</span> · ${escapeHtml(p.ten)}</div>
+            <div class="ac-meta">Bộ: ${escapeHtml(p.bo || "-")} • Hoa văn: ${escapeHtml(p.hoaVan || "-")} • ĐVT: ${escapeHtml(p.dvt)}</div>
           </div>
           <div class="ac-price">${tpl.fmtMoney(p.gia)}</div>
         </div>`;
@@ -701,7 +807,7 @@
           customImage: "",
           matched: false
         });
-        showToast(`Mã "${rawCode}" chưa có trong danh mục — đã thêm dòng để nhập tay`);
+        showToast(`Mã "${rawCode}" chưa có trong danh mục, đã thêm dòng để nhập tay`);
       }
     }
 
@@ -774,7 +880,7 @@
     try {
       const res = await api.saveQuote(state.quote);
       state.lastSavedSignature = buildSignature(state.quote);
-      if (state.isAdmin && res && Array.isArray(res.quotes)) {
+      if (res && Array.isArray(res.quotes)) {
         state.quotes = res.quotes;
         renderHistoryTable();
       }
@@ -793,8 +899,8 @@
   }
 
   async function exportHtmlFile(quoteOverride) {
+    if (!validateCustomerForExport(quoteOverride)) return;
     const q = quoteOverride || state.quote;
-    if (!quoteOverride) readFormIntoQuote();
     const savePromise = autoSaveCurrentQuote(quoteOverride);
     const html = tpl.buildQuotationHTML(q, state.settings);
     const filename = `${buildQuoteBaseName(q)}.html`;
@@ -815,12 +921,16 @@
   }
 
   async function exportExcelFile(quoteOverride, triggerBtn) {
+    if (!state.isAdmin) {
+      showToast("Chỉ Admin mới có quyền xuất file Excel", "error");
+      return;
+    }
     if (!window.ExcelExporter) {
       showToast("Trình xuất Excel chưa sẵn sàng", "error");
       return;
     }
+    if (!validateCustomerForExport(quoteOverride)) return;
     const q = quoteOverride || state.quote;
-    if (!quoteOverride) readFormIntoQuote();
     const savePromise = autoSaveCurrentQuote(quoteOverride);
 
     const originalHtml = triggerBtn ? triggerBtn.innerHTML : "";
@@ -851,9 +961,9 @@
   }
 
   function printQuotePdf(quoteOverride) {
+    if (!validateCustomerForExport(quoteOverride)) return;
     const q = quoteOverride || state.quote;
     if (!quoteOverride) {
-      readFormIntoQuote();
       renderTotalsAndPreview(true);
     }
     const savePromise = autoSaveCurrentQuote(quoteOverride);
@@ -940,14 +1050,32 @@
 
   function syncAdminUi() {
     const topControls = $("adminTopControls");
-    const historyTabBtn = $("tabBtnHistory");
     const toggleBtn = $("btnAdminToggle");
+    const excelBtn2 = $("btnExportExcel2");
+    const excelBtn3 = $("btnExportExcel3");
+    const changePwdBtn = $("btnOpenChangePwd");
+    const logoutBtn = $("btnAdminLogout");
+    const historySubtitle = $("historySubtitle");
 
     if (topControls) {
       topControls.style.display = state.isAdmin ? "flex" : "none";
     }
-    if (historyTabBtn) {
-      historyTabBtn.style.display = state.isAdmin ? "" : "none";
+    if (excelBtn2) {
+      excelBtn2.style.display = state.isAdmin ? "" : "none";
+    }
+    if (excelBtn3) {
+      excelBtn3.style.display = state.isAdmin ? "" : "none";
+    }
+    if (changePwdBtn) {
+      changePwdBtn.style.display = state.isAdmin ? "" : "none";
+    }
+    if (logoutBtn) {
+      logoutBtn.style.display = state.isAdmin ? "" : "none";
+    }
+    if (historySubtitle) {
+      historySubtitle.textContent = state.isAdmin
+        ? "Chế độ Admin: Hiển thị toàn bộ lịch sử báo giá, bao gồm các báo giá riêng."
+        : "Tra cứu, mở sửa, nhân bản hoặc xuất lại các báo giá đã tạo.";
     }
     if (toggleBtn) {
       if (state.isAdmin) {
@@ -961,11 +1089,6 @@
         toggleBtn.title = "Đăng nhập Quản trị (Admin)";
         toggleBtn.classList.remove("btn-admin-active");
       }
-    }
-
-    if (!state.isAdmin && $("tab-history") && $("tab-history").classList.contains("active")) {
-      const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
-      if (editorBtn) editorBtn.click();
     }
   }
 
@@ -981,8 +1104,7 @@
   function doAdminLogout() {
     api.adminLogout();
     state.isAdmin = false;
-    state.quotes = [];
-    if ($("historySearch")) $("historySearch").value = "";
+    state.quotes = api.filterPublicQuotes(state.quotes);
     renderHistoryTable();
     showToast("Đã thoát chế độ Admin");
   }
@@ -990,42 +1112,40 @@
   function renderHistoryTable() {
     syncAdminUi();
     const badge = $("historyTabBadge");
-    const lockedView = $("historyLockedView");
-    const adminView = $("historyAdminView");
     const tbody = $("historyTbody");
+    if (!tbody) return;
 
-    if (!state.isAdmin) {
-      if (badge) badge.textContent = "";
-      if (lockedView) lockedView.style.display = "block";
-      if (adminView) adminView.style.display = "none";
-      if (tbody) tbody.innerHTML = "";
-      return;
+    const visibleQuotes = state.isAdmin ? state.quotes : api.filterPublicQuotes(state.quotes);
+    if (badge) {
+      badge.textContent = visibleQuotes.length ? `(${visibleQuotes.length})` : "";
     }
 
-    if (badge) badge.textContent = `(${state.quotes.length})`;
-    if (lockedView) lockedView.style.display = "none";
-    if (adminView) adminView.style.display = "block";
-
-    const q = foldVi($("historySearch").value).trim();
-    const list = state.quotes.filter((item) => {
+    const q = foldVi($("historySearch") ? $("historySearch").value : "").trim();
+    const list = visibleQuotes.filter((item) => {
       if (!q) return true;
       return foldVi(`${item.soBg} ${item.tenKhachHang} ${item.nguoiLienHe} ${item.tenNvkd}`).includes(q);
     });
 
     if (!list.length) {
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state-cell">Chưa có báo giá nào được lưu.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="8" class="empty-state-cell">Chưa có báo giá nào phù hợp để hiển thị.</td></tr>`;
       return;
     }
 
     tbody.innerHTML = list
-      .map(
-        (item) => `
+      .map((item) => {
+        const isPrivate = state.isAdmin && api.isRestrictedQuote(item);
+        const privateNote = isPrivate ? `<span class="private-row-note">(Ẩn với NV)</span>` : "";
+        const adminActions = state.isAdmin
+          ? `<button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
+             <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>`
+          : "";
+        return `
       <tr data-qid="${escapeHtml(item.id)}">
         <td><b>${escapeHtml(item.soBg)}</b></td>
         <td>${escapeHtml(tpl.formatDmy(item.ngayBg))}</td>
-        <td>${escapeHtml(item.tenKhachHang || "—")}</td>
-        <td>${escapeHtml(item.nguoiLienHe || "—")}</td>
-        <td>${escapeHtml(item.tenNvkd || "—")}</td>
+        <td>${escapeHtml(item.tenKhachHang || "-")}</td>
+        <td>${escapeHtml(item.nguoiLienHe || "-")}</td>
+        <td>${escapeHtml(item.tenNvkd || "-")}${privateNote}</td>
         <td class="cell-num">${tpl.fmtInt(item.tongSl)}</td>
         <td class="cell-total">${tpl.fmtMoney(item.tongThanhToan)}</td>
         <td class="cell-actions">
@@ -1033,12 +1153,11 @@
             <button type="button" class="btn btn-secondary btn-sm" data-hact="load">Mở sửa</button>
             <button type="button" class="btn btn-secondary btn-sm" data-hact="dup">Nhân bản</button>
             <button type="button" class="btn btn-primary btn-pdf btn-sm" data-hact="pdf">Xuất PDF</button>
-            <button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
-            <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>
+            ${adminActions}
           </div>
         </td>
-      </tr>`
-      )
+      </tr>`;
+      })
       .join("");
   }
 
@@ -1057,7 +1176,7 @@
       const res = await api.bootstrap();
       buildProductIndex(res.products);
       state.settings = res.settings;
-      state.quotes = [];
+      state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
       state.isAdmin = false;
       updateStatusPill(res.mode, res.message);
 
@@ -1068,7 +1187,7 @@
         } catch {
           api.adminLogout();
           state.isAdmin = false;
-          state.quotes = [];
+          state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
         }
       }
 
@@ -1131,10 +1250,6 @@
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
-        if (tab === "history" && !state.isAdmin) {
-          openAdminLoginModal();
-          return;
-        }
         document.querySelectorAll(".tab-btn").forEach((b) => {
           b.classList.remove("active");
           b.setAttribute("aria-selected", "false");
@@ -1187,6 +1302,10 @@
           }
         }
         readFormIntoQuote();
+        const custRule = CUSTOMER_FIELD_RULES.find((r) => r.inputId === id);
+        if (custRule && $(id).classList.contains("is-invalid")) {
+          setCustomerFieldError(custRule, custRule.validate(state.quote[custRule.key]));
+        }
         if (["fTenNvkd", "fTelNvkd", "fEmailNvkd"].includes(id)) {
           saveActiveRep({
             ten: state.quote.tenNvkd,
@@ -1201,6 +1320,23 @@
         renderTotalsAndPreview();
       });
     });
+
+    if ($("fTelKh")) {
+      $("fTelKh").addEventListener("blur", () => {
+        const raw = $("fTelKh").value.trim();
+        if (!raw) return;
+        const telRule = CUSTOMER_FIELD_RULES.find((r) => r.key === "telKh");
+        if (!telRule) return;
+        const err = telRule.validate(raw);
+        setCustomerFieldError(telRule, err);
+        if (!err) {
+          const clean = raw.replace(/\s+/g, "");
+          $("fTelKh").value = clean;
+          state.quote.telKh = clean;
+          saveDraftLocal();
+        }
+      });
+    }
 
     if ($("fHideDiscount")) {
       $("fHideDiscount").addEventListener("change", () => {
@@ -1523,7 +1659,7 @@
       try {
         const res = await api.saveQuote(state.quote);
         state.lastSavedSignature = buildSignature(state.quote);
-        if (state.isAdmin) {
+        if (res && Array.isArray(res.quotes)) {
           state.quotes = res.quotes;
           renderHistoryTable();
         }
@@ -1667,7 +1803,7 @@
       resultEl.textContent = "Đang kiểm tra kết nối...";
       try {
         const res = await api.testConnection(url);
-        resultEl.textContent = `Kết nối thành công! Sheet "${res.spreadsheetName}" — ${res.productCount} sản phẩm.`;
+        resultEl.textContent = `Kết nối thành công! Sheet "${res.spreadsheetName}" (${res.productCount} sản phẩm).`;
         resultEl.classList.add("is-success");
       } catch (err) {
         resultEl.textContent = `Lỗi kết nối: ${err.message}`;
@@ -1720,7 +1856,6 @@
         showToast(`Đã mở quyền Admin (${state.quotes.length} báo giá đã lưu)`, "success");
       } catch (err) {
         state.isAdmin = false;
-        state.quotes = [];
         errEl.textContent = err.message || "Mật khẩu Admin không đúng";
         errEl.style.display = "block";
       } finally {
@@ -1729,48 +1864,24 @@
       }
     });
 
-    // Admin History Login / Logout / Refresh / Change Password
-    $("adminLoginForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      const pwdInput = $("fAdminPassword");
-      const errEl = $("adminLoginError");
-      const btn = $("btnAdminLogin");
-      errEl.style.display = "none";
-      btn.disabled = true;
-      btn.textContent = "Đang kiểm tra...";
-      try {
-        const res = await api.adminLogin(pwdInput.value);
-        state.isAdmin = true;
-        state.quotes = res.quotes || [];
-        pwdInput.value = "";
-        renderHistoryTable();
-        showToast(`Đã đăng nhập Admin (${state.quotes.length} báo giá)`, "success");
-      } catch (err) {
-        state.isAdmin = false;
-        state.quotes = [];
-        errEl.textContent = err.message || "Mật khẩu Admin không đúng";
-        errEl.style.display = "block";
-      } finally {
-        btn.disabled = false;
-        btn.textContent = "Đăng nhập Admin";
-      }
-    });
-
     $("btnAdminLogout").addEventListener("click", doAdminLogout);
 
     $("btnRefreshQuotes").addEventListener("click", async () => {
-      if (!state.isAdmin) return;
       const btn = $("btnRefreshQuotes");
       btn.disabled = true;
       try {
-        state.quotes = await api.fetchAdminQuotes();
+        state.quotes = state.isAdmin
+          ? await api.fetchAdminQuotes()
+          : await api.fetchPublicQuotes();
         renderHistoryTable();
         showToast("Đã tải lại danh sách báo giá", "success");
       } catch (err) {
-        api.adminLogout();
-        state.isAdmin = false;
-        state.quotes = [];
-        renderHistoryTable();
+        if (state.isAdmin) {
+          api.adminLogout();
+          state.isAdmin = false;
+          state.quotes = await api.fetchPublicQuotes();
+          renderHistoryTable();
+        }
         showToast(err.message, "error");
       } finally {
         btn.disabled = false;
@@ -1822,15 +1933,20 @@
     // History search & actions
     $("historySearch").addEventListener("input", renderHistoryTable);
     $("historyTbody").addEventListener("click", async (e) => {
-      if (!state.isAdmin) return;
       const btn = e.target.closest("button[data-hact]");
       if (!btn) return;
       const tr = btn.closest("tr[data-qid]");
       if (!tr) return;
       const id = tr.dataset.qid;
-      const record = state.quotes.find((q) => q.id === id);
+      const visibleQuotes = state.isAdmin ? state.quotes : api.filterPublicQuotes(state.quotes);
+      const record = visibleQuotes.find((q) => q.id === id);
       if (!record) return;
       const act = btn.dataset.hact;
+
+      if ((act === "excel" || act === "del") && !state.isAdmin) {
+        showToast("Chức năng này chỉ dành cho Admin", "error");
+        return;
+      }
 
       if (act === "load") {
         state.quote = JSON.parse(JSON.stringify(record.payload || record));

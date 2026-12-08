@@ -26,6 +26,28 @@
     }
   }
 
+  function foldVi(str) {
+    return String(str || "")
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+
+  function isRestrictedQuote(q) {
+    if (!q) return false;
+    const p = q.payload || {};
+    const fields = [q.tenNvkd, p.tenNvkd, q.tenKhachHang, p.tenKhachHang, q.nguoiLienHe, p.nguoiLienHe];
+    return fields.some((val) => foldVi(val).includes("nguyen duc anh"));
+  }
+
+  function filterPublicQuotes(quotes) {
+    return (Array.isArray(quotes) ? quotes : []).filter((q) => !isRestrictedQuote(q));
+  }
+
   // Pure-JS SHA-256 (works on http://, https://, and file:// without WebCrypto restriction)
   function sha256Hex(input) {
     const utf8 = unescape(encodeURIComponent(String(input || "")));
@@ -112,7 +134,12 @@
   }
 
   function getAppsScriptUrl() {
-    return (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
+    const saved = (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || "").trim();
+    if (saved && Array.isArray(cfg.LEGACY_APPS_SCRIPT_URLS) && cfg.LEGACY_APPS_SCRIPT_URLS.includes(saved)) {
+      removeStorage(cfg.STORAGE_KEYS.APPS_SCRIPT_URL);
+      return (cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
+    }
+    return (saved || cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
   }
 
   function setAppsScriptUrl(url) {
@@ -160,8 +187,6 @@
     );
 
     if (scriptUrl) {
-      // Không lưu lịch sử báo giá trong localStorage khi đã dùng Google Sheets để tránh lộ dữ liệu cũ
-      removeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE);
       try {
         const remote = await fetchAppsScript(scriptUrl, { action: "bootstrap" });
         const products = Array.isArray(remote.products) && remote.products.length
@@ -172,11 +197,19 @@
 
         writeStorage(cfg.STORAGE_KEYS.SETTINGS_CACHE, settings);
 
+        let quotes = [];
+        if (Array.isArray(remote.quotes)) {
+          quotes = filterPublicQuotes(remote.quotes);
+          writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, quotes);
+        } else {
+          quotes = await fetchPublicQuotes();
+        }
+
         return {
           mode: "google-sheets",
           products,
           settings,
-          quotes: [],
+          quotes,
           message: `Đã đồng bộ Google Sheets (${products.length.toLocaleString("en-US")} sản phẩm)`
         };
       } catch (err) {
@@ -186,7 +219,7 @@
           error: err.message,
           products,
           settings: cachedSettings,
-          quotes: [],
+          quotes: filterPublicQuotes(readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, [])),
           message: `Lỗi kết nối Apps Script (${err.message}). Đang dùng dữ liệu dự phòng.`
         };
       }
@@ -197,8 +230,8 @@
       mode: "local",
       products,
       settings: cachedSettings,
-      quotes: [],
-      message: `Chế độ cục bộ (${products.length.toLocaleString("en-US")} sản phẩm) — kết nối Apps Script để lưu lên Google Sheets`
+      quotes: filterPublicQuotes(readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, [])),
+      message: `Chế độ cục bộ (${products.length.toLocaleString("en-US")} sản phẩm)`
     };
   }
 
@@ -225,6 +258,23 @@
     }
     setAdminSession({ mode: "local", verified: true });
     return { ok: true, quotes: readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []) };
+  }
+
+  async function fetchPublicQuotes() {
+    const scriptUrl = getAppsScriptUrl();
+    if (scriptUrl) {
+      try {
+        const res = await fetchAppsScript(scriptUrl, { action: "quotes" });
+        if (Array.isArray(res.quotes)) {
+          const clean = filterPublicQuotes(res.quotes);
+          writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, clean);
+          return clean;
+        }
+      } catch {
+        // Fallback to local cache if remote Apps Script has not been redeployed yet
+      }
+    }
+    return filterPublicQuotes(readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []));
   }
 
   async function fetchAdminQuotes() {
@@ -266,6 +316,12 @@
       updatedAt: nowIso
     };
 
+    const localQuotes = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
+    const idx = localQuotes.findIndex((q) => q.id === record.id);
+    if (idx >= 0) localQuotes[idx] = record;
+    else localQuotes.unshift(record);
+    writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, localQuotes);
+
     const scriptUrl = getAppsScriptUrl();
     if (scriptUrl) {
       await postAppsScript(scriptUrl, { action: "saveQuote", quote: quoteObj });
@@ -273,15 +329,14 @@
         const quotes = await fetchAdminQuotes();
         return { synced: true, quotes };
       }
-      return { synced: true, quotes: [] };
+      const quotes = await fetchPublicQuotes();
+      return { synced: true, quotes };
     }
 
-    const quotes = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []);
-    const idx = quotes.findIndex((q) => q.id === record.id);
-    if (idx >= 0) quotes[idx] = record;
-    else quotes.unshift(record);
-    writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, quotes);
-    return { synced: false, quotes: isAdminLoggedIn() ? quotes : [] };
+    return {
+      synced: false,
+      quotes: isAdminLoggedIn() ? localQuotes : filterPublicQuotes(localQuotes)
+    };
   }
 
   async function deleteQuote(id) {
@@ -295,6 +350,8 @@
         id,
         password: getAdminSessionPassword()
       });
+      const updatedLocal = readStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, []).filter((q) => q.id !== id);
+      writeStorage(cfg.STORAGE_KEYS.QUOTES_CACHE, updatedLocal);
       const quotes = await fetchAdminQuotes();
       return { synced: true, quotes };
     }
@@ -348,7 +405,10 @@
     isAdminLoggedIn,
     adminLogin,
     adminLogout,
+    fetchPublicQuotes,
     fetchAdminQuotes,
+    isRestrictedQuote,
+    filterPublicQuotes,
     changeAdminPassword,
     saveQuote,
     deleteQuote,

@@ -3,7 +3,10 @@ window.APP_CONFIG = {
   SPREADSHEET_URL: "https://docs.google.com/spreadsheets/d/1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM/edit",
   IMAGE_URL_TEMPLATE: "https://product.minhlong.com/product/{MSP}/avatar.png",
   DEFAULT_ADMIN_HASH: "ccf43a0f99e500a8374dcaf7ddd3de0b4c883c93af3b83b1a822258ec2dc905d",
-  DEFAULT_APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbz2uWff0IYrFcrPGK3TtOT5H-H6bFTMHw2Pvh0sG0EcTv1esdQNgUjl7SeG1oY3s5CTSw/exec",
+  DEFAULT_APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbzi0-oIzhf2NnCDMQHcusxUyaCp49RbyE4JLwZk4VU06yUSNEwk3j7KDLFZxOSH1-xPBQ/exec",
+  LEGACY_APPS_SCRIPT_URLS: [
+    "https://script.google.com/macros/s/AKfycbz2uWff0IYrFcrPGK3TtOT5H-H6bFTMHw2Pvh0sG0EcTv1esdQNgUjl7SeG1oY3s5CTSw/exec"
+  ],
   STORAGE_KEYS: {
     APPS_SCRIPT_URL: "ml_apps_script_url",
     QUOTES_CACHE: "ml_quotes_cache_v1",

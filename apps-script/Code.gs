@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Google Apps Script Web App Backend cho Ứng dụng Báo giá Minh Long I
  * Hướng dẫn triển khai:
  * 1. Mở Google Sheet -> Tiện ích mở rộng (Extensions) -> Apps Script
@@ -77,6 +77,40 @@ function jsonResponse_(obj) {
     .setMimeType(ContentService.MimeType.JSON);
 }
 
+function foldVi_(str) {
+  return String(str || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .toLowerCase()
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function isHiddenFromPublic_(q) {
+  if (!q) return false;
+  var p = q.payload || {};
+  var fields = [q.tenNvkd, p.tenNvkd, q.tenKhachHang, p.tenKhachHang, q.nguoiLienHe, p.nguoiLienHe];
+  for (var i = 0; i < fields.length; i++) {
+    if (foldVi_(fields[i]).indexOf("nguyen duc anh") !== -1) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function readPublicQuotes_(ss) {
+  var all = readQuotes_(ss);
+  var out = [];
+  for (var i = 0; i < all.length; i++) {
+    if (!isHiddenFromPublic_(all[i])) {
+      out.push(all[i]);
+    }
+  }
+  return out;
+}
+
 function doGet(e) {
   try {
     var action = (e && e.parameter && e.parameter.action) ? String(e.parameter.action) : "bootstrap";
@@ -97,7 +131,7 @@ function doGet(e) {
     }
 
     if (action === "quotes") {
-      return jsonResponse_({ ok: false, unauthorized: true, error: "Yêu cầu đăng nhập Admin" });
+      return jsonResponse_({ ok: true, quotes: readPublicQuotes_(ss) });
     }
 
     if (action === "settings") {
@@ -124,12 +158,13 @@ function doGet(e) {
       return jsonResponse_({ ok: false, error: "HTTP " + code });
     }
 
-    // Default: bootstrap (chỉ trả về products và settings công khai; quotes yêu cầu đăng nhập Admin)
+    // Default: bootstrap (trả về products, settings và lịch sử công khai đã ẩn báo giá riêng của Admin)
     return jsonResponse_({
       ok: true,
       spreadsheetName: ss.getName(),
       products: readProducts_(ss),
-      settings: readSettings_(ss)
+      settings: readSettings_(ss),
+      quotes: readPublicQuotes_(ss)
     });
   } catch (err) {
     return jsonResponse_({ ok: false, error: err && err.message ? err.message : String(err) });
