@@ -80,6 +80,35 @@ window.APP_CONFIG = {
     pttt_line2: "- Lần 2: 50% số tiền còn lại sau khi nhận đủ hàng.",
     dia_danh_ky: "Hà Nội"
   },
+  HEADER_PRESETS: [
+    {
+      key: "minhlong",
+      label: "Minh Long I",
+      vnName: "CÔNG TY TNHH MINH LONG I",
+      subTitle: "MINH LONG I COMPANY LIMITED",
+      tagline: "SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES",
+      addr1: "VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM • ĐT: (028) 3930 2634 – 3930 2635",
+      addr2: "Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương • ĐT: (0274) 366 8899 • Email: sales@minhlong.com • Website: www.minhlong.com"
+    },
+    {
+      key: "maingocanh",
+      label: "Mai Ngọc Anh",
+      vnName: "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ MAI NGỌC ANH",
+      subTitle: "NHÀ PHÂN PHỐI SẢN PHẨM GỐM SỨ MINH LONG I",
+      tagline: "",
+      addr1: "Địa chỉ: Căn nhà biệt thự số 18, Khu nhà ở Hoàng Văn Thụ, phường Hoàng Văn Thụ, quận Hoàng Mai, Thành phố Hà Nội",
+      addr2: "Điện thoại: 096 254 2845"
+    },
+    {
+      key: "qrc",
+      label: "QRC Việt Nam",
+      vnName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+      subTitle: "QRC VIỆT NAM – NHÀ PHÂN PHỐI MINH LONG I",
+      tagline: "",
+      addr1: "Địa chỉ: 16 Nguyễn Chánh, Yên Hòa, Hà Nội",
+      addr2: "Điện thoại: 1900 1896 | 0983 287 777 • Email: Eshop@gomsuminhlong.vn"
+    }
+  ],
   BANK_PRESETS: [
     {
       key: "minhlong",

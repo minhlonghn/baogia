@@ -197,9 +197,27 @@
       .join("\n          ");
   }
 
-  function buildLetterheadHtml() {
+  function getHeaderPreset(headerUnit) {
+    const list = (window.APP_CONFIG && window.APP_CONFIG.HEADER_PRESETS) || [];
+    const key = String(headerUnit || "minhlong").trim().toLowerCase();
+    return (
+      list.find((h) => h.key === key) ||
+      list[0] || {
+        key: "minhlong",
+        vnName: "CÔNG TY TNHH MINH LONG I",
+        subTitle: "MINH LONG I COMPANY LIMITED",
+        tagline: "SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES",
+        addr1: "VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM • ĐT: (028) 3930 2634 – 3930 2635",
+        addr2: "Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương • ĐT: (0274) 366 8899 • Email: sales@minhlong.com • Website: www.minhlong.com"
+      }
+    );
+  }
+
+  function buildLetterheadHtml(headerUnit) {
+    const preset = getHeaderPreset(headerUnit);
     const logoSrc = window.MINHLONG_LOGO_DATA_URI || "";
     const bannerFallback = window.MINHLONG_HEADER_DATA_URI || "";
+    const longNameClass = String(preset.vnName || "").length > 34 ? " is-long" : "";
     if (logoSrc) {
       return `
     <header class="letterhead">
@@ -207,19 +225,19 @@
         <img src="${logoSrc}" alt="Minh Long I Since 1970">
       </div>
       <div class="lh-body">
-        <div class="lh-vn-name">CÔNG TY TNHH MINH LONG I</div>
-        <div class="lh-en-name">MINH LONG I COMPANY LIMITED</div>
-        <div class="lh-tagline">SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES</div>
+        <div class="lh-vn-name${longNameClass}">${escapeHtml(preset.vnName)}</div>
+        ${preset.subTitle ? `<div class="lh-en-name">${escapeHtml(preset.subTitle)}</div>` : ""}
+        ${preset.tagline ? `<div class="lh-tagline">${escapeHtml(preset.tagline)}</div>` : ""}
         <div class="lh-rule"></div>
-        <div class="lh-addr">VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM &bull; ĐT: (028) 3930 2634 &ndash; 3930 2635</div>
-        <div class="lh-addr">Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương &bull; ĐT: (0274) 366 8899 &bull; Email: sales@minhlong.com &bull; Website: www.minhlong.com</div>
+        ${preset.addr1 ? `<div class="lh-addr">${escapeHtml(preset.addr1)}</div>` : ""}
+        ${preset.addr2 ? `<div class="lh-addr">${escapeHtml(preset.addr2)}</div>` : ""}
       </div>
     </header>`;
     }
-    if (bannerFallback) {
-      return `<div class="banner-fallback"><img src="${bannerFallback}" alt="CÔNG TY TNHH MINH LONG I"></div>`;
+    if (bannerFallback && preset.key === "minhlong") {
+      return `<div class="banner-fallback"><img src="${bannerFallback}" alt="${escapeHtml(preset.vnName)}"></div>`;
     }
-    return `<div style="font-weight:700;color:#153866;font-size:14pt;text-align:center;">CÔNG TY TNHH MINH LONG I</div>`;
+    return `<div style="font-weight:700;color:#153866;font-size:13pt;text-align:center;">${escapeHtml(preset.vnName)}</div>`;
   }
 
   function buildSharedStyles() {
@@ -273,6 +291,10 @@
       color: #153866;
       letter-spacing: 0.04em;
       line-height: 1.2;
+    }
+    .lh-vn-name.is-long {
+      font-size: 11.8pt;
+      letter-spacing: 0.02em;
     }
     .lh-en-name {
       font-size: 9pt;
@@ -855,7 +877,7 @@
 </head>
 <body>
   <div class="page-wrap">
-    ${buildLetterheadHtml()}
+    ${buildLetterheadHtml(quote.headerUnit)}
 
     <div class="doc-title-wrap">
       <h1 class="doc-title">BẢNG BÁO GIÁ</h1>
@@ -892,7 +914,11 @@
 
     <div class="greeting">
       <div><strong>Kính gửi: ${escapeHtml(greetingTarget)}</strong></div>
-      <div>Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.</div>
+      <div>${
+        quote.headerUnit && quote.headerUnit !== "minhlong"
+          ? "Cảm ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+          : "Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I."
+      }</div>
       <div>Theo yêu cầu của Quý khách, chúng tôi trân trọng gửi bảng chào giá chi tiết như sau:</div>
     </div>
 
@@ -1083,7 +1109,7 @@
 </head>
 <body>
   <div class="page-wrap">
-    ${buildLetterheadHtml()}
+    ${buildLetterheadHtml(quote.headerUnit)}
 
     <div class="doc-title-wrap">
       <h1 class="doc-title">BẢNG BÁO GIÁ</h1>
@@ -1120,7 +1146,11 @@
 
     <div class="greeting">
       <div><strong>Kính gửi: ${escapeHtml(greetingTarget)}</strong></div>
-      <div>Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.</div>
+      <div>${
+        quote.headerUnit && quote.headerUnit !== "minhlong"
+          ? "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+          : "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I."
+      }</div>
       <div>Theo yêu cầu của Quý khách, chúng tôi trân trọng gửi bảng chào giá các sản phẩm sứ theo chi tiết như sau:</div>
     </div>
 

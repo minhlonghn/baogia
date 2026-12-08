@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261208q">
+  <link rel="stylesheet" href="./css/styles.css?v=20261208r">
 </head>
 <body>
   <header class="app-header">
@@ -89,13 +89,23 @@
               <div class="sheet-title-bar">
                 <div class="sheet-heading-block">
                   <h2 id="headingQuoteInfo" class="sheet-title">Thông tin báo giá</h2>
-                  <p id="descQuoteInfo" class="sheet-desc">Thiết lập thời hạn hiệu lực, thông tin khách hàng nhận báo giá và nhân viên phụ trách.</p>
+                  <p id="descQuoteInfo" class="sheet-desc">Thiết lập đơn vị phát hành, mẫu báo giá, thông tin khách hàng và nhân viên phụ trách.</p>
                 </div>
-                <div class="quote-type-block">
-                  <span class="quote-type-label">Loại mẫu báo giá</span>
-                  <div id="quoteTypeSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn loại mẫu báo giá">
-                    <button type="button" class="type-switch-btn active" data-quote-type="standard" role="radio" aria-checked="true">Báo giá thường</button>
-                    <button type="button" class="type-switch-btn" data-quote-type="b2b" role="radio" aria-checked="false">Báo giá B2B (In ấn / Quà tặng)</button>
+                <div class="sheet-switches-wrap">
+                  <div class="quote-type-block">
+                    <span class="quote-type-label">Header báo giá (Đơn vị)</span>
+                    <div id="headerUnitSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn Header đơn vị phát hành báo giá">
+                      <button type="button" class="type-switch-btn active" data-header-unit="minhlong" role="radio" aria-checked="true">Minh Long I</button>
+                      <button type="button" class="type-switch-btn" data-header-unit="maingocanh" role="radio" aria-checked="false">Mai Ngọc Anh</button>
+                      <button type="button" class="type-switch-btn" data-header-unit="qrc" role="radio" aria-checked="false">QRC Việt Nam</button>
+                    </div>
+                  </div>
+                  <div class="quote-type-block">
+                    <span class="quote-type-label">Loại mẫu báo giá</span>
+                    <div id="quoteTypeSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn loại mẫu báo giá">
+                      <button type="button" class="type-switch-btn active" data-quote-type="standard" role="radio" aria-checked="true">Báo giá thường</button>
+                      <button type="button" class="type-switch-btn" data-quote-type="b2b" role="radio" aria-checked="false">Báo giá B2B (In ấn / Quà tặng)</button>
+                    </div>
                   </div>
                 </div>
               </div>
@@ -652,14 +662,14 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261208q"></script>
-  <script src="./js/header-asset.js?v=20261208q"></script>
+  <script src="./js/config.js?v=20261208r"></script>
+  <script src="./js/header-asset.js?v=20261208r"></script>
   <script src="./js/products-data.js"></script>
-  <script src="./js/gas-code.js?v=20261208q"></script>
-  <script src="./js/sheets-api.js?v=20261208q"></script>
-  <script src="./js/quotation-template.js?v=20261208q"></script>
+  <script src="./js/gas-code.js?v=20261208r"></script>
+  <script src="./js/sheets-api.js?v=20261208r"></script>
+  <script src="./js/quotation-template.js?v=20261208r"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261208q"></script>
-  <script src="./js/app.js?v=20261208q"></script>
+  <script src="./js/excel-exporter.js?v=20261208r"></script>
+  <script src="./js/app.js?v=20261208r"></script>
 </body>
 </html>

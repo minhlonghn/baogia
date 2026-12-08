@@ -130,10 +130,28 @@
     };
   }
 
-  function writeCorporateLetterhead(wb, ws, totalCols) {
+  function getHeaderPreset(headerUnit) {
+    const list = (window.APP_CONFIG && window.APP_CONFIG.HEADER_PRESETS) || [];
+    const key = String(headerUnit || "minhlong").trim().toLowerCase();
+    return (
+      list.find((h) => h.key === key) ||
+      list[0] || {
+        key: "minhlong",
+        vnName: "CÔNG TY TNHH MINH LONG I",
+        subTitle: "MINH LONG I COMPANY LIMITED",
+        tagline: "SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES",
+        addr1: "VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM • ĐT: (028) 3930 2634 – 3930 2635",
+        addr2: "Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương • ĐT: (0274) 366 8899 • Email: sales@minhlong.com • Website: www.minhlong.com"
+      }
+    );
+  }
+
+  function writeCorporateLetterhead(wb, ws, totalCols, headerUnit) {
+    const preset = getHeaderPreset(headerUnit);
     const lastColLetter = colLetter(totalCols);
     const logoParsed = parseDataUri(window.MINHLONG_LOGO_DATA_URI);
     const bannerParsed = parseDataUri(window.MINHLONG_HEADER_DATA_URI);
+    const nameSize = String(preset.vnName || "").length > 34 ? 12 : 13.5;
 
     if (logoParsed) {
       ws.getRow(1).height = 20;
@@ -152,25 +170,25 @@
 
       ws.mergeCells(`C1:${lastColLetter}1`);
       const c1 = ws.getCell("C1");
-      c1.value = "CÔNG TY TNHH MINH LONG I";
-      c1.font = { name: FONT_NAME, size: 13.5, bold: true, color: { argb: NAVY_HEX } };
+      c1.value = preset.vnName;
+      c1.font = { name: FONT_NAME, size: nameSize, bold: true, color: { argb: NAVY_HEX } };
       c1.alignment = { horizontal: "center", vertical: "middle" };
 
       ws.mergeCells(`C2:${lastColLetter}2`);
       const c2 = ws.getCell("C2");
-      c2.value = "MINH LONG I COMPANY LIMITED  •  SPECIALIZING IN HIGH QUALITY CERAMIC AND PORCELAINWARES";
+      c2.value = [preset.subTitle, preset.tagline].filter(Boolean).join("  •  ");
       c2.font = { name: FONT_NAME, size: 8, bold: true, color: { argb: "FF1E4B85" } };
       c2.alignment = { horizontal: "center", vertical: "middle" };
 
       ws.mergeCells(`C3:${lastColLetter}3`);
       const c3 = ws.getCell("C3");
-      c3.value = "VP TP.HCM: 17 Bà Huyện Thanh Quan, P. Võ Thị Sáu, Quận 3, TP.HCM  •  ĐT: (028) 3930 2634 - 3930 2635";
+      c3.value = preset.addr1 || "";
       c3.font = { name: FONT_NAME, size: 7.5, color: { argb: "FF334155" } };
       c3.alignment = { horizontal: "center", vertical: "middle" };
 
       ws.mergeCells(`C4:${lastColLetter}4`);
       const c4 = ws.getCell("C4");
-      c4.value = "Trụ sở chính: 333 Hưng Định, TP. Thuận An, Bình Dương  •  ĐT: (0274) 366 8899  •  Email: sales@minhlong.com  •  Website: www.minhlong.com";
+      c4.value = preset.addr2 || "";
       c4.font = { name: FONT_NAME, size: 7.5, color: { argb: "FF334155" } };
       c4.alignment = { horizontal: "center", vertical: "middle" };
 
@@ -181,7 +199,7 @@
     }
 
     for (let r = 1; r <= 4; r++) ws.getRow(r).height = 24;
-    if (bannerParsed) {
+    if (bannerParsed && preset.key === "minhlong") {
       const bannerId = wb.addImage({
         base64: bannerParsed.base64,
         extension: bannerParsed.extension
@@ -193,8 +211,8 @@
     } else {
       ws.mergeCells(`A1:${lastColLetter}2`);
       const cell = ws.getCell("A1");
-      cell.value = "CÔNG TY TNHH MINH LONG I";
-      cell.font = { name: FONT_NAME, size: 14, bold: true, color: { argb: NAVY_HEX } };
+      cell.value = preset.vnName;
+      cell.font = { name: FONT_NAME, size: nameSize, bold: true, color: { argb: NAVY_HEX } };
       cell.alignment = { horizontal: "center", vertical: "middle" };
     }
   }
@@ -262,7 +280,7 @@
     const colTongCong = idxOf("tongCong");
 
     // 1. Corporate Letterhead (Rows 1..4)
-    writeCorporateLetterhead(wb, ws, totalCols);
+    writeCorporateLetterhead(wb, ws, totalCols, quote.headerUnit);
     ws.getRow(5).height = 8;
 
     // 2. Document Title (Row 6)
@@ -335,7 +353,10 @@
 
     ws.mergeCells(`A14:${lastColLetter}14`);
     ws.getRow(14).height = 17;
-    ws.getCell("A14").value = "Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
+    ws.getCell("A14").value =
+      quote.headerUnit && quote.headerUnit !== "minhlong"
+        ? "Cảm ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+        : "Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
     ws.getCell("A14").font = { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } };
 
     ws.mergeCells(`A15:${lastColLetter}15`);
@@ -821,7 +842,7 @@
         ];
 
     // 1. Corporate Letterhead (Rows 1..4)
-    writeCorporateLetterhead(wb, ws, totalCols);
+    writeCorporateLetterhead(wb, ws, totalCols, quote.headerUnit);
     ws.getRow(5).height = 8;
 
     // 2. Document Title (Row 6)
@@ -893,7 +914,10 @@
 
     ws.mergeCells(`A14:${lastColLetter}14`);
     ws.getRow(14).height = 17;
-    ws.getCell("A14").value = "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
+    ws.getCell("A14").value =
+      quote.headerUnit && quote.headerUnit !== "minhlong"
+        ? "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+        : "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
     ws.getCell("A14").font = { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } };
 
     ws.mergeCells(`A15:${lastColLetter}15`);

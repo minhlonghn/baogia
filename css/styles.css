@@ -609,10 +609,18 @@ body {
   gap: 12px 20px;
 }
 
+.sheet-switches-wrap {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: flex-end;
+  gap: 10px 14px;
+}
+
 .quote-type-block {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 5px;
 }
 

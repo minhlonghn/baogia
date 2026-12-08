@@ -201,10 +201,12 @@
     return `BG${clean}/ML-01`;
   }
 
-  function createEmptyQuote(settings, quoteType = "standard") {
+  function createEmptyQuote(settings, quoteType = "standard", headerUnit = "minhlong") {
     const s = settings || state.settings;
     const isB2b = quoteType === "b2b";
+    const unit = headerUnit || "minhlong";
     const b2bDef = cfg.B2B_DEFAULTS || {};
+    const bankMatch = (cfg.BANK_PRESETS || []).find((b) => b.key === unit);
     const today = isoToday();
     const ck = Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10);
     const vat = Number(s.vat_percent != null ? s.vat_percent : 8);
@@ -212,6 +214,7 @@
     const rememberedRep = loadActiveRep();
     return {
       id: newQuoteId(),
+      headerUnit: unit,
       quoteType: isB2b ? "b2b" : "standard",
       b2bOptionsMode: false,
       phiVanChuyen: 0,
@@ -235,8 +238,8 @@
       ptttTitle: isB2b ? (b2bDef.pttt_title != null ? b2bDef.pttt_title : "") : (s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản."),
       ptttLine1: isB2b ? (b2bDef.pttt_line1 || "") : (s.pttt_line1 || ""),
       ptttLine2: isB2b ? (b2bDef.pttt_line2 || "") : (s.pttt_line2 || ""),
-      tkTen: isB2b ? "" : (s.tk_ten || ""),
-      tkSo: isB2b ? "" : (s.tk_so || ""),
+      tkTen: isB2b ? "" : ((bankMatch && bankMatch.tkTen) || s.tk_ten || ""),
+      tkSo: isB2b ? "" : ((bankMatch && bankMatch.tkSo) || s.tk_so || ""),
       diaDiemGiaoHang: isB2b ? "" : (s.dia_diem_giao_hang || ""),
       items: []
     };
@@ -397,6 +400,13 @@
   function syncQuoteTypeUi() {
     const q = state.quote || {};
     const isB2b = q.quoteType === "b2b";
+    const currUnit = q.headerUnit || "minhlong";
+
+    document.querySelectorAll("#headerUnitSwitch [data-header-unit]").forEach((btn) => {
+      const active = btn.dataset.headerUnit === currUnit;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
 
     document.querySelectorAll("#quoteTypeSwitch [data-quote-type]").forEach((btn) => {
       const active = btn.dataset.quoteType === (isB2b ? "b2b" : "standard");
@@ -535,9 +545,34 @@
     showToast(target === "b2b" ? "Đã chuyển sang mẫu Báo giá B2B" : "Đã chuyển sang mẫu Báo giá thường");
   }
 
+  function switchHeaderUnit(nextUnit) {
+    readFormIntoQuote();
+    const q = state.quote;
+    const target = String(nextUnit || "minhlong").trim();
+    if ((q.headerUnit || "minhlong") === target) return;
+
+    const bankPresets = cfg.BANK_PRESETS || [];
+    const activeBank = bankPresets.find(
+      (b) => b.key !== "none" && b.tkTen.trim() === (q.tkTen || "").trim() && b.tkSo.trim() === (q.tkSo || "").trim()
+    );
+    const nextBank = bankPresets.find((b) => b.key === target);
+
+    q.headerUnit = target;
+    if (activeBank && nextBank) {
+      q.tkTen = nextBank.tkTen;
+      q.tkSo = nextBank.tkSo;
+    }
+
+    fillFormFromQuote();
+    renderTotalsAndPreview(true);
+    const preset = (cfg.HEADER_PRESETS || []).find((h) => h.key === target);
+    showToast(`Đã chuyển Header sang "${preset ? preset.label : target}"`);
+  }
+
   function fillFormFromQuote() {
     const q = state.quote;
     if (!q.quoteType) q.quoteType = "standard";
+    if (!q.headerUnit) q.headerUnit = "minhlong";
     $("fSoBg").value = q.soBg || "";
     $("fNgayBg").value = q.ngayBg || "";
     $("fHieuLucDen").value = q.hieuLucDen || "";
@@ -1141,6 +1176,7 @@
   function computeQuoteFingerprint(q) {
     if (!q) return "";
     return JSON.stringify({
+      headerUnit: String(q.headerUnit || "minhlong"),
       quoteType: q.quoteType === "b2b" ? "b2b" : "standard",
       b2bOptionsMode: Boolean(q.b2bOptionsMode),
       phiVanChuyen: Number(q.phiVanChuyen || 0),
@@ -1717,6 +1753,15 @@
       });
     });
 
+    const headerUnitSwitchEl = $("headerUnitSwitch");
+    if (headerUnitSwitchEl) {
+      headerUnitSwitchEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-header-unit]");
+        if (!btn) return;
+        switchHeaderUnit(btn.dataset.headerUnit);
+      });
+    }
+
     const quoteTypeSwitchEl = $("quoteTypeSwitch");
     if (quoteTypeSwitchEl) {
       quoteTypeSwitchEl.addEventListener("click", (e) => {
@@ -2112,9 +2157,10 @@
 
     $("btnNewQuote").addEventListener("click", () => {
       const currentType = state.quote && state.quote.quoteType === "b2b" ? "b2b" : "standard";
+      const currentUnit = (state.quote && state.quote.headerUnit) || "minhlong";
       state.validityManuallyEdited = false;
       state.lastSavedSignature = null;
-      state.quote = createEmptyQuote(state.settings, currentType);
+      state.quote = createEmptyQuote(state.settings, currentType, currentUnit);
       fillFormFromQuote();
       renderItemsTable();
       showToast(currentType === "b2b" ? "Đã tạo form báo giá B2B mới" : "Đã tạo form báo giá mới");
