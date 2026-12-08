@@ -196,8 +196,15 @@
     }
   }
 
-  function createEmptyQuote(settings) {
+  function defaultB2bSoBg(isoDate) {
+    const clean = String(isoDate || isoToday()).replace(/-/g, "");
+    return `BG${clean}/ML-01`;
+  }
+
+  function createEmptyQuote(settings, quoteType = "standard") {
     const s = settings || state.settings;
+    const isB2b = quoteType === "b2b";
+    const b2bDef = cfg.B2B_DEFAULTS || {};
     const today = isoToday();
     const ck = Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10);
     const vat = Number(s.vat_percent != null ? s.vat_percent : 8);
@@ -205,7 +212,10 @@
     const rememberedRep = loadActiveRep();
     return {
       id: newQuoteId(),
-      soBg: tpl.formatDmy(today),
+      quoteType: isB2b ? "b2b" : "standard",
+      b2bOptionsMode: false,
+      phiVanChuyen: 0,
+      soBg: isB2b ? defaultB2bSoBg(today) : tpl.formatDmy(today),
       ngayBg: today,
       hieuLucDen: addDaysIso(today, validDays),
       hideDiscount: false,
@@ -218,14 +228,16 @@
       emailNvkd: (rememberedRep && rememberedRep.email) || s.email_nvkd || "",
       chietKhauMacDinh: ck,
       vatPercent: vat,
-      diaDanhKy: s.dia_danh_ky || "Tp.Hà Nội",
-      ghiChu: s.ghi_chu || `Giá trên đã bao gồm VAT (${vat}%).`,
-      ptttTitle: s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản.",
-      ptttLine1: s.pttt_line1 || "",
-      ptttLine2: s.pttt_line2 || "",
-      tkTen: s.tk_ten || "",
-      tkSo: s.tk_so || "",
-      diaDiemGiaoHang: s.dia_diem_giao_hang || "",
+      diaDanhKy: isB2b ? (b2bDef.dia_danh_ky || "Hà Nội") : (s.dia_danh_ky || "Tp.Hà Nội"),
+      ghiChu: isB2b
+        ? (b2bDef.ghi_chu || `- Báo giá trên đã bao gồm chi phí in ấn & VAT (${vat}%).`)
+        : (s.ghi_chu || `Giá trên đã bao gồm VAT (${vat}%).`),
+      ptttTitle: isB2b ? (b2bDef.pttt_title != null ? b2bDef.pttt_title : "") : (s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản."),
+      ptttLine1: isB2b ? (b2bDef.pttt_line1 || "") : (s.pttt_line1 || ""),
+      ptttLine2: isB2b ? (b2bDef.pttt_line2 || "") : (s.pttt_line2 || ""),
+      tkTen: isB2b ? "" : (s.tk_ten || ""),
+      tkSo: isB2b ? "" : (s.tk_so || ""),
+      diaDiemGiaoHang: isB2b ? "" : (s.dia_diem_giao_hang || ""),
       items: []
     };
   }
@@ -297,25 +309,42 @@
     return Math.round((Number(giaLe) || 0) * (1 - rate / 100));
   }
 
+  function getDefaultB2bFeesFromInputs() {
+    if (!state.quote || state.quote.quoteType !== "b2b") {
+      return { giaIn: 0, giaHop: 0, giaTui: 0 };
+    }
+    return {
+      giaIn: Math.max(0, Math.round(Number($("fQuickGiaIn") && $("fQuickGiaIn").value) || 0)),
+      giaHop: Math.max(0, Math.round(Number($("fQuickGiaHop") && $("fQuickGiaHop").value) || 0)),
+      giaTui: Math.max(0, Math.round(Number($("fQuickGiaTui") && $("fQuickGiaTui").value) || 0))
+    };
+  }
+
   function makeQuoteItem(product, sl, ck) {
     const discount = ck != null ? Number(ck) : Number(state.quote.chietKhauMacDinh || 0);
     const giaLe = Number(product.gia) || 0;
+    const fees = getDefaultB2bFeesFromInputs();
     return {
       msp: product.msp,
       ten: product.ten,
       bo: product.bo,
       hoaVan: product.hoaVan,
+      tenB2b: tpl.composeB2bProductName(product),
       dvt: product.dvt || "Cái",
       sl: sl != null ? Math.max(0, Number(sl) || 0) : 1,
       giaLe,
       ck: discount,
       giaBan: calcGiaBan(giaLe, discount),
+      giaIn: fees.giaIn,
+      giaHop: fees.giaHop,
+      giaTui: fees.giaTui,
       customImage: "",
+      hideImage: false,
       matched: true
     };
   }
 
-  function compressImageFileToDataUri(file, maxSize = 240, quality = 0.82) {
+  function compressImageFileToDataUri(file, maxSize = 340, quality = 0.84) {
     return new Promise((resolve, reject) => {
       const readRawFallback = () => {
         if (file.size > 2 * 1024 * 1024) {
@@ -365,13 +394,156 @@
     });
   }
 
+  function syncQuoteTypeUi() {
+    const q = state.quote || {};
+    const isB2b = q.quoteType === "b2b";
+
+    document.querySelectorAll("#quoteTypeSwitch [data-quote-type]").forEach((btn) => {
+      const active = btn.dataset.quoteType === (isB2b ? "b2b" : "standard");
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+
+    const b2bBand = $("b2bControlsBand");
+    if (b2bBand) b2bBand.style.display = isB2b ? "flex" : "none";
+
+    const hideCkWrap = $("wrapHideDiscount");
+    if (hideCkWrap) hideCkWrap.style.display = isB2b ? "none" : "";
+
+    const editorTable = $("editorTable");
+    if (editorTable) editorTable.classList.toggle("is-b2b", isB2b);
+
+    const descProducts = $("descProducts");
+    if (descProducts) {
+      descProducts.textContent = isB2b
+        ? "Chế độ B2B: Tự gộp tên sản phẩm, tải ảnh maket (MQT) có in ấn và cộng phí in, làm hộp, làm túi vào đơn giá."
+        : "Tra mã MSP hoặc tên hàng từ danh mục Minh Long I, tự động điền quy cách và đơn giá.";
+    }
+
+    document.querySelectorAll("#b2bTotalModeSwitch [data-b2b-total-mode]").forEach((btn) => {
+      const mode = q.b2bOptionsMode ? "options" : "sum";
+      const active = btn.dataset.b2bTotalMode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-checked", active ? "true" : "false");
+    });
+
+    const thead = $("itemsThead");
+    if (thead) {
+      thead.innerHTML = isB2b
+        ? `<tr>
+            <th class="col-stt">STT</th>
+            <th class="col-msp">Mã hàng</th>
+            <th class="col-ten-b2b">Sản phẩm (hiển thị B2B)</th>
+            <th class="col-img-b2b">Ảnh MQT (In ấn)</th>
+            <th class="col-dvt">ĐVT</th>
+            <th class="col-price text-right" title="Giá gốc chưa VAT trong danh mục (khi xuất B2B cột Giá bán lẻ sẽ tự nhân +VAT)">Giá gốc (-VAT)</th>
+            <th class="col-ck text-right">CK %</th>
+            <th class="col-price text-right">Giá bán (-VAT)</th>
+            <th class="col-fee text-right">Phí in</th>
+            <th class="col-fee text-right">Làm hộp</th>
+            <th class="col-fee text-right">Làm túi</th>
+            <th class="col-price text-right">Đơn giá (-VAT)</th>
+            <th class="col-sl">SL</th>
+            <th class="col-total text-right">Tổng cộng (+VAT)</th>
+            <th class="col-actions">Thao tác</th>
+          </tr>`
+        : `<tr>
+            <th class="col-stt">STT</th>
+            <th class="col-msp">Mã hàng</th>
+            <th class="col-ten">Tên hàng</th>
+            <th class="col-bo">Bộ</th>
+            <th class="col-hoavan">Hoa văn</th>
+            <th class="col-dvt">ĐVT</th>
+            <th class="col-sl">SL</th>
+            <th class="col-img">Hình ảnh</th>
+            <th class="col-price text-right">Giá lẻ (-VAT)</th>
+            <th class="col-ck text-right">CK %</th>
+            <th class="col-price text-right">Giá bán (-VAT)</th>
+            <th class="col-total text-right">Thành tiền</th>
+            <th class="col-actions">Thao tác</th>
+          </tr>`;
+    }
+  }
+
+  function switchQuoteType(nextType) {
+    readFormIntoQuote();
+    const q = state.quote;
+    const target = nextType === "b2b" ? "b2b" : "standard";
+    if ((q.quoteType || "standard") === target) return;
+
+    const s = state.settings || cfg.DEFAULT_SETTINGS;
+    const b2bDef = cfg.B2B_DEFAULTS || {};
+    const stdGhiChu = (s.ghi_chu || `Giá trên đã bao gồm VAT (${q.vatPercent || 8}%).`).trim();
+    const b2bGhiChu = (b2bDef.ghi_chu || "").trim();
+
+    q.quoteType = target;
+
+    if (target === "b2b") {
+      if (!q.soBg || q.soBg === tpl.formatDmy(q.ngayBg)) {
+        q.soBg = defaultB2bSoBg(q.ngayBg);
+      }
+      if (!q.ghiChu || q.ghiChu.trim() === stdGhiChu || /^Giá trên đã bao gồm VAT \(\d+%\)\.?$/i.test(q.ghiChu.trim())) {
+        q.ghiChu = b2bGhiChu;
+      }
+      if (
+        q.ptttLine1 === (s.pttt_line1 || "").trim() &&
+        q.ptttLine2 === (s.pttt_line2 || "").trim()
+      ) {
+        q.ptttTitle = b2bDef.pttt_title != null ? b2bDef.pttt_title : "";
+        q.ptttLine1 = b2bDef.pttt_line1 || "";
+        q.ptttLine2 = b2bDef.pttt_line2 || "";
+      }
+      if (q.diaDanhKy === "Tp.Hà Nội") {
+        q.diaDanhKy = b2bDef.dia_danh_ky || "Hà Nội";
+      }
+      if (q.tkTen === (s.tk_ten || "").trim() && q.tkSo === (s.tk_so || "").trim()) {
+        q.tkTen = "";
+        q.tkSo = "";
+      }
+      if (q.diaDiemGiaoHang === (s.dia_diem_giao_hang || "").trim()) {
+        q.diaDiemGiaoHang = "";
+      }
+      (q.items || []).forEach((it) => {
+        if (!it.tenB2b) it.tenB2b = tpl.composeB2bProductName(it);
+        if (it.giaIn == null) it.giaIn = 0;
+        if (it.giaHop == null) it.giaHop = 0;
+        if (it.giaTui == null) it.giaTui = 0;
+      });
+    } else {
+      if (/^BG\d{8}\/ML-01$/i.test(q.soBg || "")) {
+        q.soBg = tpl.formatDmy(q.ngayBg);
+      }
+      if (!q.ghiChu || q.ghiChu.trim() === b2bGhiChu) {
+        q.ghiChu = stdGhiChu;
+      }
+      if (q.ptttLine1 === (b2bDef.pttt_line1 || "").trim() && q.ptttLine2 === (b2bDef.pttt_line2 || "").trim()) {
+        q.ptttTitle = s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản.";
+        q.ptttLine1 = s.pttt_line1 || "";
+        q.ptttLine2 = s.pttt_line2 || "";
+      }
+      if (!q.tkTen && !q.tkSo) {
+        q.tkTen = s.tk_ten || "";
+        q.tkSo = s.tk_so || "";
+      }
+      if (!q.diaDiemGiaoHang) {
+        q.diaDiemGiaoHang = s.dia_diem_giao_hang || "";
+      }
+    }
+
+    fillFormFromQuote();
+    renderItemsTable();
+    showToast(target === "b2b" ? "Đã chuyển sang mẫu Báo giá B2B" : "Đã chuyển sang mẫu Báo giá thường");
+  }
+
   function fillFormFromQuote() {
     const q = state.quote;
+    if (!q.quoteType) q.quoteType = "standard";
     $("fSoBg").value = q.soBg || "";
     $("fNgayBg").value = q.ngayBg || "";
     $("fHieuLucDen").value = q.hieuLucDen || "";
     $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 8;
     if ($("fHideDiscount")) $("fHideDiscount").checked = Boolean(q.hideDiscount);
+    if ($("fPhiVanChuyen")) $("fPhiVanChuyen").value = Number(q.phiVanChuyen) || 0;
     $("fTenKhachHang").value = q.tenKhachHang || "";
     $("fNguoiLienHe").value = q.nguoiLienHe || "";
     $("fTelKh").value = q.telKh || "";
@@ -389,6 +561,7 @@
     $("fPtttLine2").value = q.ptttLine2 || "";
     $("fTkTen").value = q.tkTen || "";
     $("fTkSo").value = q.tkSo || "";
+    syncQuoteTypeUi();
     syncPresetHighlights();
     renderRepSelect();
     clearCustomerValidationErrors();
@@ -536,6 +709,9 @@
     q.hieuLucDen = $("fHieuLucDen").value;
     q.vatPercent = Number($("fVatPercent").value) || 0;
     q.hideDiscount = Boolean($("fHideDiscount") && $("fHideDiscount").checked);
+    if ($("fPhiVanChuyen")) {
+      q.phiVanChuyen = Math.max(0, Math.round(Number($("fPhiVanChuyen").value) || 0));
+    }
     q.tenKhachHang = $("fTenKhachHang").value.trim();
     q.nguoiLienHe = $("fNguoiLienHe").value.trim();
     q.telKh = $("fTelKh").value.trim();
@@ -563,7 +739,8 @@
   }
 
   function renderTotalsAndPreview(immediate = false) {
-    const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent);
+    const isB2b = state.quote.quoteType === "b2b";
+    const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent, state.quote);
     state.quote.tongSl = totals.totalQty;
     state.quote.tongTruocVat = totals.subtotal;
     state.quote.tienVat = totals.vatAmount;
@@ -574,6 +751,17 @@
     $("statVatLabel").textContent = totals.vatRate;
     $("statVat").textContent = tpl.fmtMoney(totals.vatAmount);
     $("statGrandTotal").textContent = tpl.fmtMoney(totals.grandTotal);
+
+    const shipItem = $("statShippingItem");
+    if (shipItem) {
+      shipItem.style.display = isB2b && totals.shippingFee > 0 ? "" : "none";
+      if ($("statShipping")) $("statShipping").textContent = tpl.fmtMoney(totals.shippingFee);
+    }
+
+    const optNote = $("statB2bOptionsNote");
+    if (optNote) {
+      optNote.style.display = isB2b && state.quote.b2bOptionsMode ? "inline-flex" : "none";
+    }
 
     saveDraftLocal();
 
@@ -593,15 +781,19 @@
   }
 
   function renderItemsTable() {
+    syncQuoteTypeUi();
     const tbody = $("itemsTbody");
     const items = state.quote.items;
+    const isB2b = state.quote.quoteType === "b2b";
+    const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
     const imgTpl = state.settings.image_url_template || cfg.IMAGE_URL_TEMPLATE;
+    const colSpanEmpty = isB2b ? 15 : 13;
 
     if (!items.length) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="13" class="empty-state-cell">
-            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>031199000</code>) ở ô phía trên hoặc bấm <b>Nhập nhanh nhiều mã…</b>.
+          <td colspan="${colSpanEmpty}" class="empty-state-cell">
+            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>01503801403</code>) ở ô phía trên hoặc bấm <b>Nhập nhanh nhiều mã…</b>.
           </td>
         </tr>`;
       renderTotalsAndPreview();
@@ -611,10 +803,10 @@
     tbody.innerHTML = items
       .map((item, idx) => {
         const hasCustom = Boolean(item.customImage);
-        const imgUrl = hasCustom
-          ? item.customImage
-          : (item.msp ? tpl.getImageUrl(item.msp, imgTpl) : "");
-        const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
+        const isHidden = Boolean(item.hideImage);
+        const imgUrl = isHidden
+          ? ""
+          : (hasCustom ? item.customImage : (item.msp ? tpl.getImageUrl(item.msp, imgTpl) : ""));
         const unknownClass = item.msp && item.matched === false ? " msp-unknown" : "";
         const thumbClasses = [
           "thumb-box",
@@ -623,6 +815,108 @@
         ]
           .filter(Boolean)
           .join(" ");
+
+        if (isB2b) {
+          const b2bTitle = item.tenB2b != null && item.tenB2b !== ""
+            ? item.tenB2b
+            : tpl.composeB2bProductName(item);
+          const giaIn = Math.max(0, Math.round(Number(item.giaIn) || 0));
+          const giaHop = Math.max(0, Math.round(Number(item.giaHop) || 0));
+          const giaTui = Math.max(0, Math.round(Number(item.giaTui) || 0));
+          const donGiaB2b = (Number(item.giaBan) || 0) + giaIn + giaHop + giaTui;
+          const thanhTienB2b = Math.round((Number(item.sl) || 0) * donGiaB2b);
+          const tongCongB2b = Math.round(thanhTienB2b * (1 + vatRate / 100));
+          const ctaClass = !hasCustom ? " is-missing-cta" : "";
+          const uploadLbl = hasCustom ? "Đổi MQT" : "Tải MQT";
+
+          return `
+          <tr data-idx="${idx}">
+            <td class="cell-stt">${idx + 1}</td>
+            <td>
+              <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="Mã SP" title="Nhập mã SP rồi Enter để tự điền">
+            </td>
+            <td>
+              <input type="text" class="cell-input" data-field="tenB2b" value="${escapeHtml(b2bTitle)}" placeholder="VD: Bộ trà 0.5 L - Camellia - Chỉ vàng">
+            </td>
+            <td>
+              <div class="thumb-cell">
+                <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh maket đã tải lên, bấm để thay ảnh khác" : "Bấm để tải ảnh maket (MQT) có in ấn"}" aria-label="Tải ảnh maket dòng ${idx + 1}">
+                  ${
+                    imgUrl
+                      ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(b2bTitle || item.msp || "Ảnh MQT")}" data-thumb-img>`
+                      : `<span class="thumb-empty">Chưa có MQT</span>`
+                  }
+                </button>
+                <div class="thumb-controls">
+                  <button type="button" class="thumb-btn${ctaClass}" data-action="upload-img" title="Tải ảnh maket (MQT) có in ấn từ máy">
+                    <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                      <polyline points="17 8 12 3 7 8"></polyline>
+                      <line x1="12" y1="3" x2="12" y2="15"></line>
+                    </svg>
+                    <span>${uploadLbl}</span>
+                  </button>
+                  ${
+                    hasCustom
+                      ? `<button type="button" class="thumb-reset-btn" data-action="reset-img" title="Gỡ ảnh maket đã tải lên" aria-label="Gỡ ảnh maket">
+                          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                        </button>`
+                      : (imgUrl
+                        ? `<button type="button" class="thumb-reset-btn" data-action="hide-img" title="Ẩn ảnh sứ trắng mặc định (để trống chờ MQT)" aria-label="Ẩn ảnh mặc định">
+                            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                          </button>`
+                        : "")
+                  }
+                </div>
+              </div>
+            </td>
+            <td>
+              <input type="text" class="cell-input center" data-field="dvt" value="${escapeHtml(item.dvt)}">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="giaLe" min="0" step="1000" value="${item.giaLe}">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="ck" min="0" max="100" step="0.5" value="${item.ck}">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="giaBan" min="0" step="1000" value="${item.giaBan}">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="giaIn" min="0" step="1000" value="${giaIn}" placeholder="0">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="giaHop" min="0" step="1000" value="${giaHop}" placeholder="0">
+            </td>
+            <td>
+              <input type="number" class="cell-input num" data-field="giaTui" min="0" step="1000" value="${giaTui}" placeholder="0">
+            </td>
+            <td class="b2b-unit-cell">
+              ${donGiaB2b === 0 ? "-" : tpl.fmtMoney(donGiaB2b)}
+            </td>
+            <td>
+              <input type="number" class="cell-input center" data-field="sl" min="0" step="1" value="${item.sl}">
+            </td>
+            <td class="line-total-cell">
+              ${item.sl === 0 || tongCongB2b === 0 ? "-" : tpl.fmtMoney(tongCongB2b)}
+            </td>
+            <td class="cell-actions">
+              <div class="row-actions-group">
+                <button type="button" class="btn btn-secondary btn-icon" data-action="up" title="Di chuyển lên" aria-label="Di chuyển lên">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"></polyline></svg>
+                </button>
+                <button type="button" class="btn btn-secondary btn-icon" data-action="down" title="Di chuyển xuống" aria-label="Di chuyển xuống">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+                </button>
+                <button type="button" class="btn btn-danger-soft btn-icon" data-action="del" title="Xóa dòng" aria-label="Xóa dòng">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+                </button>
+              </div>
+            </td>
+          </tr>`;
+        }
+
+        const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
         return `
         <tr data-idx="${idx}">
           <td class="cell-stt">${idx + 1}</td>
@@ -710,12 +1004,14 @@
     const code = String(mspValue || "").trim();
     item.msp = code;
     item.customImage = "";
+    item.hideImage = false;
     const found = findProductByCode(code);
     if (found) {
       item.msp = found.msp;
       item.ten = found.ten;
       item.bo = found.bo;
       item.hoaVan = found.hoaVan;
+      item.tenB2b = tpl.composeB2bProductName(found);
       item.dvt = found.dvt || "Cái";
       item.giaLe = found.gia;
       item.giaBan = calcGiaBan(found.gia, item.ck);
@@ -794,17 +1090,23 @@
       } else if (state.acMatches.length === 1) {
         state.quote.items.push(makeQuoteItem(state.acMatches[0], qty, discount));
       } else {
+        const fees = getDefaultB2bFeesFromInputs();
         state.quote.items.push({
           msp: rawCode,
           ten: "",
           bo: "",
           hoaVan: "",
+          tenB2b: "",
           dvt: "Cái",
           sl: qty,
           giaLe: 0,
           ck: discount,
           giaBan: 0,
+          giaIn: fees.giaIn,
+          giaHop: fees.giaHop,
+          giaTui: fees.giaTui,
           customImage: "",
+          hideImage: false,
           matched: false
         });
         showToast(`Mã "${rawCode}" chưa có trong danh mục, đã thêm dòng để nhập tay`);
@@ -832,12 +1134,16 @@
       .replace(/[^A-Z0-9]+/g, "_")
       .replace(/^_+|_+$/g, "")
       .slice(0, 32);
-    return `${datePart}_BAO_GIA_${rawCustomer || "MINHLONG"}`;
+    const prefix = q.quoteType === "b2b" ? "BAO_GIA_B2B" : "BAO_GIA";
+    return `${datePart}_${prefix}_${rawCustomer || "MINHLONG"}`;
   }
 
   function computeQuoteFingerprint(q) {
     if (!q) return "";
     return JSON.stringify({
+      quoteType: q.quoteType === "b2b" ? "b2b" : "standard",
+      b2bOptionsMode: Boolean(q.b2bOptionsMode),
+      phiVanChuyen: Number(q.phiVanChuyen || 0),
       soBg: String(q.soBg || "").trim(),
       ngayBg: String(q.ngayBg || ""),
       hieuLucDen: String(q.hieuLucDen || ""),
@@ -864,12 +1170,17 @@
         ten: String(it.ten || "").trim(),
         bo: String(it.bo || "").trim(),
         hoaVan: String(it.hoaVan || "").trim(),
+        tenB2b: String(it.tenB2b || "").trim(),
         dvt: String(it.dvt || "").trim(),
         sl: Number(it.sl || 0),
         giaLe: Number(it.giaLe || 0),
         ck: Number(it.ck || 0),
         giaBan: Number(it.giaBan || 0),
-        customImage: String(it.customImage || "")
+        giaIn: Number(it.giaIn || 0),
+        giaHop: Number(it.giaHop || 0),
+        giaTui: Number(it.giaTui || 0),
+        customImage: String(it.customImage || ""),
+        hideImage: Boolean(it.hideImage)
       }))
     });
   }
@@ -909,7 +1220,7 @@
       return { skipped: true };
     }
 
-    const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent);
+    const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent, state.quote);
     state.quote.tongSl = totals.totalQty;
     state.quote.tongTruocVat = totals.subtotal;
     state.quote.tienVat = totals.vatAmount;
@@ -1197,13 +1508,15 @@
       .map((item) => {
         const isPrivate = state.isAdmin && api.isRestrictedQuote(item);
         const privateNote = isPrivate ? `<span class="private-row-note">(Ẩn với NV)</span>` : "";
+        const isItemB2b = (item.payload && item.payload.quoteType === "b2b") || item.quoteType === "b2b";
+        const typeBadge = isItemB2b ? `<span class="quote-type-badge">B2B</span>` : "";
         const adminActions = state.isAdmin
           ? `<button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
              <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>`
           : "";
         return `
       <tr data-qid="${escapeHtml(item.id)}">
-        <td><b>${escapeHtml(item.soBg)}</b></td>
+        <td><b>${escapeHtml(item.soBg)}</b>${typeBadge}</td>
         <td>${escapeHtml(tpl.formatDmy(item.ngayBg))}</td>
         <td>${escapeHtml(item.tenKhachHang || "-")}</td>
         <td>${escapeHtml(item.nguoiLienHe || "-")}</td>
@@ -1232,6 +1545,11 @@
   }
 
   async function loadInitialData() {
+    if (!state.quote) {
+      state.quote = createEmptyQuote(state.settings);
+      fillFormFromQuote();
+      renderItemsTable();
+    }
     syncAdminUi();
     updateStatusPill("local", "Đang tải dữ liệu...");
     try {
@@ -1312,11 +1630,12 @@
   }
 
   function bindEvents() {
-    // Tabs
-    document.querySelectorAll(".tab-btn").forEach((btn) => {
+    // Tabs (strictly top navigation tabs with data-tab)
+    document.querySelectorAll(".tab-btn[data-tab]").forEach((btn) => {
       btn.addEventListener("click", () => {
         const tab = btn.dataset.tab;
-        document.querySelectorAll(".tab-btn").forEach((b) => {
+        if (!tab || !$(`tab-${tab}`)) return;
+        document.querySelectorAll(".tab-btn[data-tab]").forEach((b) => {
           b.classList.remove("active");
           b.setAttribute("aria-selected", "false");
         });
@@ -1345,18 +1664,25 @@
 
     // Form inputs live binding
     const formIds = [
-      "fSoBg", "fNgayBg", "fHieuLucDen", "fVatPercent",
+      "fSoBg", "fNgayBg", "fHieuLucDen", "fVatPercent", "fPhiVanChuyen",
       "fTenKhachHang", "fNguoiLienHe", "fTelKh", "fDiaChi",
       "fTenNvkd", "fTelNvkd", "fEmailNvkd", "fGlobalDiscount", "fDiaDanhKy",
       "fGhiChu", "fDiaDiemGiaoHang", "fPtttTitle", "fPtttLine1", "fPtttLine2", "fTkTen", "fTkSo"
     ];
 
     formIds.forEach((id) => {
-      $(id).addEventListener("input", () => {
+      const el = $(id);
+      if (!el) return;
+      el.addEventListener("input", () => {
         if (id === "fHieuLucDen") state.validityManuallyEdited = true;
-        if (id === "fNgayBg" && !state.validityManuallyEdited) {
-          const validDays = Number(state.settings.hieu_luc_ngay || 30);
-          $("fHieuLucDen").value = addDaysIso($("fNgayBg").value, validDays);
+        if (id === "fNgayBg") {
+          if (!state.validityManuallyEdited) {
+            const validDays = Number(state.settings.hieu_luc_ngay || 30);
+            $("fHieuLucDen").value = addDaysIso($("fNgayBg").value, validDays);
+          }
+          if (state.quote.quoteType === "b2b" && /^BG\d{8}\/ML-01$/i.test($("fSoBg").value.trim())) {
+            $("fSoBg").value = defaultB2bSoBg($("fNgayBg").value);
+          }
         }
         if (id === "fGlobalDiscount") {
           $("quickDiscount").value = $("fGlobalDiscount").value;
@@ -1368,8 +1694,12 @@
           }
         }
         readFormIntoQuote();
+        if (id === "fVatPercent" && state.quote.quoteType === "b2b") {
+          renderItemsTable();
+          return;
+        }
         const custRule = CUSTOMER_FIELD_RULES.find((r) => r.inputId === id);
-        if (custRule && $(id).classList.contains("is-invalid")) {
+        if (custRule && el.classList.contains("is-invalid")) {
           setCustomerFieldError(custRule, custRule.validate(state.quote[custRule.key]));
         }
         if (["fTenNvkd", "fTelNvkd", "fEmailNvkd"].includes(id)) {
@@ -1386,6 +1716,40 @@
         renderTotalsAndPreview();
       });
     });
+
+    const quoteTypeSwitchEl = $("quoteTypeSwitch");
+    if (quoteTypeSwitchEl) {
+      quoteTypeSwitchEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-quote-type]");
+        if (!btn) return;
+        switchQuoteType(btn.dataset.quoteType);
+      });
+    }
+
+    const b2bModeSwitchEl = $("b2bTotalModeSwitch");
+    if (b2bModeSwitchEl) {
+      b2bModeSwitchEl.addEventListener("click", (e) => {
+        const btn = e.target.closest("button[data-b2b-total-mode]");
+        if (!btn) return;
+        state.quote.b2bOptionsMode = btn.dataset.b2bTotalMode === "options";
+        syncQuoteTypeUi();
+        renderTotalsAndPreview(true);
+      });
+    }
+
+    const btnApplyAllB2bFees = $("btnApplyAllB2bFees");
+    if (btnApplyAllB2bFees) {
+      btnApplyAllB2bFees.addEventListener("click", () => {
+        const fees = getDefaultB2bFeesFromInputs();
+        state.quote.items.forEach((it) => {
+          it.giaIn = fees.giaIn;
+          it.giaHop = fees.giaHop;
+          it.giaTui = fees.giaTui;
+        });
+        renderItemsTable();
+        showToast("Đã áp dụng phí in, làm hộp, làm túi cho toàn bộ sản phẩm B2B", "success");
+      });
+    }
 
     if ($("fTelKh")) {
       $("fTelKh").addEventListener("blur", () => {
@@ -1539,17 +1903,23 @@
     $("btnQuickAdd").addEventListener("click", () => addProductFromQuickBar(null));
 
     $("btnAddBlankRow").addEventListener("click", () => {
+      const fees = getDefaultB2bFeesFromInputs();
       state.quote.items.push({
         msp: "",
         ten: "",
         bo: "",
         hoaVan: "",
+        tenB2b: "",
         dvt: "Cái",
         sl: 1,
         giaLe: 0,
         ck: Number(state.quote.chietKhauMacDinh || 0),
         giaBan: 0,
+        giaIn: fees.giaIn,
+        giaHop: fees.giaHop,
+        giaTui: fees.giaTui,
         customImage: "",
+        hideImage: false,
         matched: true
       });
       renderItemsTable();
@@ -1589,13 +1959,33 @@
           item.ck = Number(((1 - item.giaBan / item.giaLe) * 100).toFixed(2));
           tr.querySelector('[data-field="ck"]').value = item.ck;
         }
+      } else if (field === "giaIn" || field === "giaHop" || field === "giaTui") {
+        item[field] = Math.max(0, Math.round(Number(e.target.value) || 0));
+      } else if (field === "ten" || field === "bo" || field === "hoaVan") {
+        item[field] = e.target.value;
+        item.tenB2b = tpl.composeB2bProductName(Object.assign({}, item, { tenB2b: "" }));
       } else {
         item[field] = e.target.value;
       }
 
-      const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
-      tr.querySelector(".line-total-cell").textContent =
-        item.sl === 0 || lineTotal === 0 ? "-" : tpl.fmtMoney(lineTotal);
+      if (state.quote.quoteType === "b2b") {
+        const donGiaB2b =
+          (Number(item.giaBan) || 0) +
+          Math.max(0, Math.round(Number(item.giaIn) || 0)) +
+          Math.max(0, Math.round(Number(item.giaHop) || 0)) +
+          Math.max(0, Math.round(Number(item.giaTui) || 0));
+        const vatRate = Number(state.quote.vatPercent != null ? state.quote.vatPercent : 8);
+        const thanhTienB2b = Math.round((Number(item.sl) || 0) * donGiaB2b);
+        const tongCongB2b = Math.round(thanhTienB2b * (1 + vatRate / 100));
+        const unitCell = tr.querySelector(".b2b-unit-cell");
+        if (unitCell) unitCell.textContent = donGiaB2b === 0 ? "-" : tpl.fmtMoney(donGiaB2b);
+        tr.querySelector(".line-total-cell").textContent =
+          item.sl === 0 || tongCongB2b === 0 ? "-" : tpl.fmtMoney(tongCongB2b);
+      } else {
+        const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
+        tr.querySelector(".line-total-cell").textContent =
+          item.sl === 0 || lineTotal === 0 ? "-" : tpl.fmtMoney(lineTotal);
+      }
       renderTotalsAndPreview();
     });
 
@@ -1655,8 +2045,16 @@
       } else if (act === "reset-img") {
         if (state.quote.items[idx]) {
           state.quote.items[idx].customImage = "";
+          state.quote.items[idx].hideImage = false;
           renderItemsTable();
           showToast("Đã khôi phục ảnh mặc định theo mã sản phẩm");
+        }
+      } else if (act === "hide-img") {
+        if (state.quote.items[idx]) {
+          state.quote.items[idx].customImage = "";
+          state.quote.items[idx].hideImage = true;
+          renderItemsTable();
+          showToast("Đã ẩn ảnh mặc định (có thể bấm Tải MQT để tải ảnh maket in ấn)");
         }
       } else if (act === "del") {
         state.quote.items.splice(idx, 1);
@@ -1689,8 +2087,12 @@
         try {
           const dataUri = await compressImageFileToDataUri(file);
           state.quote.items[targetIdx].customImage = dataUri;
+          state.quote.items[targetIdx].hideImage = false;
           renderItemsTable();
-          showToast("Đã cập nhật ảnh sản phẩm", "success");
+          showToast(
+            state.quote.quoteType === "b2b" ? "Đã tải lên ảnh maket (MQT) sản phẩm" : "Đã cập nhật ảnh sản phẩm",
+            "success"
+          );
         } catch (err) {
           showToast("Không thể tải ảnh: " + (err && err.message ? err.message : "lỗi tệp"), "error");
         }
@@ -1709,12 +2111,13 @@
     $("btnPrintPdf2").addEventListener("click", () => printQuotePdf());
 
     $("btnNewQuote").addEventListener("click", () => {
+      const currentType = state.quote && state.quote.quoteType === "b2b" ? "b2b" : "standard";
       state.validityManuallyEdited = false;
       state.lastSavedSignature = null;
-      state.quote = createEmptyQuote(state.settings);
+      state.quote = createEmptyQuote(state.settings, currentType);
       fillFormFromQuote();
       renderItemsTable();
-      showToast("Đã tạo form báo giá mới");
+      showToast(currentType === "b2b" ? "Đã tạo form báo giá B2B mới" : "Đã tạo form báo giá mới");
     });
 
     $("btnSaveQuote").addEventListener("click", async () => {
@@ -1836,17 +2239,24 @@
           state.quote.items.push(makeQuoteItem(found, qty, ck));
           added++;
         } else {
+          const fees = getDefaultB2bFeesFromInputs();
           missing.push(msp);
           state.quote.items.push({
             msp,
             ten: "",
             bo: "",
             hoaVan: "",
+            tenB2b: "",
             dvt: "Cái",
             sl: qty,
             giaLe: 0,
             ck,
             giaBan: 0,
+            giaIn: fees.giaIn,
+            giaHop: fees.giaHop,
+            giaTui: fees.giaTui,
+            customImage: "",
+            hideImage: false,
             matched: false
           });
         }
@@ -2032,7 +2442,7 @@
         const copy = JSON.parse(JSON.stringify(record.payload || record));
         copy.id = newQuoteId();
         copy.ngayBg = isoToday();
-        copy.soBg = tpl.formatDmy(copy.ngayBg);
+        copy.soBg = copy.quoteType === "b2b" ? defaultB2bSoBg(copy.ngayBg) : tpl.formatDmy(copy.ngayBg);
         copy.hieuLucDen = addDaysIso(copy.ngayBg, Number(state.settings.hieu_luc_ngay || 30));
         state.quote = copy;
         state.lastSavedSignature = null;

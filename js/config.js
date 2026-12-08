@@ -64,8 +64,22 @@ window.APP_CONFIG = {
       title: "Bằng tiền mặt hoặc chuyển khoản.",
       line1: "Thanh toán tạm ứng 70% khi xác nhận đơn hàng.",
       line2: "Thanh toán 30% còn lại sau khi nhận hàng."
+    },
+    {
+      key: "b2b-50-50",
+      label: "HĐ 50-50",
+      title: "",
+      line1: "- Lần 1: 50% ngay sau khi kí hợp đồng.",
+      line2: "- Lần 2: 50% số tiền còn lại sau khi nhận đủ hàng."
     }
   ],
+  B2B_DEFAULTS: {
+    ghi_chu: "- Báo giá trên đã bao gồm chi phí in ấn & VAT (8%).\n- Hỗ trợ vận chuyển đến 01 điểm tại Hà Nội (có thể phát sinh chi phí bốc xếp nếu điểm nhận hàng trên lầu).",
+    pttt_title: "",
+    pttt_line1: "- Lần 1: 50% ngay sau khi kí hợp đồng.",
+    pttt_line2: "- Lần 2: 50% số tiền còn lại sau khi nhận đủ hàng.",
+    dia_danh_ky: "Hà Nội"
+  },
   BANK_PRESETS: [
     {
       key: "minhlong",
@@ -84,6 +98,12 @@ window.APP_CONFIG = {
       label: "QRC",
       tkTen: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
       tkSo: "27105227 tại Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
+    },
+    {
+      key: "none",
+      label: "Ẩn STK",
+      tkTen: "",
+      tkSo: ""
     }
   ]
 };

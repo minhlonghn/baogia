@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261208f">
+  <link rel="stylesheet" href="./css/styles.css?v=20261208k">
 </head>
 <body>
   <header class="app-header">
@@ -86,9 +86,18 @@
           <!-- Workspace Sheet 1: Quote Metadata, Customer & Sales Rep -->
           <section class="workspace-sheet" aria-labelledby="headingQuoteInfo">
             <div class="sheet-band sheet-header-band">
-              <div class="sheet-heading-block">
-                <h2 id="headingQuoteInfo" class="sheet-title">Thông tin báo giá</h2>
-                <p class="sheet-desc">Thiết lập thời hạn hiệu lực, thông tin khách hàng nhận báo giá và nhân viên phụ trách.</p>
+              <div class="sheet-title-bar">
+                <div class="sheet-heading-block">
+                  <h2 id="headingQuoteInfo" class="sheet-title">Thông tin báo giá</h2>
+                  <p id="descQuoteInfo" class="sheet-desc">Thiết lập thời hạn hiệu lực, thông tin khách hàng nhận báo giá và nhân viên phụ trách.</p>
+                </div>
+                <div class="quote-type-block">
+                  <span class="quote-type-label">Loại mẫu báo giá</span>
+                  <div id="quoteTypeSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn loại mẫu báo giá">
+                    <button type="button" class="type-switch-btn active" data-quote-type="standard" role="radio" aria-checked="true">Báo giá thường</button>
+                    <button type="button" class="type-switch-btn" data-quote-type="b2b" role="radio" aria-checked="false">Báo giá B2B (In ấn / Quà tặng)</button>
+                  </div>
+                </div>
               </div>
               <div class="quote-meta-grid">
                 <div class="field">
@@ -206,8 +215,8 @@
                     </div>
                     <div class="terms-fields">
                       <div class="field">
-                        <label for="fGhiChu">Nội dung ghi chú</label>
-                        <input type="text" id="fGhiChu" class="input" placeholder="Giá trên đã bao gồm VAT (8%).">
+                        <label for="fGhiChu">Nội dung ghi chú (hỗ trợ xuống dòng)</label>
+                        <textarea id="fGhiChu" class="textarea textarea-compact" rows="2" placeholder="Giá trên đã bao gồm VAT (8%)."></textarea>
                       </div>
                       <div class="field">
                         <label for="fDiaDiemGiaoHang">Địa điểm nhận / giao hàng</label>
@@ -223,6 +232,7 @@
                         <button type="button" class="preset-pill" data-bank-preset="minhlong">Minh Long I</button>
                         <button type="button" class="preset-pill" data-bank-preset="maingocanh">Mai Ngọc Anh</button>
                         <button type="button" class="preset-pill" data-bank-preset="qrc">QRC</button>
+                        <button type="button" class="preset-pill" data-bank-preset="none">Ẩn STK</button>
                       </div>
                     </div>
                     <div class="terms-fields">
@@ -245,6 +255,7 @@
                         <button type="button" class="preset-pill" data-pttt-preset="50-50">50-50</button>
                         <button type="button" class="preset-pill" data-pttt-preset="30-70">30-70</button>
                         <button type="button" class="preset-pill" data-pttt-preset="70-30">70-30</button>
+                        <button type="button" class="preset-pill" data-pttt-preset="b2b-50-50">HĐ 50-50</button>
                       </div>
                     </div>
                     <div class="terms-fields">
@@ -272,10 +283,10 @@
             <div class="sheet-band sheet-topbar">
               <div>
                 <h2 id="headingProducts" class="sheet-title">Danh sách sản phẩm</h2>
-                <p class="sheet-desc">Tra mã MSP hoặc tên hàng từ danh mục Minh Long I, tự động điền quy cách và đơn giá.</p>
+                <p id="descProducts" class="sheet-desc">Tra mã MSP hoặc tên hàng từ danh mục Minh Long I, tự động điền quy cách và đơn giá.</p>
               </div>
               <div class="header-actions">
-                <label class="switch-control" for="fHideDiscount" title="Ẩn cột chiết khấu (CK) khi xem trước và xuất file">
+                <label id="wrapHideDiscount" class="switch-control" for="fHideDiscount" title="Ẩn cột chiết khấu (CK) khi xem trước và xuất file">
                   <input type="checkbox" id="fHideDiscount">
                   <span class="switch-track" aria-hidden="true"></span>
                   <span class="switch-label">Ẩn chiết khấu khi xuất</span>
@@ -283,6 +294,38 @@
                 <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhanh nhiều mã…</button>
                 <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm">+ Thêm dòng trống</button>
                 <button type="button" id="btnClearItems" class="btn btn-danger-soft btn-sm">Xóa hết dòng</button>
+              </div>
+            </div>
+
+            <!-- B2B Exclusive Controls Band: Print/Box/Bag Defaults, Whole-Order Shipping & Option Mode -->
+            <div id="b2bControlsBand" class="b2b-controls-band" style="display:none;">
+              <div class="b2b-controls-top">
+                <div class="b2b-mode-group">
+                  <span class="b2b-group-label">Cách tính cuối bảng B2B</span>
+                  <div id="b2bTotalModeSwitch" class="preset-pills" role="radiogroup" aria-label="Cách hiển thị tổng cuối bảng B2B">
+                    <button type="button" class="preset-pill active" data-b2b-total-mode="sum" role="radio" aria-checked="true">Cộng tổng cả đơn</button>
+                    <button type="button" class="preset-pill" data-b2b-total-mode="options" role="radio" aria-checked="false">Các phương án chọn (ẩn tổng cuối)</button>
+                  </div>
+                </div>
+                <div class="field b2b-shipping-field">
+                  <label for="fPhiVanChuyen">Phí vận chuyển cả đơn (-VAT, nếu có)</label>
+                  <input type="number" id="fPhiVanChuyen" class="input input-tabular" min="0" step="1000" value="0" placeholder="0 (miễn phí / chưa tính)">
+                </div>
+              </div>
+              <div class="b2b-defaults-row">
+                <div class="field">
+                  <label for="fQuickGiaIn">Phí in mặc định (-VAT / SP)</label>
+                  <input type="number" id="fQuickGiaIn" class="input input-tabular" min="0" step="1000" value="0" placeholder="VD: 80000">
+                </div>
+                <div class="field">
+                  <label for="fQuickGiaHop">Giá làm hộp (-VAT / SP)</label>
+                  <input type="number" id="fQuickGiaHop" class="input input-tabular" min="0" step="1000" value="0" placeholder="0">
+                </div>
+                <div class="field">
+                  <label for="fQuickGiaTui">Giá làm túi (-VAT / SP)</label>
+                  <input type="number" id="fQuickGiaTui" class="input input-tabular" min="0" step="1000" value="0" placeholder="0">
+                </div>
+                <button type="button" id="btnApplyAllB2bFees" class="btn btn-secondary btn-sm" title="Áp dụng phí in, làm hộp, làm túi này cho toàn bộ sản phẩm trong bảng">Áp dụng tất cả dòng</button>
               </div>
             </div>
 
@@ -316,8 +359,8 @@
             </div>
 
             <div class="table-scroll">
-              <table class="editor-table">
-                <thead>
+              <table id="editorTable" class="editor-table">
+                <thead id="itemsThead">
                   <tr>
                     <th class="col-stt">STT</th>
                     <th class="col-msp">Mã hàng</th>
@@ -344,6 +387,10 @@
                   <span class="stat-label">Tổng số lượng</span>
                   <span id="statTotalQty" class="stat-value">0</span>
                 </div>
+                <div id="statShippingItem" class="stat-item" style="display:none;">
+                  <span class="stat-label">Vận chuyển (-VAT)</span>
+                  <span id="statShipping" class="stat-value">0</span>
+                </div>
                 <div class="stat-item">
                   <span class="stat-label">Tổng tiền (-VAT)</span>
                   <span id="statSubtotal" class="stat-value">0</span>
@@ -353,9 +400,10 @@
                   <span id="statVat" class="stat-value">0</span>
                 </div>
                 <div class="stat-item stat-item-grand">
-                  <span class="stat-label">Tổng tiền thanh toán</span>
+                  <span id="statGrandLabel" class="stat-label">Tổng tiền thanh toán</span>
                   <span id="statGrandTotal" class="stat-value grand">0</span>
                 </div>
+                <span id="statB2bOptionsNote" class="b2b-options-note" style="display:none;">Đang chọn chế độ nhiều phương án: ẩn dòng tổng cuối khi xuất file</span>
               </div>
 
               <div class="totals-actions">
@@ -604,14 +652,14 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261208h"></script>
+  <script src="./js/config.js?v=20261208k"></script>
   <script src="./js/header-asset.js"></script>
   <script src="./js/products-data.js"></script>
-  <script src="./js/gas-code.js?v=20261208h"></script>
-  <script src="./js/sheets-api.js?v=20261208h"></script>
-  <script src="./js/quotation-template.js?v=20261208h"></script>
+  <script src="./js/gas-code.js?v=20261208k"></script>
+  <script src="./js/sheets-api.js?v=20261208k"></script>
+  <script src="./js/quotation-template.js?v=20261208k"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261208h"></script>
-  <script src="./js/app.js?v=20261208h"></script>
+  <script src="./js/excel-exporter.js?v=20261208k"></script>
+  <script src="./js/app.js?v=20261208k"></script>
 </body>
 </html>
