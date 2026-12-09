@@ -337,6 +337,10 @@
       cRightVal.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
     });
     styleInfoCardRange(ws, 8, 1, 11, totalCols);
+    for (let r = 8; r <= 11; r++) {
+      const divCell = ws.getCell(r, 8);
+      divCell.border = Object.assign({}, divCell.border || {}, { left: THIN_SLATE });
+    }
 
     ws.getRow(12).height = 8;
 
@@ -825,7 +829,7 @@
           { width: 13 },   // I: GIÁ LẺ
           { width: 8 },    // J: % CK
           { width: 13 },   // K: GIÁ BÁN
-          { width: 15 }    // L: THÀNH TIỀN (-VAT)
+          { width: 16 }    // L: THÀNH TIỀN (-VAT)
         ]
       : [
           { width: 5.5 },  // A: STT
@@ -838,7 +842,7 @@
           { width: 19 },   // H: HÌNH ẢNH (enlarged)
           { width: 14 },   // I: GIÁ LẺ
           { width: 14 },   // J: GIÁ BÁN
-          { width: 16 }    // K: THÀNH TIỀN (-VAT)
+          { width: 16.5 }  // K: THÀNH TIỀN (-VAT)
         ];
 
     // 1. Corporate Letterhead (Rows 1..4)
@@ -898,6 +902,10 @@
       cRightVal.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
     });
     styleInfoCardRange(ws, 8, 1, 11, totalCols);
+    for (let r = 8; r <= 11; r++) {
+      const divCell = ws.getCell(r, 8);
+      divCell.border = Object.assign({}, divCell.border || {}, { left: THIN_SLATE });
+    }
 
     ws.getRow(12).height = 8;
 
@@ -916,8 +924,8 @@
     ws.getRow(14).height = 17;
     ws.getCell("A14").value =
       quote.headerUnit && quote.headerUnit !== "minhlong"
-        ? "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
-        : "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
+        ? "Cảm ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+        : "Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I.";
     ws.getCell("A14").font = { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } };
 
     ws.mergeCells(`A15:${lastColLetter}15`);
@@ -935,14 +943,14 @@
       "MÃ HÀNG",
       "TÊN HÀNG",
       "BỘ",
-      "HOA VĂN",
+      "HOA\nVĂN",
       "ĐVT",
       "SL",
       "HÌNH ẢNH",
-      "GIÁ LẺ"
+      "GIÁ LẺ\n(-VAT)"
     ];
     if (showDiscount) headers.push("% CK");
-    headers.push("GIÁ BÁN", "THÀNH TIỀN\n(-VAT)");
+    headers.push("GIÁ BÁN\n(-VAT)", "THÀNH TIỀN\n(-VAT)");
     headers.forEach((hText, i) => {
       const cell = ws.getCell(headerRowIdx, i + 1);
       cell.value = hText;
@@ -972,9 +980,10 @@
       for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(currentRow, c));
       currentRow++;
     } else {
-      totals.rows.forEach((row) => {
+      totals.rows.forEach((row, rowIdx) => {
         const r = currentRow++;
-        ws.getRow(r).height = 72;
+        const isEvenRow = rowIdx % 2 === 1;
+        ws.getRow(r).height = 76;
 
         const cStt = ws.getCell(r, 1);
         cStt.value = row.stt;
@@ -984,8 +993,8 @@
         const cMsp = ws.getCell(r, 2);
         cMsp.value = String(row.msp || "");
         cMsp.numFmt = "@";
-        cMsp.font = { name: FONT_NAME, size: 8.5, bold: true };
-        cMsp.alignment = { horizontal: "left", vertical: "middle" };
+        cMsp.font = { name: FONT_NAME, size: 8, bold: true, color: { argb: "FF334155" } };
+        cMsp.alignment = { horizontal: "center", vertical: "middle" };
 
         const cTen = ws.getCell(r, 3);
         cTen.value = String(row.ten || "");
@@ -1024,8 +1033,8 @@
               extension: imgData.extension
             });
             ws.addImage(imgId, {
-              tl: { col: 7.1, row: r - 1 + 0.06 },
-              ext: { width: 98, height: 84 }
+              tl: { col: 7.08, row: r - 1 + 0.06 },
+              ext: { width: 102, height: 88 }
             });
             embeddedImages++;
           } else if (mspKey) {
@@ -1038,7 +1047,7 @@
 
         const cGiaLe = ws.getCell(r, 9);
         cGiaLe.value = Number(row.giaLe) || 0;
-        cGiaLe.numFmt = "#,##0";
+        cGiaLe.numFmt = '#,##0;-#,##0;"-"';
         cGiaLe.font = { name: FONT_NAME, size: 8.5 };
         cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
 
@@ -1054,7 +1063,7 @@
           cGiaBan.value = row.giaLe > 0
             ? { formula: `ROUND(I${r}*(1-J${r}),0)`, result: row.giaBan }
             : (Number(row.giaBan) || 0);
-          cGiaBan.numFmt = "#,##0";
+          cGiaBan.numFmt = '#,##0;-#,##0;"-"';
           cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: true };
           cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
 
@@ -1066,7 +1075,7 @@
         } else {
           const cGiaBan = ws.getCell(r, 10);
           cGiaBan.value = Number(row.giaBan) || 0;
-          cGiaBan.numFmt = "#,##0";
+          cGiaBan.numFmt = '#,##0;-#,##0;"-"';
           cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: true };
           cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
 
@@ -1077,7 +1086,13 @@
           cTotal.alignment = { horizontal: "right", vertical: "middle" };
         }
 
-        for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(r, c));
+        for (let c = 1; c <= totalCols; c++) {
+          const cell = ws.getCell(r, c);
+          if (isEvenRow && c !== 8) {
+            cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFAFBFD" } };
+          }
+          applyCellBorder(cell);
+        }
       });
     }
 
@@ -1122,20 +1137,20 @@
     }
 
     const vatRow = currentRow++;
-    ws.getRow(vatRow).height = 21;
-    ws.mergeCells(vatRow, 8, vatRow, totalCols - 1);
-    const cVatLbl = ws.getCell(vatRow, 8);
+    ws.getRow(vatRow).height = 20;
+    ws.mergeCells(vatRow, 1, vatRow, totalCols - 1);
+    const cVatLbl = ws.getCell(vatRow, 1);
     cVatLbl.value = `THUẾ GTGT (VAT ${totals.vatRate}%)`;
-    cVatLbl.font = { name: FONT_NAME, size: 8.5, bold: true };
+    cVatLbl.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF1E293B" } };
     cVatLbl.alignment = { horizontal: "right", vertical: "middle" };
 
     const cVatVal = ws.getCell(vatRow, totalCols);
     cVatVal.value = { formula: `ROUND(${lastColLetter}${sumRow}*${totals.vatRate}/100,0)`, result: totals.vatAmount };
     cVatVal.numFmt = "#,##0";
-    cVatVal.font = { name: FONT_NAME, size: 8.5, bold: true };
+    cVatVal.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } };
     cVatVal.alignment = { horizontal: "right", vertical: "middle" };
 
-    for (let c = 8; c <= totalCols; c++) {
+    for (let c = 1; c <= totalCols; c++) {
       const cell = ws.getCell(vatRow, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: INFO_BG_HEX } };
       applyCellBorder(cell);
@@ -1143,8 +1158,8 @@
 
     const grandRow = currentRow++;
     ws.getRow(grandRow).height = 24;
-    ws.mergeCells(grandRow, 8, grandRow, totalCols - 1);
-    const cGrandLbl = ws.getCell(grandRow, 8);
+    ws.mergeCells(grandRow, 1, grandRow, totalCols - 1);
+    const cGrandLbl = ws.getCell(grandRow, 1);
     cGrandLbl.value = "TỔNG TIỀN THANH TOÁN";
     cGrandLbl.font = { name: FONT_NAME, size: 9, bold: true, color: { argb: NAVY_HEX } };
     cGrandLbl.alignment = { horizontal: "right", vertical: "middle" };
@@ -1155,7 +1170,7 @@
     cGrandVal.font = { name: FONT_NAME, size: 9.5, bold: true, color: { argb: NAVY_HEX } };
     cGrandVal.alignment = { horizontal: "right", vertical: "middle" };
 
-    for (let c = 8; c <= totalCols; c++) {
+    for (let c = 1; c <= totalCols; c++) {
       const cell = ws.getCell(grandRow, c);
       cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: GRAND_BG_HEX } };
       cell.border = {
@@ -1210,15 +1225,34 @@
 
     if (tkTen || tkSo) {
       r++;
-      writeMergedLine(r++, "THÔNG TIN CHUYỂN KHOẢN:", {
+      const bankRows = [];
+      const bHead = r++;
+      writeMergedLine(bHead, "THÔNG TIN CHUYỂN KHOẢN:", {
         font: { bold: true, color: { argb: NAVY_HEX } }
       });
+      bankRows.push(bHead);
       if (tkTen) {
-        writeMergedLine(r++, `   • Đơn vị thụ hưởng: ${tkTen}`, { font: { bold: true } });
+        const b1 = r++;
+        writeMergedLine(b1, `   • Đơn vị thụ hưởng: ${tkTen}`, { font: { bold: true } });
+        bankRows.push(b1);
       }
       if (tkSo) {
-        writeMergedLine(r++, `   • Số tài khoản: ${tkSo}`, { font: { bold: true } });
+        const b2 = r++;
+        writeMergedLine(b2, `   • Số tài khoản: ${tkSo}`, { font: { bold: true } });
+        bankRows.push(b2);
       }
+      bankRows.forEach((br, bi) => {
+        for (let c = 1; c <= totalCols; c++) {
+          const cell = ws.getCell(br, c);
+          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: INFO_BG_HEX } };
+          cell.border = {
+            left: c === 1 ? MED_NAVY : undefined,
+            right: c === totalCols ? THIN_SLATE : undefined,
+            top: bi === 0 ? THIN_SLATE : undefined,
+            bottom: bi === bankRows.length - 1 ? THIN_SLATE : undefined
+          };
+        }
+      });
     }
 
     if (diaDiemGiaoHang) {
@@ -1238,8 +1272,17 @@
       ]
     });
 
+    const partnerLabel = quote.tenKhachHang
+      ? `Quý khách hàng ${quote.tenKhachHang}`
+      : "Quý khách hàng";
+    writeMergedLine(
+      r++,
+      `Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.`,
+      { height: 20 }
+    );
+
     r++;
-    ws.getRow(r).height = 20;
+    ws.getRow(r).height = 19;
     ws.mergeCells(r, 1, r, 6);
     const cSignLeft = ws.getCell(r, 1);
     cSignLeft.value = "Trân trọng,";
@@ -1250,7 +1293,15 @@
     const cSignRight = ws.getCell(r, 7);
     cSignRight.value = `${diaDanhKy}, ngày ${dateParts.dd} tháng ${dateParts.mm} năm ${dateParts.yyyy}`;
     cSignRight.font = { name: FONT_NAME, size: 8.5, italic: true, color: { argb: "FF334155" } };
-    cSignRight.alignment = { horizontal: "right", vertical: "middle" };
+    cSignRight.alignment = { horizontal: "center", vertical: "middle" };
+
+    const deptRow = r + 1;
+    ws.getRow(deptRow).height = 19;
+    ws.mergeCells(deptRow, 7, deptRow, totalCols);
+    const cDept = ws.getCell(deptRow, 7);
+    cDept.value = "PHÒNG KINH DOANH";
+    cDept.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
+    cDept.alignment = { horizontal: "center", vertical: "middle" };
 
     const buffer = await wb.xlsx.writeBuffer();
     return { buffer, embeddedImages, totalImages: totals.rows.filter((x) => !x.hideImage && (x.customImage || x.msp)).length };

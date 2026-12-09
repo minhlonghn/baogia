@@ -362,14 +362,14 @@
       vertical-align: middle;
     }
     .info-label {
-      width: 96px;
+      width: 100px;
       white-space: nowrap;
       font-weight: 600;
       color: #334155;
       padding: 4.5px 4px 4.5px 10px !important;
     }
     .info-label-right {
-      width: 78px;
+      width: 82px;
       white-space: nowrap;
       font-weight: 600;
       color: #334155;
@@ -404,6 +404,9 @@
     }
     .greeting strong {
       color: #0F172A;
+    }
+    .greeting-target {
+      color: #153866;
     }
     .quote-table {
       width: 100%;
@@ -1005,22 +1008,39 @@
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
     const showDiscount = !quote.hideDiscount;
     const totalCols = showDiscount ? 12 : 11;
-    const rightSummaryColspan = showDiscount ? 4 : 3;
+    const imgMaxW = showDiscount ? 90 : 108;
+    const imgMaxH = showDiscount ? 82 : 92;
 
-    // Standard mode: large HÌNH ẢNH (98px), compact TÊN HÀNG / BỘ / HOA VĂN
-    const stdColgroup = `
+    // Standard mode: executive B2B proportion, balanced 12/11-column grid
+    const stdColgroup = showDiscount
+      ? `
+      <colgroup>
+        <col style="width:28px;">
+        <col style="width:64px;">
+        <col>
+        <col style="width:48px;">
+        <col style="width:46px;">
+        <col style="width:32px;">
+        <col style="width:36px;">
+        <col style="width:100px;">
+        <col style="width:60px;">
+        <col style="width:38px;">
+        <col style="width:60px;">
+        <col style="width:74px;">
+      </colgroup>`
+      : `
       <colgroup>
         <col style="width:29px;">
-        <col style="width:68px;">
+        <col style="width:66px;">
         <col>
         <col style="width:50px;">
         <col style="width:48px;">
-        <col style="width:32px;">
-        <col style="width:32px;">
-        <col style="width:98px;">
-        <col style="width:58px;">${showDiscount ? '\n        <col style="width:38px;">' : ""}
-        <col style="width:58px;">
-        <col style="width:68px;">
+        <col style="width:33px;">
+        <col style="width:38px;">
+        <col style="width:116px;">
+        <col style="width:61px;">
+        <col style="width:61px;">
+        <col style="width:76px;">
       </colgroup>`;
 
     const itemRowsHtml = totals.rows.length
@@ -1029,8 +1049,11 @@
             const imgSrc = row.hideImage
               ? ""
               : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
+            const giaLeCell = row.giaLe > 0 ? fmtMoney(row.giaLe) : "-";
+            const giaBanCell = row.giaBan > 0 ? fmtMoney(row.giaBan) : "-";
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
-            const ckCell = showDiscount ? `\n            <td class="col-ck">${fmtPercent(row.ck)}</td>` : "";
+            const ckText = row.giaLe === 0 && row.ck === 0 ? "-" : fmtPercent(row.ck);
+            const ckCell = showDiscount ? `\n            <td class="col-ck">${ckText}</td>` : "";
             return `
           <tr class="item-row">
             <td class="col-stt">${row.stt}</td>
@@ -1045,8 +1068,8 @@
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.msp)}" onerror="this.style.display='none'">`
                 : ""
             }</td>
-            <td class="col-num">${fmtMoney(row.giaLe)}</td>${ckCell}
-            <td class="col-num col-strong">${fmtMoney(row.giaBan)}</td>
+            <td class="col-num">${giaLeCell}</td>${ckCell}
+            <td class="col-num col-strong">${giaBanCell}</td>
             <td class="col-num col-grand">${thanhTienCell}</td>
           </tr>`;
           })
@@ -1064,6 +1087,9 @@
     const tkSo = quote.tkSo != null ? quote.tkSo : s.tk_so;
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : s.dia_diem_giao_hang;
     const diaDanhKy = quote.diaDanhKy != null ? quote.diaDanhKy : s.dia_danh_ky;
+    const partnerLabel = quote.tenKhachHang
+      ? `Quý khách hàng ${escapeHtml(quote.tenKhachHang)}`
+      : "Quý khách hàng";
 
     return `<!DOCTYPE html>
 <html lang="vi">
@@ -1081,20 +1107,24 @@
     }
     .quote-table th {
       padding: 6px 3px;
-      font-size: 7.4pt;
+      font-size: 7.3pt;
     }
     .quote-table td {
-      padding: 5.5px 4px;
+      padding: 6px 4px;
+    }
+    .quote-table .item-row td {
+      padding-top: 9px;
+      padding-bottom: 9px;
     }
     .col-stt { text-align: center; color: #475569; font-weight: 600; }
-    .col-msp { text-align: left; font-weight: 600; color: #1E293B; font-size: 7.1pt; }
-    .col-ten { text-align: left; font-weight: 600; color: #0F172A; padding-left: 6px !important; }
-    .col-bo, .col-hv, .col-dvt { text-align: center; color: #334155; }
+    .col-msp { text-align: center; white-space: nowrap; font-weight: 600; color: #334155; font-size: 7.1pt; letter-spacing: -0.01em; }
+    .col-ten { text-align: left; font-weight: 600; color: #0F172A; padding: 6px 7px !important; line-height: 1.38; }
+    .col-bo, .col-hv, .col-dvt { text-align: center; color: #334155; font-size: 7.2pt; line-height: 1.32; }
     .col-sl { text-align: center; font-weight: 700; color: #0F172A; }
     .col-img { padding: 5px !important; }
     .col-img img {
-      max-width: 90px;
-      max-height: 78px;
+      max-width: ${imgMaxW}px;
+      max-height: ${imgMaxH}px;
       width: auto;
       height: auto;
       object-fit: contain;
@@ -1145,11 +1175,11 @@
     </div>
 
     <div class="greeting">
-      <div><strong>Kính gửi: ${escapeHtml(greetingTarget)}</strong></div>
+      <div><strong>Kính gửi: <span class="greeting-target">${escapeHtml(greetingTarget)}</span></strong></div>
       <div>${
         quote.headerUnit && quote.headerUnit !== "minhlong"
-          ? "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
-          : "Rất cám ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I."
+          ? "Cảm ơn sự quan tâm của Quý khách đến sản phẩm sứ Minh Long I của Công ty chúng tôi."
+          : "Cảm ơn sự quan tâm của Quý khách đến sản phẩm của Công ty TNHH Minh Long I."
       }</div>
       <div>Theo yêu cầu của Quý khách, chúng tôi trân trọng gửi bảng chào giá các sản phẩm sứ theo chi tiết như sau:</div>
     </div>
@@ -1161,12 +1191,12 @@
           <th>MÃ HÀNG</th>
           <th>TÊN HÀNG</th>
           <th>BỘ</th>
-          <th>HOA VĂN</th>
+          <th>HOA<br>VĂN</th>
           <th>ĐVT</th>
           <th>SL</th>
           <th>HÌNH ẢNH</th>
-          <th>GIÁ LẺ</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
-          <th>GIÁ BÁN</th>
+          <th>GIÁ LẺ<br>(-VAT)</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
+          <th>GIÁ BÁN<br>(-VAT)</th>
           <th>THÀNH TIỀN<br>(-VAT)</th>
         </tr>
       </thead>
@@ -1175,18 +1205,16 @@
         <tr class="summary-row">
           <td colspan="6" class="summary-label">TỔNG SỐ LƯỢNG</td>
           <td class="summary-qty">${fmtInt(totals.totalQty)}</td>
-          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN (CHƯA VAT)</td>
-          <td class="summary-val">${fmtMoney(totals.subtotal)}</td>
+          <td colspan="${totalCols - 9}" class="summary-label">TỔNG TIỀN (CHƯA VAT)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
         <tr class="summary-row">
-          <td colspan="7" class="no-border"></td>
-          <td colspan="${rightSummaryColspan}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
-          <td class="summary-val">${fmtMoney(totals.vatAmount)}</td>
+          <td colspan="${totalCols - 2}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
         <tr class="grand-row">
-          <td colspan="7" class="no-border"></td>
-          <td colspan="${rightSummaryColspan}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
-          <td class="summary-val">${fmtMoney(totals.grandTotal)}</td>
+          <td colspan="${totalCols - 2}" class="summary-label">TỔNG TIỀN THANH TOÁN</td>
+          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
         </tr>
       </tbody>
     </table>
@@ -1225,14 +1253,18 @@
         </div>
       </div>
 
+      <div class="closing-line">
+        Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
+      </div>
+
       <table class="sign-table">
         <tr>
-          <td style="width: 50%;">
+          <td style="width: 48%;">
             <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
           </td>
-          <td style="width: 50%; text-align: right;">
+          <td style="width: 52%; text-align: center;">
             <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
-            <div class="sign-dept">Đại diện Kinh Doanh</div>
+            <div class="sign-dept">Phòng Kinh Doanh</div>
           </td>
         </tr>
       </table>
