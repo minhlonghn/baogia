@@ -196,7 +196,7 @@
     }
   }
 
-  function defaultB2bSoBg(isoDate) {
+  function defaultSoBg(isoDate) {
     const clean = String(isoDate || isoToday()).replace(/-/g, "");
     return `BG${clean}/ML-01`;
   }
@@ -218,7 +218,7 @@
       quoteType: isB2b ? "b2b" : "standard",
       b2bOptionsMode: false,
       phiVanChuyen: 0,
-      soBg: isB2b ? defaultB2bSoBg(today) : tpl.formatDmy(today),
+      soBg: defaultSoBg(today),
       ngayBg: today,
       hieuLucDen: addDaysIso(today, validDays),
       hideDiscount: false,
@@ -489,8 +489,8 @@
     q.quoteType = target;
 
     if (target === "b2b") {
-      if (!q.soBg || q.soBg === tpl.formatDmy(q.ngayBg)) {
-        q.soBg = defaultB2bSoBg(q.ngayBg);
+      if (!q.soBg || /^\d{2}\/\d{2}\/\d{4}$/.test(q.soBg.trim())) {
+        q.soBg = defaultSoBg(q.ngayBg);
       }
       if (!q.ghiChu || q.ghiChu.trim() === stdGhiChu || /^Giá trên đã bao gồm VAT \(\d+%\)\.?$/i.test(q.ghiChu.trim())) {
         q.ghiChu = b2bGhiChu;
@@ -520,8 +520,8 @@
         if (it.giaTui == null) it.giaTui = 0;
       });
     } else {
-      if (/^BG\d{8}\/ML-01$/i.test(q.soBg || "")) {
-        q.soBg = tpl.formatDmy(q.ngayBg);
+      if (!q.soBg || /^\d{2}\/\d{2}\/\d{4}$/.test(q.soBg.trim())) {
+        q.soBg = defaultSoBg(q.ngayBg);
       }
       if (!q.ghiChu || q.ghiChu.trim() === b2bGhiChu) {
         q.ghiChu = stdGhiChu;
@@ -1619,6 +1619,8 @@
       const matchedExisting = state.quotes.find((x) => x.id === state.quote.id);
       if (matchedExisting) {
         state.lastSavedSignature = buildSignature(matchedExisting.payload || matchedExisting);
+      } else if (state.quote && (!state.quote.soBg || /^\d{2}\/\d{2}\/\d{4}$/.test(String(state.quote.soBg).trim()))) {
+        state.quote.soBg = defaultSoBg(state.quote.ngayBg);
       }
       const rememberedRep = loadActiveRep();
       if (!state.quote.tenNvkd && rememberedRep && rememberedRep.ten) {
@@ -1716,8 +1718,8 @@
             const validDays = Number(state.settings.hieu_luc_ngay || 30);
             $("fHieuLucDen").value = addDaysIso($("fNgayBg").value, validDays);
           }
-          if (state.quote.quoteType === "b2b" && /^BG\d{8}\/ML-01$/i.test($("fSoBg").value.trim())) {
-            $("fSoBg").value = defaultB2bSoBg($("fNgayBg").value);
+          if (/^BG\d{8}\/ML-01$/i.test($("fSoBg").value.trim())) {
+            $("fSoBg").value = defaultSoBg($("fNgayBg").value);
           }
         }
         if (id === "fGlobalDiscount") {
@@ -2488,7 +2490,7 @@
         const copy = JSON.parse(JSON.stringify(record.payload || record));
         copy.id = newQuoteId();
         copy.ngayBg = isoToday();
-        copy.soBg = copy.quoteType === "b2b" ? defaultB2bSoBg(copy.ngayBg) : tpl.formatDmy(copy.ngayBg);
+        copy.soBg = defaultSoBg(copy.ngayBg);
         copy.hieuLucDen = addDaysIso(copy.ngayBg, Number(state.settings.hieu_luc_ngay || 30));
         state.quote = copy;
         state.lastSavedSignature = null;
