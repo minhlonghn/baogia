@@ -53,6 +53,30 @@
     return tpl.replace(/\{MSP\}/gi, encodeURIComponent(String(msp || "").trim()));
   }
 
+  function estimateNumTextPx(str, fontPt, isBold = false) {
+    const s = String(str == null ? "" : str);
+    const charFactor = isBold ? 0.9 : 0.83;
+    let px = 0;
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "," || ch === "." || ch === "-" || ch === " ") {
+        px += fontPt * 0.42;
+      } else {
+        px += fontPt * charFactor;
+      }
+    }
+    return px;
+  }
+
+  function calcAdaptiveNumColPx(strings, fontPt, minPx, padPx, isBold = false) {
+    let maxTextPx = 0;
+    for (let i = 0; i < strings.length; i++) {
+      const w = estimateNumTextPx(strings[i], fontPt, isBold);
+      if (w > maxTextPx) maxTextPx = w;
+    }
+    return Math.max(minPx, Math.ceil(maxTextPx + padPx));
+  }
+
   const BO_PRETTY_MAP = {
     CAME: "Camellia",
     CAMELLIA: "Camellia",
@@ -596,56 +620,155 @@
     const totalCols = 5 + priceSubColCount + 3;
     const summaryLabelColspan = totalCols - 2;
 
-    // Dynamic geometry: keep HÌNH ẢNH large & prominent, SẢN PHẨM compact & balanced
-    let imgColW = 178;
-    let imgMaxW = 164;
-    let imgMaxH = 126;
+    // Dynamic geometry: keep HÌNH ẢNH large & prominent, flex smoothly for large numbers
+    let baseImgColW = 178;
     let numColW = 64;
     let feeColW = 50;
-    let slColW = 48;
-    let ttColW = 76;
-    let tcColW = 80;
+    let baseSlColW = 48;
+    let baseTtColW = 76;
+    let baseTcColW = 80;
     let sttColW = 29;
     let dvtColW = 32;
-    let tblFontPt = "7.6pt";
+    let baseTblFontPt = 7.6;
 
     if (extraFeeCount === 1) {
-      imgColW = 152;
-      imgMaxW = 140;
-      imgMaxH = 114;
+      baseImgColW = 152;
       numColW = 58;
       feeColW = 50;
-      slColW = 48;
-      ttColW = 73;
-      tcColW = 77;
+      baseSlColW = 48;
+      baseTtColW = 73;
+      baseTcColW = 77;
       sttColW = 29;
       dvtColW = 31;
-      tblFontPt = "7.4pt";
+      baseTblFontPt = 7.4;
     } else if (extraFeeCount === 2) {
-      imgColW = 132;
-      imgMaxW = 122;
-      imgMaxH = 104;
+      baseImgColW = 132;
       numColW = 55;
       feeColW = 47;
-      slColW = 46;
-      ttColW = 70;
-      tcColW = 74;
+      baseSlColW = 46;
+      baseTtColW = 70;
+      baseTcColW = 74;
       sttColW = 28;
       dvtColW = 30;
-      tblFontPt = "7.2pt";
+      baseTblFontPt = 7.2;
     } else if (extraFeeCount >= 3) {
-      imgColW = 116;
-      imgMaxW = 108;
-      imgMaxH = 94;
+      baseImgColW = 116;
       numColW = 52;
       feeColW = 45;
-      slColW = 44;
-      ttColW = 67;
-      tcColW = 71;
+      baseSlColW = 44;
+      baseTtColW = 67;
+      baseTcColW = 71;
       sttColW = 27;
       dvtColW = 29;
-      tblFontPt = "7pt";
+      baseTblFontPt = 7.0;
     }
+
+    const giaLeStrs = totals.rows.map((r) => (r.giaLeCoVat > 0 ? fmtMoney(r.giaLeCoVat) : "-"));
+    const giaBanStrs = totals.rows.map((r) => (r.giaBan > 0 ? fmtMoney(r.giaBan) : "-"));
+    const giaInStrs = totals.rows.map((r) => (r.giaIn > 0 ? fmtMoney(r.giaIn) : "-"));
+    const giaHopStrs = totals.rows.map((r) => (r.giaHop > 0 ? fmtMoney(r.giaHop) : "-"));
+    const giaTuiStrs = totals.rows.map((r) => (r.giaTui > 0 ? fmtMoney(r.giaTui) : "-"));
+    const donGiaStrs = totals.rows.map((r) => (r.donGiaB2b > 0 ? fmtMoney(r.donGiaB2b) : "-"));
+    const slStrs = totals.rows.map((r) => fmtInt(r.sl));
+    const ttStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTien === 0 ? "-" : fmtMoney(r.thanhTien)));
+    const tcStrs = totals.rows.map((r) => (r.sl === 0 || r.tongCongCoVat === 0 ? "-" : fmtMoney(r.tongCongCoVat)));
+    const giaBanCkStrs = showDiscount
+      ? totals.rows.filter((r) => r.ck > 0).map((r) => `(-${fmtPercent(r.ck)})`)
+      : [];
+
+    const PAGE_CONTENT_PX = 722;
+    const minSpW = extraFeeCount === 0 ? 96 : extraFeeCount === 1 ? 84 : 74;
+    const minImgW = 90;
+    const fontCandidates = [baseTblFontPt, Math.min(baseTblFontPt, 6.8), 6.3, 5.9].filter(
+      (v, i, a) => i === 0 || v < a[i - 1]
+    );
+
+    let layout = null;
+    for (let i = 0; i < fontCandidates.length; i++) {
+      const fPt = fontCandidates[i];
+      const padX = fPt < baseTblFontPt ? 3 : 4;
+      const regPadPx = padX * 2 + 1;
+      const midPadPx = padX * 2 + 3;
+      const boldPadPx = padX * 2 + 4;
+      const minNum = fPt <= 6.3 ? Math.max(48, numColW - 4) : numColW;
+      const minFee = fPt <= 6.3 ? Math.max(42, feeColW - 3) : feeColW;
+
+      const cGiaLe = calcAdaptiveNumColPx(giaLeStrs, fPt, minNum, regPadPx, false);
+      const cGiaBanMain = calcAdaptiveNumColPx(
+        giaBanStrs,
+        fPt,
+        minNum + 4,
+        hasExtraFees ? regPadPx : boldPadPx,
+        !hasExtraFees
+      );
+      const cGiaBanCk = giaBanCkStrs.length
+        ? calcAdaptiveNumColPx(giaBanCkStrs, Math.min(6.5, fPt), 0, regPadPx, false)
+        : 0;
+      const cGiaBan = Math.max(cGiaBanMain, cGiaBanCk);
+      const cGiaIn = showGiaIn ? calcAdaptiveNumColPx(giaInStrs, fPt, minFee, regPadPx, false) : 0;
+      const cGiaHop = showGiaHop ? calcAdaptiveNumColPx(giaHopStrs, fPt, minFee, regPadPx, false) : 0;
+      const cGiaTui = showGiaTui ? calcAdaptiveNumColPx(giaTuiStrs, fPt, minFee, regPadPx, false) : 0;
+      const cDonGia = hasExtraFees ? calcAdaptiveNumColPx(donGiaStrs, fPt, minNum, boldPadPx, true) : 0;
+      const cSl = calcAdaptiveNumColPx(slStrs, fPt, baseSlColW, boldPadPx, true);
+      const cTt = calcAdaptiveNumColPx(ttStrs, fPt, baseTtColW, midPadPx, false);
+      const cTc = calcAdaptiveNumColPx(tcStrs, fPt, baseTcColW, boldPadPx, true);
+
+      const nonImgFixed =
+        sttColW +
+        dvtColW +
+        cGiaLe +
+        cGiaBan +
+        cGiaIn +
+        cGiaHop +
+        cGiaTui +
+        cDonGia +
+        cSl +
+        cTt +
+        cTc;
+      const maxFixedAllowed = PAGE_CONTENT_PX - minSpW;
+      const overflow = nonImgFixed + baseImgColW - maxFixedAllowed;
+      const cImg = overflow > 0 ? Math.max(minImgW, baseImgColW - overflow) : baseImgColW;
+
+      layout = {
+        tblFontPt: `${baseTblFontPt}pt`,
+        numFontPt: `${fPt}pt`,
+        numPadX: padX,
+        imgColW: cImg,
+        imgMaxW: Math.max(78, cImg - 12),
+        imgMaxH: Math.max(66, Math.round((cImg - 12) * 0.82)),
+        giaLeColW: cGiaLe,
+        giaBanColW: cGiaBan,
+        giaInColW: cGiaIn,
+        giaHopColW: cGiaHop,
+        giaTuiColW: cGiaTui,
+        donGiaColW: cDonGia,
+        slColW: cSl,
+        ttColW: cTt,
+        tcColW: cTc
+      };
+
+      if (nonImgFixed + cImg <= maxFixedAllowed) {
+        break;
+      }
+    }
+
+    const {
+      tblFontPt,
+      numFontPt,
+      numPadX,
+      imgColW,
+      imgMaxW,
+      imgMaxH,
+      giaLeColW,
+      giaBanColW,
+      giaInColW,
+      giaHopColW,
+      giaTuiColW,
+      donGiaColW,
+      slColW,
+      ttColW,
+      tcColW
+    } = layout;
 
     const colgroupHtml = `
       <colgroup>
@@ -653,13 +776,13 @@
         <col>
         <col style="width:${imgColW}px;">
         <col style="width:${dvtColW}px;">
-        <col style="width:${numColW}px;">
-        <col style="width:${numColW + 4}px;">${
+        <col style="width:${giaLeColW}px;">
+        <col style="width:${giaBanColW}px;">${
           hasExtraFees
-            ? `${showGiaIn ? `\n        <col style="width:${feeColW}px;">` : ""}${
-                showGiaHop ? `\n        <col style="width:${feeColW}px;">` : ""
-              }${showGiaTui ? `\n        <col style="width:${feeColW}px;">` : ""}
-        <col style="width:${numColW}px;">`
+            ? `${showGiaIn ? `\n        <col style="width:${giaInColW}px;">` : ""}${
+                showGiaHop ? `\n        <col style="width:${giaHopColW}px;">` : ""
+              }${showGiaTui ? `\n        <col style="width:${giaTuiColW}px;">` : ""}
+        <col style="width:${donGiaColW}px;">`
             : ""
         }
         <col style="width:${slColW}px;">
@@ -739,7 +862,7 @@
             }</td>
             <td class="c-center">${escapeHtml(row.dvt)}</td>
             <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>${priceCells}
-            <td class="c-center c-strong">${fmtInt(row.sl)}</td>
+            <td class="c-center c-strong c-sl">${fmtInt(row.sl)}</td>
             <td class="c-num">${thanhTienCell}</td>
             <td class="c-num c-grand-cell">${tongCongCell}</td>
           </tr>`;
@@ -863,10 +986,19 @@
       line-height: 1.15;
       white-space: nowrap;
     }
+    .c-sl {
+      white-space: nowrap;
+      font-size: ${numFontPt};
+      padding-left: ${numPadX}px !important;
+      padding-right: ${numPadX}px !important;
+    }
     .c-num {
       text-align: right;
       white-space: nowrap;
       color: #1E293B;
+      font-size: ${numFontPt};
+      padding-left: ${numPadX}px !important;
+      padding-right: ${numPadX}px !important;
     }
     .c-strong {
       font-weight: 700;
@@ -1008,39 +1140,126 @@
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
     const showDiscount = !quote.hideDiscount;
     const totalCols = showDiscount ? 12 : 11;
-    const imgMaxW = showDiscount ? 90 : 108;
-    const imgMaxH = showDiscount ? 82 : 92;
 
-    // Standard mode: executive B2B proportion, balanced 12/11-column grid
-    const stdColgroup = showDiscount
-      ? `
+    // Standard mode: executive B2B proportion, balanced 12/11-column grid with adaptive numeric widths
+    const baseSttW = showDiscount ? 28 : 29;
+    const baseMspW = showDiscount ? 64 : 66;
+    const baseBoW = showDiscount ? 48 : 50;
+    const baseHvW = showDiscount ? 46 : 48;
+    const baseDvtW = showDiscount ? 32 : 33;
+    const baseSlW = showDiscount ? 36 : 38;
+    const baseImgW = showDiscount ? 100 : 116;
+    const baseGiaLeW = showDiscount ? 60 : 61;
+    const baseCkW = showDiscount ? 38 : 0;
+    const baseGiaBanW = showDiscount ? 60 : 61;
+    const baseTtW = showDiscount ? 74 : 76;
+
+    const stdSlStrs = totals.rows.map((r) => fmtInt(r.sl));
+    stdSlStrs.push(fmtInt(totals.totalQty));
+    const stdGiaLeStrs = totals.rows.map((r) => (r.giaLe > 0 ? fmtMoney(r.giaLe) : "-"));
+    const stdGiaBanStrs = totals.rows.map((r) => (r.giaBan > 0 ? fmtMoney(r.giaBan) : "-"));
+    const stdTtStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTien === 0 ? "-" : fmtMoney(r.thanhTien)));
+
+    const STD_PAGE_CONTENT_PX = 722;
+    const minTenW = 104;
+    const stdFontCandidates = [7.5, 6.9, 6.4, 6.0];
+    let stdLayout = null;
+
+    for (let i = 0; i < stdFontCandidates.length; i++) {
+      const fPt = stdFontCandidates[i];
+      const padX = fPt < 7.5 ? 3 : 4;
+      const regPadPx = padX * 2 + 1;
+      const boldPadPx = padX * 2 + 4;
+
+      const cSl = calcAdaptiveNumColPx(stdSlStrs, fPt, baseSlW, boldPadPx, true);
+      const cGiaLe = calcAdaptiveNumColPx(stdGiaLeStrs, fPt, baseGiaLeW, regPadPx, false);
+      const cGiaBan = calcAdaptiveNumColPx(stdGiaBanStrs, fPt, baseGiaBanW, boldPadPx, true);
+      const cTt = calcAdaptiveNumColPx(stdTtStrs, fPt, baseTtW, boldPadPx, true);
+
+      let cImg = baseImgW;
+      let cBo = baseBoW;
+      let cHv = baseHvW;
+      let cMsp = baseMspW;
+
+      const fixedBeforeFlex = baseSttW + cMsp + cBo + cHv + baseDvtW + cSl + cImg + cGiaLe + baseCkW + cGiaBan + cTt;
+      let overflow = fixedBeforeFlex - (STD_PAGE_CONTENT_PX - minTenW);
+      if (overflow > 0) {
+        const imgSave = Math.min(overflow, cImg - 80);
+        if (imgSave > 0) {
+          cImg -= imgSave;
+          overflow -= imgSave;
+        }
+        const boSave = Math.min(overflow, cBo - 42);
+        if (boSave > 0) {
+          cBo -= boSave;
+          overflow -= boSave;
+        }
+        const hvSave = Math.min(overflow, cHv - 40);
+        if (hvSave > 0) {
+          cHv -= hvSave;
+          overflow -= hvSave;
+        }
+        const mspSave = Math.min(overflow, cMsp - 58);
+        if (mspSave > 0) {
+          cMsp -= mspSave;
+          overflow -= mspSave;
+        }
+      }
+
+      stdLayout = {
+        numFontPt: `${fPt}pt`,
+        numPadX: padX,
+        sttW: baseSttW,
+        mspW: cMsp,
+        boW: cBo,
+        hvW: cHv,
+        dvtW: baseDvtW,
+        slW: cSl,
+        imgW: cImg,
+        imgMaxW: Math.max(70, cImg - 10),
+        imgMaxH: Math.max(66, Math.round((cImg - 10) * 0.88)),
+        giaLeW: cGiaLe,
+        ckW: baseCkW,
+        giaBanW: cGiaBan,
+        ttW: cTt
+      };
+
+      if (overflow <= 0) {
+        break;
+      }
+    }
+
+    const {
+      numFontPt,
+      numPadX,
+      sttW,
+      mspW,
+      boW,
+      hvW,
+      dvtW,
+      slW,
+      imgW,
+      imgMaxW,
+      imgMaxH,
+      giaLeW,
+      ckW,
+      giaBanW,
+      ttW
+    } = stdLayout;
+
+    const stdColgroup = `
       <colgroup>
-        <col style="width:28px;">
-        <col style="width:64px;">
+        <col style="width:${sttW}px;">
+        <col style="width:${mspW}px;">
         <col>
-        <col style="width:48px;">
-        <col style="width:46px;">
-        <col style="width:32px;">
-        <col style="width:36px;">
-        <col style="width:100px;">
-        <col style="width:60px;">
-        <col style="width:38px;">
-        <col style="width:60px;">
-        <col style="width:74px;">
-      </colgroup>`
-      : `
-      <colgroup>
-        <col style="width:29px;">
-        <col style="width:66px;">
-        <col>
-        <col style="width:50px;">
-        <col style="width:48px;">
-        <col style="width:33px;">
-        <col style="width:38px;">
-        <col style="width:116px;">
-        <col style="width:61px;">
-        <col style="width:61px;">
-        <col style="width:76px;">
+        <col style="width:${boW}px;">
+        <col style="width:${hvW}px;">
+        <col style="width:${dvtW}px;">
+        <col style="width:${slW}px;">
+        <col style="width:${imgW}px;">
+        <col style="width:${giaLeW}px;">${showDiscount ? `\n        <col style="width:${ckW}px;">` : ""}
+        <col style="width:${giaBanW}px;">
+        <col style="width:${ttW}px;">
       </colgroup>`;
 
     const itemRowsHtml = totals.rows.length
@@ -1120,7 +1339,21 @@
     .col-msp { text-align: center; white-space: nowrap; font-weight: 600; color: #334155; font-size: 7.1pt; letter-spacing: -0.01em; }
     .col-ten { text-align: left; font-weight: 600; color: #0F172A; padding: 6px 7px !important; line-height: 1.38; }
     .col-bo, .col-hv, .col-dvt { text-align: center; color: #334155; font-size: 7.2pt; line-height: 1.32; }
-    .col-sl { text-align: center; font-weight: 700; color: #0F172A; }
+    .col-sl {
+      text-align: center;
+      font-weight: 700;
+      color: #0F172A;
+      white-space: nowrap;
+      font-size: ${numFontPt};
+      padding-left: ${numPadX}px !important;
+      padding-right: ${numPadX}px !important;
+    }
+    .summary-qty {
+      white-space: nowrap;
+      font-size: ${numFontPt};
+      padding-left: ${numPadX}px !important;
+      padding-right: ${numPadX}px !important;
+    }
     .col-img { padding: 5px !important; }
     .col-img img {
       max-width: ${imgMaxW}px;
@@ -1132,7 +1365,14 @@
       margin: 0 auto;
     }
     .col-ck { text-align: center; white-space: nowrap; font-weight: 600; color: #153866; }
-    .col-num { text-align: right; white-space: nowrap; color: #1E293B; }
+    .col-num {
+      text-align: right;
+      white-space: nowrap;
+      color: #1E293B;
+      font-size: ${numFontPt};
+      padding-left: ${numPadX}px !important;
+      padding-right: ${numPadX}px !important;
+    }
     .col-strong { font-weight: 700; color: #0F172A; }
     .col-grand { font-weight: 700; color: #153866; }
   </style>

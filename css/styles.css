@@ -1338,13 +1338,13 @@ details.terms-details[open] .terms-summary {
 .col-bo { width: 108px; min-width: 96px; }
 .col-hoavan { width: 112px; min-width: 96px; }
 .col-dvt { width: 68px; min-width: 62px; }
-.col-sl { width: 70px; min-width: 66px; }
+.col-sl { width: 86px; min-width: 80px; }
 .col-img { width: 98px; min-width: 92px; }
 .col-img-b2b { width: 132px; min-width: 126px; }
 .col-price { width: 108px; min-width: 102px; }
 .col-fee { width: 96px; min-width: 92px; }
 .col-ck { width: 68px; min-width: 64px; }
-.col-total { width: 118px; min-width: 112px; }
+.col-total { width: 140px; min-width: 132px; }
 .col-actions { width: 112px; min-width: 108px; }
 
 .editor-table.is-b2b {

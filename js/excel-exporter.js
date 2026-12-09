@@ -130,6 +130,15 @@
     };
   }
 
+  function calcExcelNumWidth(formattedValues, minWidth) {
+    let maxLen = 0;
+    for (let i = 0; i < formattedValues.length; i++) {
+      const len = String(formattedValues[i] == null ? "" : formattedValues[i]).length;
+      if (len > maxLen) maxLen = len;
+    }
+    return Math.max(minWidth, Math.ceil(maxLen * 1.18) + 2);
+  }
+
   function getHeaderPreset(headerUnit) {
     const list = (window.APP_CONFIG && window.APP_CONFIG.HEADER_PRESETS) || [];
     const key = String(headerUnit || "minhlong").trim().toLowerCase();
@@ -247,25 +256,48 @@
     const showGiaTui = totals.showGiaTui;
     const hasExtraFees = totals.hasExtraFees;
 
-    // Large HÌNH ẢNH column (width 23), compact SẢN PHẨM column (width 21), inline (-CK%) inside GIÁ SP
+    // Large HÌNH ẢNH column (width 23), compact SẢN PHẨM column (width 21), dynamic numeric widths to avoid ###
+    const b2bGiaLeW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLeCoVat)), 14);
+    const b2bGiaBanW = calcExcelNumWidth(
+      totals.rows.map((r) => {
+        const base = tpl.fmtMoney(r.giaBan);
+        const ckVal = Number(Number(r.ck || 0).toFixed(2));
+        return showDiscount && ckVal > 0 ? `${base} (-${ckVal}%)` : base;
+      }),
+      14.5
+    );
+    const b2bGiaInW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaIn)), 12);
+    const b2bGiaHopW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaHop)), 12);
+    const b2bGiaTuiW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaTui)), 12);
+    const b2bDonGiaW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.donGiaB2b)), 13.5);
+    const b2bSlW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtInt(r.sl)), 9);
+    const b2bTtW = calcExcelNumWidth(
+      totals.rows.map((r) => tpl.fmtMoney(r.thanhTien)).concat([tpl.fmtMoney(totals.subtotal)]),
+      15
+    );
+    const b2bTcW = calcExcelNumWidth(
+      totals.rows.map((r) => tpl.fmtMoney(r.tongCongCoVat)).concat([tpl.fmtMoney(totals.grandTotal)]),
+      16
+    );
+
     const colDefs = [
       { key: "stt", width: 5 },
       { key: "sp", width: 21 },
       { key: "img", width: 23 },
       { key: "dvt", width: 6.5 },
-      { key: "giaLe", width: 14 },
-      { key: "giaBan", width: 14.5 }
+      { key: "giaLe", width: b2bGiaLeW },
+      { key: "giaBan", width: b2bGiaBanW }
     ];
     if (hasExtraFees) {
-      if (showGiaIn) colDefs.push({ key: "giaIn", width: 12 });
-      if (showGiaHop) colDefs.push({ key: "giaHop", width: 12 });
-      if (showGiaTui) colDefs.push({ key: "giaTui", width: 12 });
-      colDefs.push({ key: "donGia", width: 13.5 });
+      if (showGiaIn) colDefs.push({ key: "giaIn", width: b2bGiaInW });
+      if (showGiaHop) colDefs.push({ key: "giaHop", width: b2bGiaHopW });
+      if (showGiaTui) colDefs.push({ key: "giaTui", width: b2bGiaTuiW });
+      colDefs.push({ key: "donGia", width: b2bDonGiaW });
     }
     colDefs.push(
-      { key: "sl", width: 9 },
-      { key: "thanhTien", width: 15 },
-      { key: "tongCong", width: 16 }
+      { key: "sl", width: b2bSlW },
+      { key: "thanhTien", width: b2bTtW },
+      { key: "tongCong", width: b2bTcW }
     );
 
     ws.columns = colDefs.map((c) => ({ width: c.width }));
@@ -816,33 +848,44 @@
     const totalCols = showDiscount ? 12 : 11;
     const lastColLetter = showDiscount ? "L" : "K";
 
+    const stdSlW = calcExcelNumWidth(
+      totals.rows.map((r) => tpl.fmtInt(r.sl)).concat([tpl.fmtInt(totals.totalQty)]),
+      showDiscount ? 6.5 : 7
+    );
+    const stdGiaLeW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLe)), showDiscount ? 13 : 14);
+    const stdGiaBanW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaBan)), showDiscount ? 13 : 14);
+    const stdTtW = calcExcelNumWidth(
+      totals.rows.map((r) => tpl.fmtMoney(r.thanhTien)).concat([tpl.fmtMoney(totals.grandTotal)]),
+      showDiscount ? 16 : 16.5
+    );
+
     ws.columns = showDiscount
       ? [
-          { width: 5 },    // A: STT
-          { width: 14 },   // B: MÃ HÀNG
-          { width: 23 },   // C: TÊN HÀNG
-          { width: 11 },   // D: BỘ
-          { width: 11 },   // E: HOA VĂN
-          { width: 6.5 },  // F: ĐVT
-          { width: 6.5 },  // G: SL
-          { width: 18 },   // H: HÌNH ẢNH (enlarged)
-          { width: 13 },   // I: GIÁ LẺ
-          { width: 8 },    // J: % CK
-          { width: 13 },   // K: GIÁ BÁN
-          { width: 16 }    // L: THÀNH TIỀN (-VAT)
+          { width: 5 },        // A: STT
+          { width: 14 },       // B: MÃ HÀNG
+          { width: 23 },       // C: TÊN HÀNG
+          { width: 11 },       // D: BỘ
+          { width: 11 },       // E: HOA VĂN
+          { width: 6.5 },      // F: ĐVT
+          { width: stdSlW },   // G: SL
+          { width: 18 },       // H: HÌNH ẢNH (enlarged)
+          { width: stdGiaLeW },// I: GIÁ LẺ
+          { width: 8 },        // J: % CK
+          { width: stdGiaBanW },// K: GIÁ BÁN
+          { width: stdTtW }    // L: THÀNH TIỀN (-VAT)
         ]
       : [
-          { width: 5.5 },  // A: STT
-          { width: 14.5 }, // B: MÃ HÀNG
-          { width: 25 },   // C: TÊN HÀNG
-          { width: 12 },   // D: BỘ
-          { width: 12 },   // E: HOA VĂN
-          { width: 7 },    // F: ĐVT
-          { width: 7 },    // G: SL
-          { width: 19 },   // H: HÌNH ẢNH (enlarged)
-          { width: 14 },   // I: GIÁ LẺ
-          { width: 14 },   // J: GIÁ BÁN
-          { width: 16.5 }  // K: THÀNH TIỀN (-VAT)
+          { width: 5.5 },      // A: STT
+          { width: 14.5 },     // B: MÃ HÀNG
+          { width: 25 },       // C: TÊN HÀNG
+          { width: 12 },       // D: BỘ
+          { width: 12 },       // E: HOA VĂN
+          { width: 7 },        // F: ĐVT
+          { width: stdSlW },   // G: SL
+          { width: 19 },       // H: HÌNH ẢNH (enlarged)
+          { width: stdGiaLeW },// I: GIÁ LẺ
+          { width: stdGiaBanW },// J: GIÁ BÁN
+          { width: stdTtW }    // K: THÀNH TIỀN (-VAT)
         ];
 
     // 1. Corporate Letterhead (Rows 1..4)
