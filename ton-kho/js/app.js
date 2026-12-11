@@ -1,0 +1,2264 @@
+(function () {
+  "use strict";
+
+  const cfg = window.INVENTORY_CONFIG;
+  const parser = window.InventoryXlsxParser;
+  const sync = window.SheetsSync;
+
+  const PLACEHOLDER_SVG =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" fill="none">' +
+        '<rect width="120" height="120" fill="#F8FAFC"/>' +
+        '<circle cx="60" cy="54" r="22" stroke="#CBD5E1" stroke-width="2"/>' +
+        '<path d="M36 80C42 74 78 74 84 80" stroke="#CBD5E1" stroke-width="2" stroke-linecap="round"/>' +
+        "</svg>"
+    );
+
+  const state = {
+    view: "combined", // "combined" | "hn" | "nm" | "batch"
+    snapshot: null,
+    pendingParsed: null,
+    combinedItems: [],
+    combinedMap: new Map(),
+    zeroStrippedMap: new Map(),
+    hnItems: [],
+    nmItems: [],
+    nmWarehouseCounts: new Map(),
+    multiCodeActive: false,
+    multiCodeOrderMap: new Map(),
+    multiCodeRequested: [],
+    filteredList: [],
+    page: 1,
+    pageSize: cfg.PAGE_SIZE || 100,
+    batchResults: [],
+    batchHasCustomQty: false,
+    isSyncing: false
+  };
+
+  const els = {};
+
+  function cacheDom() {
+    [
+      "globalDropOverlay",
+      "headerDateStamp",
+      "btnOpenSheetsModal",
+      "syncIndicatorDot",
+      "syncStatusText",
+      "btnToggleImporter",
+      "importerSection",
+      "btnCloseImporter",
+      "dropZoneBox",
+      "excelFileInput",
+      "parsedPreviewPane",
+      "importDateInput",
+      "chkAutoPushSheets",
+      "btnCommitImport",
+      "syncProgressWrap",
+      "syncProgressBar",
+      "syncProgressLabel",
+      "sheetReportBody",
+      "summaryStrip",
+      "metricDate",
+      "metricFileMeta",
+      "metricHnTt",
+      "metricHnSub",
+      "metricNmTt",
+      "metricNmSub",
+      "metricAvailableSkus",
+      "metricTotalSkus",
+      "ledgerSection",
+      "searchInput",
+      "btnToggleMultiCode",
+      "multiCodeTray",
+      "multiCodeInput",
+      "multiCodeStatus",
+      "multiCodeMissing",
+      "btnCopyMultiForExcel",
+      "btnSwitchToBatchTab",
+      "btnClearMultiCode",
+      "warehouseFilter",
+      "stockStateFilter",
+      "sortSelect",
+      "btnCopyFilteredExcel",
+      "btnExportCsv",
+      "ledgerHeading",
+      "resultCountText",
+      "inventoryTableHead",
+      "inventoryTableBody",
+      "paginationBar",
+      "pageInfoText",
+      "btnPrevPage",
+      "btnNextPage",
+      "batchSection",
+      "batchTextarea",
+      "btnRunBatchCheck",
+      "btnClearBatch",
+      "batchSummaryText",
+      "btnCopyBatchStocksOnly",
+      "btnCopyBatchFullExcel",
+      "btnExportBatchCsv",
+      "batchTableHead",
+      "batchResultBody",
+      "detailModal",
+      "detailModalTitle",
+      "detailModalSub",
+      "detailProductImg",
+      "detailSpecsGrid",
+      "detailWarehousesBody",
+      "sheetsModal",
+      "gasUrlInput",
+      "btnSaveAndTestGas",
+      "btnPullRemoteNow",
+      "btnPushCurrentNow",
+      "openSpreadsheetLink",
+      "gasTestMessage",
+      "updateLogSection",
+      "updateLogBody",
+      "btnCopyGasSource",
+      "gasSourceBox",
+      "toast"
+    ].forEach((id) => {
+      els[id] = document.getElementById(id);
+    });
+  }
+
+  function escapeHtml(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  }
+
+  function fmtNum(val) {
+    const n = Number(val) || 0;
+    return n.toLocaleString("vi-VN");
+  }
+
+  function fmtIsoToVnDate(iso) {
+    if (!iso) return "--/--/----";
+    const s = String(iso).trim();
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+    if (m) return m[3] + "/" + m[2] + "/" + m[1];
+    return s;
+  }
+
+  function fmtDateTimeShort(isoStr) {
+    if (!isoStr) return "";
+    const d = new Date(isoStr);
+    if (Number.isNaN(d.getTime())) return String(isoStr);
+    const pad = (x) => String(x).padStart(2, "0");
+    return (
+      pad(d.getHours()) +
+      ":" +
+      pad(d.getMinutes()) +
+      " " +
+      pad(d.getDate()) +
+      "/" +
+      pad(d.getMonth() + 1) +
+      "/" +
+      d.getFullYear()
+    );
+  }
+
+  function stockClass(val) {
+    const n = Number(val) || 0;
+    if (n > 0) return "stock-val stock-pos";
+    if (n < 0) return "stock-val stock-neg";
+    return "stock-val stock-zero";
+  }
+
+  let toastTimer = null;
+  function showToast(msg) {
+    if (!els.toast) return;
+    els.toast.textContent = msg;
+    els.toast.hidden = false;
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      els.toast.hidden = true;
+    }, 3600);
+  }
+
+  function setSyncUiState(mode, label) {
+    els.syncIndicatorDot.setAttribute("data-state", mode);
+    els.syncStatusText.textContent = label;
+  }
+
+  function buildIndexes(snapshot) {
+    state.combinedItems = [];
+    state.combinedMap = new Map();
+    state.zeroStrippedMap = new Map();
+    state.hnItems = [];
+    state.nmItems = [];
+    state.nmWarehouseCounts = new Map();
+
+    if (!snapshot) return;
+
+    const hnRows = Array.isArray(snapshot.hnRows) ? snapshot.hnRows : [];
+    const nmRows = Array.isArray(snapshot.nmRows) ? snapshot.nmRows : [];
+
+    function getOrCreateCombined(msp, ten, bo, hoaVan, cl) {
+      const key = msp.toUpperCase();
+      let entry = state.combinedMap.get(key);
+      if (!entry) {
+        entry = {
+          key,
+          msp,
+          ten: ten || "",
+          bo: bo || "",
+          hoaVan: hoaVan || "",
+          dvt: "",
+          cl: cl || "",
+          dongSp: "",
+          dhGiuTon: "",
+          hnTT: 0,
+          hnTA: 0,
+          hasHnRow: false,
+          nmTT: 0,
+          nmTA: 0,
+          nmByKho: new Map(),
+          nmBreakdown: [],
+          allWarehouses: [],
+          totalTT: 0,
+          totalTA: 0,
+          searchKey: ""
+        };
+        state.combinedMap.set(key, entry);
+      } else {
+        if (!entry.ten && ten) entry.ten = ten;
+        if (!entry.bo && bo) entry.bo = bo;
+        if (!entry.hoaVan && hoaVan) entry.hoaVan = hoaVan;
+        if (!entry.cl && cl) entry.cl = cl;
+      }
+      return entry;
+    }
+
+    for (let i = 0; i < hnRows.length; i++) {
+      const r = hnRows[i];
+      const msp = String(r[0] || "").trim();
+      if (!msp) continue;
+      const ten = String(r[1] || "").trim();
+      const bo = String(r[2] || "").trim();
+      const hoaVan = String(r[3] || "").trim();
+      const kho = String(r[4] || "KHN").trim().toUpperCase();
+      const cl = String(r[5] || "").trim();
+      const dvt = String(r[6] || "").trim();
+      const tt = Number(r[7]) || 0;
+      const ta = Number(r[8]) || 0;
+      const dongSp = String(r[9] || "").trim();
+      const dhGiuTon = String(r[10] || "").trim();
+
+      const item = {
+        msp,
+        key: msp.toUpperCase(),
+        ten,
+        bo,
+        hoaVan,
+        kho,
+        cl,
+        dvt,
+        tt,
+        ta,
+        dongSp,
+        dhGiuTon,
+        searchKey: parser.foldVi(msp + " " + ten + " " + bo + " " + hoaVan + " " + dongSp)
+      };
+      state.hnItems.push(item);
+
+      const comb = getOrCreateCombined(msp, ten, bo, hoaVan, cl);
+      comb.hasHnRow = true;
+      comb.hnTT += tt;
+      comb.hnTA += ta;
+      if (!comb.dvt && dvt) comb.dvt = dvt;
+      if (!comb.dongSp && dongSp) comb.dongSp = dongSp;
+      if (dhGiuTon) {
+        comb.dhGiuTon = comb.dhGiuTon ? comb.dhGiuTon + "; " + dhGiuTon : dhGiuTon;
+      }
+      comb.allWarehouses.push({
+        group: "Kho Hà Nội",
+        kho: "KHN",
+        cl: cl || "L1",
+        tt,
+        ta
+      });
+    }
+
+    for (let i = 0; i < nmRows.length; i++) {
+      const r = nmRows[i];
+      const msp = String(r[0] || "").trim();
+      if (!msp) continue;
+      const ten = String(r[1] || "").trim();
+      const bo = String(r[2] || "").trim();
+      const hoaVan = String(r[3] || "").trim();
+      const kho = String(r[4] || "").trim().toUpperCase();
+      const cl = String(r[5] || "").trim();
+      const tt = Number(r[6]) || 0;
+      const ta = Number(r[7]) || 0;
+
+      state.nmWarehouseCounts.set(kho, (state.nmWarehouseCounts.get(kho) || 0) + 1);
+
+      const item = {
+        msp,
+        key: msp.toUpperCase(),
+        ten,
+        bo,
+        hoaVan,
+        kho,
+        cl,
+        tt,
+        ta,
+        searchKey: parser.foldVi(msp + " " + ten + " " + bo + " " + hoaVan + " " + kho)
+      };
+      state.nmItems.push(item);
+
+      const comb = getOrCreateCombined(msp, ten, bo, hoaVan, cl);
+      comb.nmTT += tt;
+      comb.nmTA += ta;
+      const prevWh = comb.nmByKho.get(kho);
+      if (prevWh) {
+        prevWh.tt += tt;
+        prevWh.ta += ta;
+      } else {
+        comb.nmByKho.set(kho, { kho, cl: cl || "L1", tt, ta });
+      }
+      comb.allWarehouses.push({
+        group: "Kho Nhà máy",
+        kho,
+        cl: cl || "L1",
+        tt,
+        ta
+      });
+    }
+
+    state.combinedMap.forEach((comb) => {
+      comb.totalTT = comb.hnTT + comb.nmTT;
+      comb.totalTA = comb.hnTA + comb.nmTA;
+      comb.nmBreakdown = Array.from(comb.nmByKho.values()).sort(
+        (a, b) => b.tt - a.tt || b.ta - a.ta || a.kho.localeCompare(b.kho)
+      );
+      const whCodes = comb.nmBreakdown.map((w) => w.kho).join(" ");
+      comb.searchKey = parser.foldVi(
+        comb.msp + " " + comb.ten + " " + comb.bo + " " + comb.hoaVan + " " + comb.dongSp + " " + whCodes
+      );
+      state.combinedItems.push(comb);
+      if (comb.key.startsWith("0")) {
+        const stripped = comb.key.replace(/^0+/, "");
+        if (stripped.length >= 4 && !state.zeroStrippedMap.has(stripped)) {
+          state.zeroStrippedMap.set(stripped, comb.key);
+        }
+      }
+    });
+
+    if (els.multiCodeInput && els.multiCodeInput.value.trim()) {
+      refreshMultiCodeStateFromTextarea();
+    }
+    if (els.batchTextarea && els.batchTextarea.value.trim()) {
+      runBatchLookup();
+    }
+  }
+
+  const HEADER_STOP_WORDS = new Set([
+    "msp",
+    "ma sp",
+    "ma san pham",
+    "masp",
+    "ma hang",
+    "mahang",
+    "san pham",
+    "sp",
+    "ma",
+    "code",
+    "sku",
+    "stt",
+    "ten sp",
+    "ten san pham",
+    "ten hang",
+    "so luong",
+    "sl",
+    "ton kho"
+  ]);
+
+  function isIgnoredHeaderToken(raw) {
+    const f = parser.foldVi(raw);
+    return !f || HEADER_STOP_WORDS.has(f);
+  }
+
+  function resolveMspKey(rawCode) {
+    const clean = String(rawCode || "").trim().toUpperCase();
+    if (!clean) return null;
+    if (state.combinedMap.has(clean)) return clean;
+    const stripped = clean.replace(/^0+/, "");
+    if (stripped.length >= 4 && state.zeroStrippedMap.has(stripped)) {
+      return state.zeroStrippedMap.get(stripped);
+    }
+    return null;
+  }
+
+  function looksLikeSkuToken(token) {
+    const s = String(token || "").trim();
+    if (s.length < 2 || s.length > 32) return false;
+    if (isIgnoredHeaderToken(s)) return false;
+    // Mã sản phẩm Minh Long chỉ gồm chữ không dấu, số và ký tự gạch/chấm, không có khoảng trắng
+    return /^[A-Za-z0-9._/-]+$/.test(s) && /[A-Za-z0-9]/.test(s);
+  }
+
+  /**
+   * Trích xuất danh sách mã SP khi người dùng copy 1 cột hoặc cả vùng bảng từ Excel
+   */
+  function extractCodesFromExcelText(rawText) {
+    const lines = String(rawText || "")
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    const requested = [];
+    const orderMap = new Map();
+    const seenRawUpper = new Set();
+
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (isIgnoredHeaderToken(line)) continue;
+      // Nếu dòng copy nhiều cột từ Excel (ngăn bởi Tab)
+      if (line.indexOf("\t") !== -1) {
+        const cells = line.split("\t").map((c) => c.trim()).filter(Boolean);
+        if (!cells.length) continue;
+
+        // Ưu tiên ô nào khớp trực tiếp với mã trong kho
+        let matchedInRow = false;
+        const rowCandidates = [];
+        for (let c = 0; c < cells.length; c++) {
+          const cell = cells[c];
+          if (isIgnoredHeaderToken(cell)) continue;
+          const resolved = resolveMspKey(cell);
+          if (resolved) {
+            matchedInRow = true;
+            if (!orderMap.has(resolved)) {
+              orderMap.set(resolved, orderMap.size);
+            }
+            if (!seenRawUpper.has(resolved)) {
+              seenRawUpper.add(resolved);
+              requested.push({ rawCode: cell, resolvedKey: resolved });
+            }
+          } else if (looksLikeSkuToken(cell)) {
+            rowCandidates.push(cell);
+          }
+        }
+
+        // Nếu không ô nào khớp kho (mã không tồn tại), chọn ô giống mã SP nhất (bỏ qua cột STT nhỏ ở cột 0 và cột SL cuối)
+        if (!matchedInRow && rowCandidates.length) {
+          let chosen = rowCandidates[0];
+          if (rowCandidates.length >= 2 && /^\d{1,3}$/.test(rowCandidates[0])) {
+            chosen = rowCandidates[1];
+          }
+          const up = chosen.toUpperCase();
+          if (!seenRawUpper.has(up) && !/^\d{1,3}$/.test(up)) {
+            seenRawUpper.add(up);
+            requested.push({ rawCode: chosen, resolvedKey: null });
+          }
+        }
+        continue;
+      }
+
+      // Dòng đơn hoặc nhiều mã cách nhau bởi dấu phẩy, chấm phẩy, khoảng trắng
+      const segments = line.split(/[,;]+/).map((s) => s.trim()).filter(Boolean);
+      for (let sg = 0; sg < segments.length; sg++) {
+        if (isIgnoredHeaderToken(segments[sg])) continue;
+        const tokens = segments[sg].split(/\s+/).map((t) => t.trim()).filter(Boolean);
+        for (let t = 0; t < tokens.length; t++) {
+          const tok = tokens[t];
+          if (isIgnoredHeaderToken(tok)) continue;
+          const resolved = resolveMspKey(tok);
+          if (resolved) {
+            if (!orderMap.has(resolved)) {
+              orderMap.set(resolved, orderMap.size);
+            }
+            if (!seenRawUpper.has(resolved)) {
+              seenRawUpper.add(resolved);
+              requested.push({ rawCode: tok, resolvedKey: resolved });
+            }
+          } else if (looksLikeSkuToken(tok)) {
+            const up = tok.toUpperCase();
+            if (!seenRawUpper.has(up)) {
+              seenRawUpper.add(up);
+              requested.push({ rawCode: tok, resolvedKey: null });
+            }
+          }
+        }
+      }
+    }
+
+    return { requested, orderMap };
+  }
+
+  function refreshMultiCodeStateFromTextarea() {
+    const raw = els.multiCodeInput.value || "";
+    const pasteSortOpt = els.sortSelect.querySelector('option[value="PASTE_ORDER"]');
+
+    if (!raw.trim()) {
+      state.multiCodeActive = false;
+      state.multiCodeOrderMap = new Map();
+      state.multiCodeRequested = [];
+      els.btnToggleMultiCode.classList.remove("is-active");
+      els.btnToggleMultiCode.textContent = "Dán nhiều mã";
+      els.multiCodeStatus.textContent = "Chưa có danh sách mã nào được dán.";
+      els.multiCodeMissing.hidden = true;
+      els.btnCopyMultiForExcel.disabled = true;
+      els.btnSwitchToBatchTab.disabled = true;
+      els.btnCopyFilteredExcel.hidden = true;
+      if (pasteSortOpt) pasteSortOpt.hidden = true;
+      if (els.sortSelect.value === "PASTE_ORDER") {
+        els.sortSelect.value = "TA_DESC";
+      }
+      return;
+    }
+
+    const { requested, orderMap } = extractCodesFromExcelText(raw);
+    state.multiCodeActive = requested.length > 0;
+    state.multiCodeOrderMap = orderMap;
+    state.multiCodeRequested = requested;
+
+    const foundCount = requested.filter((r) => Boolean(r.resolvedKey)).length;
+    const missingList = requested.filter((r) => !r.resolvedKey).map((r) => r.rawCode);
+
+    els.btnToggleMultiCode.classList.toggle("is-active", state.multiCodeActive);
+    els.btnToggleMultiCode.textContent = state.multiCodeActive
+      ? "Đang lọc " + fmtNum(requested.length) + " mã"
+      : "Dán nhiều mã";
+
+    els.multiCodeStatus.textContent =
+      "Đã nhận " +
+      fmtNum(requested.length) +
+      " mã từ Excel · Tìm thấy tồn kho: " +
+      fmtNum(foundCount) +
+      " mã" +
+      (missingList.length ? " · Không có trong file tồn: " + fmtNum(missingList.length) + " mã" : "");
+
+    if (missingList.length > 0) {
+      const previewMissing = missingList.slice(0, 20).join(", ");
+      els.multiCodeMissing.textContent =
+        "Mã chưa có trong dữ liệu tồn kho: " +
+        previewMissing +
+        (missingList.length > 20 ? " (+" + (missingList.length - 20) + " mã khác)" : "");
+      els.multiCodeMissing.hidden = false;
+    } else {
+      els.multiCodeMissing.hidden = true;
+    }
+
+    els.btnCopyMultiForExcel.disabled = !state.multiCodeActive;
+    els.btnSwitchToBatchTab.disabled = !state.multiCodeActive;
+    els.btnCopyFilteredExcel.hidden = !state.multiCodeActive;
+
+    if (pasteSortOpt && state.multiCodeActive) {
+      pasteSortOpt.hidden = false;
+      els.sortSelect.value = "PASTE_ORDER";
+    }
+  }
+
+  function formatWhEntryDisplay(w) {
+    if (w.tt === w.ta) {
+      return w.kho + ": " + fmtNum(w.tt);
+    }
+    return w.kho + ": " + fmtNum(w.tt) + " thực / " + fmtNum(w.ta) + " ảo";
+  }
+
+  function formatWhEntryPlain(w) {
+    if (w.tt === w.ta) {
+      return w.kho + ": " + w.tt;
+    }
+    return w.kho + ": " + w.tt + " thực (" + w.ta + " ảo)";
+  }
+
+  function evaluateFulfillment(found, reqQty) {
+    const usableHnTA = Math.max(0, found.hnTA);
+    const usableNmTA = Math.max(0, found.nmTA);
+    const usableHnTT = Math.max(0, found.hnTT);
+    const usableNmTT = Math.max(0, found.nmTT);
+
+    if (found.hnTA >= reqQty) {
+      return {
+        bucket: "ok_hn",
+        label: "Đủ tại HN",
+        css: "status-cell status-ok"
+      };
+    }
+    if (found.hnTT >= reqQty) {
+      return {
+        bucket: "ok_hn",
+        label: "HN đủ thực (ảo " + fmtNum(found.hnTA) + ")",
+        css: "status-cell status-warn"
+      };
+    }
+    if (usableHnTA + usableNmTA >= reqQty) {
+      const pull = reqQty - usableHnTA;
+      return {
+        bucket: "need_nm",
+        label: "Điều thêm NM (" + fmtNum(pull) + ")",
+        css: "status-cell status-warn"
+      };
+    }
+    if (usableHnTT + usableNmTT >= reqQty) {
+      const pull = reqQty - usableHnTT;
+      return {
+        bucket: "need_nm",
+        label: "NM còn thực (cần " + fmtNum(pull) + ", ảo âm/0)",
+        css: "status-cell status-warn"
+      };
+    }
+    const missingReal = reqQty - (usableHnTT + usableNmTT);
+    return {
+      bucket: "short",
+      label: "Thiếu thực " + fmtNum(missingReal),
+      css: "status-cell status-danger"
+    };
+  }
+
+  function populateWarehouseFilterOptions() {
+    const sel = els.warehouseFilter;
+    const prevVal = sel.value;
+    const sortedWarehouses = Array.from(state.nmWarehouseCounts.entries()).sort((a, b) => b[1] - a[1]);
+
+    if (state.view === "hn") {
+      sel.innerHTML = '<option value="ALL">Kho Hà Nội (KHN)</option>';
+      sel.disabled = true;
+      return;
+    }
+
+    sel.disabled = false;
+    const opts = [];
+    if (state.view === "combined") {
+      opts.push('<option value="ALL">Tất cả kho (HN + Nhà máy)</option>');
+      opts.push('<option value="HAS_HN_TT">Có tồn thực tại Kho Hà Nội</option>');
+      opts.push('<option value="HAS_HN_TA">Có tồn ảo &gt; 0 tại Kho Hà Nội</option>');
+      opts.push('<option value="HAS_NM_TT">Có tồn thực tại Kho Nhà máy</option>');
+      opts.push('<option value="HAS_NM_TA">Có tồn ảo &gt; 0 tại Kho Nhà máy</option>');
+      sortedWarehouses.forEach(([kho, count]) => {
+        opts.push(
+          '<option value="WH:' +
+            escapeHtml(kho) +
+            '">Có tại kho ' +
+            escapeHtml(kho) +
+            " (" +
+            fmtNum(count) +
+            ")</option>"
+        );
+      });
+    } else if (state.view === "nm") {
+      opts.push('<option value="ALL">Tất cả kho nhà máy (' + sortedWarehouses.length + ")</option>");
+      sortedWarehouses.forEach(([kho, count]) => {
+        opts.push(
+          '<option value="' +
+            escapeHtml(kho) +
+            '">Kho ' +
+            escapeHtml(kho) +
+            " (" +
+            fmtNum(count) +
+            " dòng)</option>"
+        );
+      });
+    }
+
+    sel.innerHTML = opts.join("");
+    if (Array.from(sel.options).some((o) => o.value === prevVal)) {
+      sel.value = prevVal;
+    }
+  }
+
+  function updateSummaryMetrics() {
+    const snap = state.snapshot;
+    if (!snap || (!state.hnItems.length && !state.nmItems.length)) {
+      els.headerDateStamp.textContent = "Chưa nạp dữ liệu tồn kho";
+      els.metricDate.textContent = "--/--/----";
+      els.metricFileMeta.textContent = "Tải file .xlsx lên để bắt đầu";
+      els.metricHnTt.textContent = "0";
+      els.metricHnSub.textContent = "Tồn ảo (TA): 0 · 0 dòng";
+      els.metricNmTt.textContent = "0";
+      els.metricNmSub.textContent = "Tồn ảo (Cột H): 0 · 0 kho";
+      els.metricAvailableSkus.textContent = "0";
+      els.metricTotalSkus.textContent = "Còn tồn ảo > 0: 0 / 0 mã";
+      els.btnCloseImporter.hidden = true;
+      els.importerSection.hidden = false;
+      return;
+    }
+
+    els.btnCloseImporter.hidden = false;
+    const meta = snap.meta || {};
+    const vnDate = fmtIsoToVnDate(meta.ngayTonKho);
+    const updatedShort = fmtDateTimeShort(meta.capNhatLuc);
+
+    els.headerDateStamp.textContent = "Ngày tồn: " + vnDate;
+    els.metricDate.textContent = vnDate;
+    els.metricFileMeta.textContent =
+      (meta.tenFile ? "Nguồn: " + meta.tenFile : "Đã đồng bộ") +
+      (updatedShort ? " · " + updatedShort : "");
+
+    let hnTT = 0;
+    let hnTA = 0;
+    state.hnItems.forEach((it) => {
+      hnTT += it.tt;
+      hnTA += it.ta;
+    });
+
+    let nmTT = 0;
+    let nmTA = 0;
+    state.nmItems.forEach((it) => {
+      nmTT += it.tt;
+      nmTA += it.ta;
+    });
+
+    let realPosSkus = 0;
+    let virtualPosSkus = 0;
+    state.combinedItems.forEach((c) => {
+      if (c.totalTT > 0) realPosSkus++;
+      if (Math.max(0, c.hnTA) + Math.max(0, c.nmTA) > 0) virtualPosSkus++;
+    });
+
+    els.metricHnTt.textContent = fmtNum(hnTT);
+    els.metricHnSub.textContent =
+      "Tồn ảo (TA): " + fmtNum(hnTA) + " · " + fmtNum(state.hnItems.length) + " dòng";
+
+    els.metricNmTt.textContent = fmtNum(nmTT);
+    els.metricNmSub.textContent =
+      "Tồn ảo (Cột H): " +
+      fmtNum(nmTA) +
+      " · " +
+      fmtNum(state.nmWarehouseCounts.size) +
+      " kho (" +
+      fmtNum(state.nmItems.length) +
+      " dòng)";
+
+    els.metricAvailableSkus.textContent = fmtNum(realPosSkus);
+    els.metricTotalSkus.textContent =
+      "Tồn ảo > 0: " + fmtNum(virtualPosSkus) + " / " + fmtNum(state.combinedItems.length) + " mã";
+  }
+
+  function applyFiltersAndRender(resetPage) {
+    if (resetPage) state.page = 1;
+    if (state.view === "batch") return;
+
+    const rawSearch = els.searchInput.value || "";
+    // Hỗ trợ gõ nhiều mã cách nhau bởi dấu phẩy hoặc chấm phẩy ngay trong ô tìm kiếm
+    const orSearchGroups = rawSearch
+      .split(/[,;]+/)
+      .map((seg) => parser.foldVi(seg).split(" ").filter(Boolean))
+      .filter((tokens) => tokens.length > 0);
+
+    const whFilter = els.warehouseFilter.value;
+    const stockState = els.stockStateFilter.value;
+    const sortBy = els.sortSelect.value;
+
+    let source = state.combinedItems;
+    if (state.view === "hn") source = state.hnItems;
+    else if (state.view === "nm") source = state.nmItems;
+
+    const out = [];
+    for (let i = 0; i < source.length; i++) {
+      const item = source[i];
+
+      if (state.multiCodeActive) {
+        if (!state.multiCodeOrderMap.has(item.key)) continue;
+      }
+
+      if (orSearchGroups.length > 0) {
+        let anyGroupMatched = false;
+        for (let g = 0; g < orSearchGroups.length; g++) {
+          const tokens = orSearchGroups[g];
+          let allTokensInGroup = true;
+          // Nếu chỉ có 1 token và khớp mã bị mất số 0 đầu (VD: 30865000 -> 030865000)
+          if (tokens.length === 1 && resolveMspKey(tokens[0]) === item.key) {
+            anyGroupMatched = true;
+            break;
+          }
+          for (let t = 0; t < tokens.length; t++) {
+            if (item.searchKey.indexOf(tokens[t]) === -1) {
+              allTokensInGroup = false;
+              break;
+            }
+          }
+          if (allTokensInGroup) {
+            anyGroupMatched = true;
+            break;
+          }
+        }
+        if (!anyGroupMatched) continue;
+      }
+
+      if (state.view === "combined") {
+        if (whFilter === "HAS_HN_TT" && item.hnTT <= 0) continue;
+        if (whFilter === "HAS_HN_TA" && item.hnTA <= 0) continue;
+        if (whFilter === "HAS_NM_TT" && item.nmTT <= 0) continue;
+        if (whFilter === "HAS_NM_TA" && item.nmTA <= 0) continue;
+        if (whFilter.startsWith("WH:")) {
+          const targetKho = whFilter.slice(3);
+          if (!item.nmByKho.has(targetKho)) continue;
+        }
+      } else if (state.view === "nm") {
+        if (whFilter !== "ALL" && item.kho !== whFilter) continue;
+      }
+
+      const itemTA = state.view === "combined" ? item.totalTA : item.ta;
+      const itemTT = state.view === "combined" ? item.totalTT : item.tt;
+
+      if (stockState === "TT_POS" && itemTT <= 0) continue;
+      if (stockState === "TA_POS" && itemTA <= 0) continue;
+      if (stockState === "TT_POS_TA_NONPOS" && !(itemTT > 0 && itemTA <= 0)) continue;
+      if (stockState === "HOLDING" && itemTT === itemTA) continue;
+      if (stockState === "OUT_TT" && itemTT > 0) continue;
+
+      out.push(item);
+    }
+
+    out.sort((a, b) => {
+      if (sortBy === "PASTE_ORDER" && state.multiCodeActive) {
+        const idxA = state.multiCodeOrderMap.has(a.key) ? state.multiCodeOrderMap.get(a.key) : 999999;
+        const idxB = state.multiCodeOrderMap.has(b.key) ? state.multiCodeOrderMap.get(b.key) : 999999;
+        if (idxA !== idxB) return idxA - idxB;
+      }
+      if (sortBy === "MSP_ASC") return a.msp.localeCompare(b.msp, "vi");
+      if (sortBy === "NAME_ASC") return (a.ten || "").localeCompare(b.ten || "", "vi");
+
+      if (state.view === "combined") {
+        if (sortBy === "HN_TT_DESC") return b.hnTT - a.hnTT || b.totalTT - a.totalTT;
+        if (sortBy === "NM_TT_DESC") return b.nmTT - a.nmTT || b.totalTT - a.totalTT;
+        if (sortBy === "TA_DESC") return b.totalTA - a.totalTA || b.totalTT - a.totalTT;
+        return b.totalTT - a.totalTT || b.totalTA - a.totalTA;
+      }
+      if (sortBy === "TA_DESC") return b.ta - a.ta || b.tt - a.tt;
+      return b.tt - a.tt || b.ta - a.ta;
+    });
+
+    state.filteredList = out;
+    renderLedgerTable();
+  }
+
+  function renderLedgerTable() {
+    const titles = {
+      combined: "Danh mục tồn kho gộp theo mã sản phẩm (Kho Hà Nội + Kho Nhà máy)",
+      hn: "Chi tiết tồn Kho Hà Nội (Cột H = Tồn thực · Cột I = Tồn ảo)",
+      nm: "Chi tiết tồn Kho Nhà máy (Cột G = Tồn thực · Cột H = Tồn ảo)"
+    };
+    els.ledgerHeading.textContent = titles[state.view] || titles.combined;
+    els.resultCountText.textContent = fmtNum(state.filteredList.length) + " kết quả";
+
+    if (state.view === "combined") {
+      els.inventoryTableHead.innerHTML =
+        "<tr>" +
+        "<th>Mã sản phẩm</th>" +
+        "<th>Tên sản phẩm</th>" +
+        "<th>Bộ / Hoa văn</th>" +
+        "<th>ĐVT</th>" +
+        '<th class="num">HN · Tồn thực</th>' +
+        '<th class="num">HN · Tồn ảo</th>' +
+        '<th class="num">NM · Tồn thực</th>' +
+        '<th class="num">NM · Tồn ảo</th>' +
+        "<th>Chi tiết kho Nhà máy (Thực / Ảo)</th>" +
+        "</tr>";
+    } else if (state.view === "hn") {
+      els.inventoryTableHead.innerHTML =
+        "<tr>" +
+        "<th>Mã sản phẩm</th>" +
+        "<th>Tên sản phẩm</th>" +
+        "<th>Bộ / Hoa văn</th>" +
+        "<th>Kho</th>" +
+        "<th>CL</th>" +
+        "<th>ĐVT</th>" +
+        '<th class="num">Tồn thực (TT)</th>' +
+        '<th class="num">Tồn ảo (TA)</th>' +
+        "<th>Dòng SP</th>" +
+        "<th>ĐH giữ tồn</th>" +
+        "</tr>";
+    } else {
+      els.inventoryTableHead.innerHTML =
+        "<tr>" +
+        "<th>Mã sản phẩm</th>" +
+        "<th>Tên sản phẩm</th>" +
+        "<th>Bộ / Hoa văn</th>" +
+        "<th>Mã kho nhà máy</th>" +
+        "<th>CL</th>" +
+        '<th class="num">Tồn thực (Cột G)</th>' +
+        '<th class="num">Tồn ảo (Cột H)</th>' +
+        '<th class="num">Lệch (TT - TA)</th>' +
+        "</tr>";
+    }
+
+    const total = state.filteredList.length;
+    if (total === 0) {
+      const colSpan = state.view === "combined" ? 9 : state.view === "hn" ? 10 : 8;
+      const emptyMsg = state.snapshot
+        ? "Không có dòng tồn kho nào khớp với bộ lọc hiện tại."
+        : "Chưa có dữ liệu tồn kho. Hãy kéo thả file Excel (.xlsx) vào khung phía trên.";
+      els.inventoryTableBody.innerHTML =
+        '<tr><td colspan="' + colSpan + '" class="empty-cell">' + escapeHtml(emptyMsg) + "</td></tr>";
+      els.paginationBar.hidden = true;
+      return;
+    }
+
+    const totalPages = Math.max(1, Math.ceil(total / state.pageSize));
+    if (state.page > totalPages) state.page = totalPages;
+    const start = (state.page - 1) * state.pageSize;
+    const slice = state.filteredList.slice(start, start + state.pageSize);
+
+    const rowsHtml = new Array(slice.length);
+    for (let i = 0; i < slice.length; i++) {
+      const it = slice[i];
+      const boHv = [it.bo, it.hoaVan].filter(Boolean).join(" · ") || "-";
+
+      if (state.view === "combined") {
+        const nmText = it.nmBreakdown.length
+          ? it.nmBreakdown
+              .map((w) => escapeHtml(formatWhEntryDisplay(w)))
+              .join(" · ")
+          : "-";
+
+        rowsHtml[i] =
+          '<tr data-msp-key="' +
+          escapeHtml(it.key) +
+          '">' +
+          '<td class="msp-code">' +
+          escapeHtml(it.msp) +
+          "</td>" +
+          '<td><span class="prod-name">' +
+          escapeHtml(it.ten || "-") +
+          "</span>" +
+          (it.dhGiuTon
+            ? '<span class="prod-sub">Giữ đơn HN: ' + escapeHtml(it.dhGiuTon) + "</span>"
+            : "") +
+          "</td>" +
+          "<td>" +
+          escapeHtml(boHv) +
+          "</td>" +
+          "<td>" +
+          escapeHtml(it.dvt || "-") +
+          "</td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.hnTT) +
+          '">' +
+          fmtNum(it.hnTT) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.hnTA) +
+          '">' +
+          fmtNum(it.hnTA) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.nmTT) +
+          '">' +
+          fmtNum(it.nmTT) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.nmTA) +
+          '">' +
+          fmtNum(it.nmTA) +
+          "</span></td>" +
+          '<td class="wh-breakdown">' +
+          nmText +
+          "</td>" +
+          "</tr>";
+      } else if (state.view === "hn") {
+        rowsHtml[i] =
+          '<tr data-msp-key="' +
+          escapeHtml(it.key) +
+          '">' +
+          '<td class="msp-code">' +
+          escapeHtml(it.msp) +
+          "</td>" +
+          '<td><span class="prod-name">' +
+          escapeHtml(it.ten || "-") +
+          "</span></td>" +
+          "<td>" +
+          escapeHtml(boHv) +
+          "</td>" +
+          "<td>" +
+          escapeHtml(it.kho) +
+          "</td>" +
+          "<td>" +
+          escapeHtml(it.cl || "-") +
+          "</td>" +
+          "<td>" +
+          escapeHtml(it.dvt || "-") +
+          "</td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.tt) +
+          '">' +
+          fmtNum(it.tt) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.ta) +
+          '">' +
+          fmtNum(it.ta) +
+          "</span></td>" +
+          "<td>" +
+          escapeHtml(it.dongSp || "-") +
+          "</td>" +
+          "<td>" +
+          escapeHtml(it.dhGiuTon || "-") +
+          "</td>" +
+          "</tr>";
+      } else {
+        const diff = it.tt - it.ta;
+        rowsHtml[i] =
+          '<tr data-msp-key="' +
+          escapeHtml(it.key) +
+          '">' +
+          '<td class="msp-code">' +
+          escapeHtml(it.msp) +
+          "</td>" +
+          '<td><span class="prod-name">' +
+          escapeHtml(it.ten || "-") +
+          "</span></td>" +
+          "<td>" +
+          escapeHtml(boHv) +
+          "</td>" +
+          "<td><strong>" +
+          escapeHtml(it.kho) +
+          "</strong></td>" +
+          "<td>" +
+          escapeHtml(it.cl || "-") +
+          "</td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.tt) +
+          '">' +
+          fmtNum(it.tt) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(it.ta) +
+          '">' +
+          fmtNum(it.ta) +
+          "</span></td>" +
+          '<td class="num">' +
+          (diff !== 0 ? fmtNum(diff) : "-") +
+          "</td>" +
+          "</tr>";
+      }
+    }
+
+    els.inventoryTableBody.innerHTML = rowsHtml.join("");
+
+    els.paginationBar.hidden = totalPages <= 1;
+    els.pageInfoText.textContent =
+      "Trang " +
+      state.page +
+      " / " +
+      totalPages +
+      " (Hiển thị " +
+      fmtNum(start + 1) +
+      " - " +
+      fmtNum(Math.min(total, start + slice.length)) +
+      " / " +
+      fmtNum(total) +
+      ")";
+    els.btnPrevPage.disabled = state.page <= 1;
+    els.btnNextPage.disabled = state.page >= totalPages;
+  }
+
+  function openProductDetailModal(mspKey) {
+    const comb = state.combinedMap.get(mspKey);
+    if (!comb) return;
+
+    els.detailModalTitle.textContent = comb.msp + " · " + (comb.ten || "Sản phẩm Minh Long I");
+    els.detailModalSub.textContent =
+      "Tổng Tồn thực (TT): " +
+      fmtNum(comb.totalTT) +
+      " · Tổng Tồn ảo (TA): " +
+      fmtNum(comb.totalTA);
+
+    const imgUrl = cfg.IMAGE_URL_TEMPLATE.replace("{MSP}", encodeURIComponent(comb.msp));
+    els.detailProductImg.src = PLACEHOLDER_SVG;
+    els.detailProductImg.alt = comb.ten || comb.msp;
+    const probeImg = new Image();
+    probeImg.onload = () => {
+      if (probeImg.naturalWidth > 0 && !els.detailModal.hidden) {
+        els.detailProductImg.src = imgUrl;
+      }
+    };
+    probeImg.src = imgUrl;
+
+    const specs = [
+      ["Mã sản phẩm", comb.msp],
+      ["Bộ sản phẩm", comb.bo || "-"],
+      ["Hoa văn", comb.hoaVan || "-"],
+      ["Đơn vị tính", comb.dvt || "-"],
+      ["Chất lượng", comb.cl || "L1"],
+      ["Dòng SP / Giữ đơn", [comb.dongSp, comb.dhGiuTon].filter(Boolean).join(" · ") || "-"]
+    ];
+    els.detailSpecsGrid.innerHTML = specs
+      .map(
+        ([k, v]) =>
+          '<div class="spec-item"><span class="spec-key">' +
+          escapeHtml(k) +
+          '</span><span class="spec-val">' +
+          escapeHtml(v) +
+          "</span></div>"
+      )
+      .join("");
+
+    const whRows = comb.allWarehouses.map((w) => {
+      const hold = w.tt - w.ta;
+      const whLabel = cfg.WAREHOUSE_LABELS[w.kho] || w.kho;
+      return (
+        "<tr>" +
+        "<td>" +
+        escapeHtml(w.group) +
+        "</td>" +
+        "<td><strong>" +
+        escapeHtml(whLabel) +
+        "</strong></td>" +
+        "<td>" +
+        escapeHtml(w.cl || "-") +
+        "</td>" +
+        '<td class="num">' +
+        fmtNum(w.tt) +
+        "</td>" +
+        '<td class="num"><span class="' +
+        stockClass(w.ta) +
+        '">' +
+        fmtNum(w.ta) +
+        "</span></td>" +
+        '<td class="num">' +
+        (hold !== 0 ? fmtNum(hold) : "-") +
+        "</td>" +
+        "</tr>"
+      );
+    });
+
+    els.detailWarehousesBody.innerHTML =
+      whRows.join("") +
+      "<tr>" +
+      '<td colspan="3"><strong>Tổng cộng tất cả kho</strong></td>' +
+      '<td class="num"><strong>' +
+      fmtNum(comb.totalTT) +
+      "</strong></td>" +
+      '<td class="num"><strong class="' +
+      stockClass(comb.totalTA) +
+      '">' +
+      fmtNum(comb.totalTA) +
+      "</strong></td>" +
+      '<td class="num"><strong>' +
+      fmtNum(comb.totalTT - comb.totalTA) +
+      "</strong></td>" +
+      "</tr>";
+
+    els.detailModal.hidden = false;
+  }
+
+  function renderParsedWorkbookReport(parsed) {
+    state.pendingParsed = parsed;
+    els.importDateInput.value = parsed.detectedDate;
+    els.parsedPreviewPane.hidden = false;
+
+    els.sheetReportBody.innerHTML = parsed.sheetReports
+      .map((sr) => {
+        let statusCls = "status-cell status-skip";
+        if (sr.status === "imported_hn") statusCls = "status-cell status-ok";
+        else if (sr.status === "imported_nm" || sr.status === "imported_mixed") statusCls = "status-cell status-warn";
+
+        return (
+          "<tr>" +
+          "<td><strong>" +
+          escapeHtml(sr.sheetName) +
+          "</strong></td>" +
+          '<td><span class="' +
+          statusCls +
+          '">' +
+          escapeHtml(sr.targetLabel) +
+          "</span></td>" +
+          "<td>" +
+          escapeHtml(sr.warehouses.length ? sr.warehouses.join(", ") : "-") +
+          "</td>" +
+          '<td class="num">' +
+          fmtNum(sr.rowCount) +
+          "</td>" +
+          '<td class="num">' +
+          (sr.status.startsWith("skipped") ? "-" : fmtNum(sr.sumTT)) +
+          "</td>" +
+          '<td class="num">' +
+          (sr.status.startsWith("skipped") ? "-" : fmtNum(sr.sumTA)) +
+          "</td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+  }
+
+  async function handleExcelFileSelected(file) {
+    if (!file) return;
+    els.importerSection.hidden = false;
+    try {
+      const ab = await file.arrayBuffer();
+      const parsed = await parser.parseInventoryWorkbook(ab, {
+        fileName: file.name,
+        lastModified: file.lastModified
+      });
+      renderParsedWorkbookReport(parsed);
+
+      if (els.chkAutoPushSheets.checked) {
+        await commitPendingImport();
+      } else {
+        showToast(
+          "Đã đọc xong file " +
+            file.name +
+            " (" +
+            fmtNum(parsed.hnRows.length + parsed.nmRows.length) +
+            " dòng tồn). Kiểm tra ngày rồi bấm Áp dụng."
+        );
+      }
+    } catch (err) {
+      showToast("Lỗi đọc file Excel: " + (err && err.message ? err.message : String(err)));
+    } finally {
+      els.excelFileInput.value = "";
+    }
+  }
+
+  async function commitPendingImport() {
+    const parsed = state.pendingParsed;
+    if (!parsed || state.isSyncing) return;
+
+    const chosenDate = els.importDateInput.value || parsed.detectedDate;
+    const nowIso = new Date().toISOString();
+
+    const newMeta = {
+      ngayTonKho: chosenDate,
+      tenFile: parsed.fileName,
+      capNhatLuc: nowIso,
+      tongDongHN: parsed.summary.tongDongHN,
+      tongTTHN: parsed.summary.tongTTHN,
+      tongTAHN: parsed.summary.tongTAHN,
+      tongDongNM: parsed.summary.tongDongNM,
+      tongTTNM: parsed.summary.tongTTNM,
+      tongTANM: parsed.summary.tongTANM,
+      cacKhoNM: parsed.summary.cacKhoNM.join(", "),
+      sheetBoQua: parsed.summary.sheetBoQua.join(", ")
+    };
+
+    const prevLogs = (state.snapshot && Array.isArray(state.snapshot.logs)) ? state.snapshot.logs : [];
+    const draftSnapshot = {
+      meta: newMeta,
+      logs: [newMeta].concat(prevLogs).slice(0, 30),
+      hnRows: parsed.hnRows,
+      nmRows: parsed.nmRows
+    };
+
+    // Cập nhật ngay trên giao diện và bộ nhớ máy trước tiên
+    state.snapshot = draftSnapshot;
+    buildIndexes(draftSnapshot);
+    updateSummaryMetrics();
+    populateWarehouseFilterOptions();
+    applyFiltersAndRender(true);
+    await sync.writeLocalSnapshot(draftSnapshot);
+
+    const hasGasUrl = Boolean(sync.getAppsScriptUrl());
+    if (!hasGasUrl) {
+      setSyncUiState("local", "Đã lưu trên máy");
+      showToast("Đã cập nhật tồn kho ngày " + fmtIsoToVnDate(chosenDate) + " trên trình duyệt.");
+      return;
+    }
+
+    await pushSnapshotWithProgress(draftSnapshot);
+  }
+
+  async function pushSnapshotWithProgress(snapshotToPush) {
+    if (state.isSyncing) return;
+    state.isSyncing = true;
+    els.btnCommitImport.disabled = true;
+    els.btnPushCurrentNow.disabled = true;
+    els.syncProgressWrap.hidden = false;
+    els.syncProgressBar.style.width = "8%";
+    els.syncProgressLabel.textContent = "Đang kết nối Google Sheets...";
+    setSyncUiState("syncing", "Đang đồng bộ...");
+
+    try {
+      const res = await sync.pushSnapshotToSheets(snapshotToPush, (step, total, msg) => {
+        const pct = Math.min(100, Math.round((step / Math.max(1, total)) * 100));
+        els.syncProgressBar.style.width = pct + "%";
+        els.syncProgressLabel.textContent = msg;
+      });
+      state.snapshot = res.snapshot;
+      renderUpdateLogs();
+      setSyncUiState("synced", "Đã đồng bộ Sheet");
+      els.syncProgressLabel.textContent =
+        "Đồng bộ hoàn tất ngày tồn " + fmtIsoToVnDate(snapshotToPush.meta.ngayTonKho) + " lên Google Sheets.";
+      showToast("Đã ghi đè bản tồn kho ngày " + fmtIsoToVnDate(snapshotToPush.meta.ngayTonKho) + " lên Google Sheets.");
+    } catch (err) {
+      setSyncUiState("error", "Lỗi đồng bộ Sheet");
+      els.syncProgressLabel.textContent = "Đã lưu trên máy, chưa đẩy được lên Google Sheets: " + err.message;
+      showToast("Lỗi đẩy Google Sheets: " + err.message);
+    } finally {
+      state.isSyncing = false;
+      els.btnCommitImport.disabled = false;
+      els.btnPushCurrentNow.disabled = false;
+    }
+  }
+
+  async function copyTextToClipboard(tsvText, successMessage) {
+    try {
+      await navigator.clipboard.writeText(tsvText);
+      showToast(successMessage);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = tsvText;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+      showToast(successMessage);
+    }
+  }
+
+  function sanitizeTsvCell(val) {
+    return String(val == null ? "" : val).replace(/[\t\r\n]+/g, " ").trim();
+  }
+
+  function copyMultiFilteredToExcel() {
+    if (!state.multiCodeRequested.length) {
+      showToast("Chưa có danh sách mã để sao chép.");
+      return;
+    }
+    const lines = [
+      [
+        "Mã Đã Dán",
+        "Mã Khớp Kho",
+        "Tên Sản Phẩm",
+        "ĐVT",
+        "HN Tồn Thực (TT)",
+        "HN Tồn Ảo (TA)",
+        "NM Tồn Thực (TT)",
+        "NM Tồn Ảo (TA)",
+        "Chi Tiết Kho NM (Thực / Ảo)",
+        "Tổng Tồn Thực (TT)"
+      ].join("\t")
+    ];
+
+    state.multiCodeRequested.forEach((req) => {
+      const found = req.resolvedKey ? state.combinedMap.get(req.resolvedKey) : null;
+      if (!found) {
+        lines.push([sanitizeTsvCell(req.rawCode), "", "Không có trong tồn kho", "", 0, 0, 0, 0, "", 0].join("\t"));
+      } else {
+        const nmDetail = found.nmBreakdown.map((w) => formatWhEntryPlain(w)).join(" | ");
+        lines.push(
+          [
+            sanitizeTsvCell(req.rawCode),
+            sanitizeTsvCell(found.msp),
+            sanitizeTsvCell(found.ten),
+            sanitizeTsvCell(found.dvt),
+            found.hnTT,
+            found.hnTA,
+            found.nmTT,
+            found.nmTA,
+            sanitizeTsvCell(nmDetail),
+            found.totalTT
+          ].join("\t")
+        );
+      }
+    });
+
+    copyTextToClipboard(
+      lines.join("\r\n"),
+      "Đã copy " + fmtNum(state.multiCodeRequested.length) + " dòng tồn kho (Thực & Ảo). Mở Excel và nhấn Ctrl+V để dán."
+    );
+  }
+
+  function parseBatchLinesFromExcel(raw) {
+    const rawLines = String(raw || "").split(/\r?\n/);
+    const parsedRows = [];
+    let anyCustomQty = false;
+
+    for (let i = 0; i < rawLines.length; i++) {
+      const line = rawLines[i].trim();
+      if (!line) continue;
+
+      let code = "";
+      let reqQty = null;
+
+      if (line.indexOf("\t") !== -1) {
+        const cells = line.split("\t").map((c) => c.trim()).filter(Boolean);
+        if (!cells.length) continue;
+        // Bỏ qua dòng tiêu đề đầu tiên nếu người dùng copy cả header từ Excel
+        if (i === 0 && cells.some((c) => isIgnoredHeaderToken(c)) && !cells.some((c) => Boolean(resolveMspKey(c)))) {
+          continue;
+        }
+
+        // Tìm cột mã SP trong dòng nhiều cột
+        let codeIdx = -1;
+        for (let c = 0; c < cells.length; c++) {
+          if (resolveMspKey(cells[c])) {
+            codeIdx = c;
+            break;
+          }
+        }
+        if (codeIdx === -1) {
+          for (let c = 0; c < cells.length; c++) {
+            if (isIgnoredHeaderToken(cells[c])) continue;
+            if (c === 0 && cells.length >= 2 && /^\d{1,3}$/.test(cells[0])) continue;
+            if (looksLikeSkuToken(cells[c])) {
+              codeIdx = c;
+              break;
+            }
+          }
+        }
+        if (codeIdx === -1) continue;
+        code = cells[codeIdx];
+
+        // Kiểm tra cột cuối cùng có phải số lượng đặt hàng hay không (nếu khác cột mã SP)
+        if (cells.length > codeIdx + 1) {
+          const lastCell = cells[cells.length - 1].replace(/,/g, "");
+          if (/^\d+(\.\d+)?$/.test(lastCell) && !resolveMspKey(lastCell)) {
+            const q = Number(lastCell);
+            if (Number.isFinite(q) && q > 0) {
+              reqQty = q;
+              anyCustomQty = true;
+            }
+          }
+        }
+      } else {
+        // Dòng không chứa Tab: có thể là 1 mã đơn, nhiều mã cách bằng dấu phẩy, hoặc "Mã_SP Số_lượng"
+        if (line.indexOf(",") !== -1 || line.indexOf(";") !== -1) {
+          const multiTokens = line.split(/[,;]+/).map((t) => t.trim()).filter(Boolean);
+          for (let m = 0; m < multiTokens.length; m++) {
+            if (!isIgnoredHeaderToken(multiTokens[m])) {
+              parsedRows.push({ code: multiTokens[m], reqQty: null });
+            }
+          }
+          continue;
+        }
+
+        const parts = line.split(/\s+/).filter(Boolean);
+        if (!parts.length) continue;
+        if (i === 0 && isIgnoredHeaderToken(line) && !resolveMspKey(parts[0])) continue;
+
+        code = parts[0];
+        if (parts.length === 2) {
+          const secondClean = parts[1].replace(/,/g, "");
+          if (/^\d+(\.\d+)?$/.test(secondClean) && !resolveMspKey(secondClean)) {
+            const q = Number(secondClean);
+            if (Number.isFinite(q) && q > 0) {
+              reqQty = q;
+              anyCustomQty = true;
+            }
+          } else if (looksLikeSkuToken(parts[1])) {
+            parsedRows.push({ code, reqQty: null });
+            parsedRows.push({ code: parts[1], reqQty: null });
+            continue;
+          }
+        } else if (parts.length > 2) {
+          // Nhiều mã trên cùng 1 dòng cách bởi khoảng trắng
+          const allLookLikeSkus = parts.every((p) => Boolean(resolveMspKey(p)) || looksLikeSkuToken(p));
+          if (allLookLikeSkus) {
+            parts.forEach((p) => {
+              if (!isIgnoredHeaderToken(p)) parsedRows.push({ code: p, reqQty: null });
+            });
+            continue;
+          }
+        }
+      }
+
+      if (code && !isIgnoredHeaderToken(code)) {
+        parsedRows.push({ code, reqQty });
+      }
+    }
+
+    return { parsedRows, anyCustomQty };
+  }
+
+  function runBatchLookup() {
+    const raw = els.batchTextarea.value || "";
+    const { parsedRows, anyCustomQty } = parseBatchLinesFromExcel(raw);
+    state.batchHasCustomQty = anyCustomQty;
+
+    if (anyCustomQty) {
+      els.batchTableHead.innerHTML =
+        "<tr>" +
+        "<th>#</th>" +
+        "<th>Mã SP</th>" +
+        "<th>Tên sản phẩm</th>" +
+        '<th class="num">SL cần</th>' +
+        '<th class="num">HN · Thực / Ảo</th>' +
+        '<th class="num">Nhà máy · Thực / Ảo</th>' +
+        "<th>Chi tiết kho NM (Thực / Ảo)</th>" +
+        "<th>Đáp ứng</th>" +
+        "</tr>";
+    } else {
+      els.batchTableHead.innerHTML =
+        "<tr>" +
+        "<th>#</th>" +
+        "<th>Mã SP</th>" +
+        "<th>Tên sản phẩm</th>" +
+        '<th class="num">HN · Thực / Ảo</th>' +
+        '<th class="num">Nhà máy · Thực / Ảo</th>' +
+        "<th>Chi tiết kho NM (Thực / Ảo)</th>" +
+        '<th class="num">Tổng Thực / Ảo</th>' +
+        "</tr>";
+    }
+
+    const colSpan = anyCustomQty ? 8 : 7;
+
+    if (!parsedRows.length) {
+      state.batchResults = [];
+      els.batchSummaryText.textContent = "Dán danh sách mã bên trái để tra tồn hàng loạt";
+      els.btnCopyBatchStocksOnly.hidden = true;
+      els.btnCopyBatchFullExcel.hidden = true;
+      els.btnExportBatchCsv.hidden = true;
+      els.batchResultBody.innerHTML =
+        '<tr><td colspan="' +
+        colSpan +
+        '" class="empty-cell">Chưa có danh sách mã. Hãy copy một cột mã sản phẩm từ Excel và dán vào ô bên trái.</td></tr>';
+      return;
+    }
+
+    const results = [];
+    let foundCount = 0;
+    let hasStockCount = 0;
+    let okHnCount = 0;
+    let needNmCount = 0;
+    let shortCount = 0;
+
+    for (let i = 0; i < parsedRows.length; i++) {
+      const rowInfo = parsedRows[i];
+      const rawCode = rowInfo.code;
+      const reqQty = rowInfo.reqQty != null ? rowInfo.reqQty : 1;
+      const resolvedKey = resolveMspKey(rawCode);
+      const found = resolvedKey ? state.combinedMap.get(resolvedKey) : null;
+
+      if (!found) {
+        shortCount++;
+        results.push({
+          idx: i + 1,
+          rawCode,
+          msp: rawCode,
+          key: null,
+          ten: "Không tìm thấy trong file tồn kho",
+          dvt: "",
+          reqQty: rowInfo.reqQty,
+          hnTA: 0,
+          hnTT: 0,
+          nmTA: 0,
+          nmTT: 0,
+          totalTA: 0,
+          nmText: "-",
+          nmPlain: "",
+          statusLabel: "Không có mã",
+          statusClass: "status-cell status-danger"
+        });
+        continue;
+      }
+
+      foundCount++;
+      if (found.totalTT > 0) hasStockCount++;
+
+      const nmText = found.nmBreakdown.length
+        ? found.nmBreakdown.map((w) => formatWhEntryDisplay(w)).join(" · ")
+        : "-";
+      const nmPlain = found.nmBreakdown.length
+        ? found.nmBreakdown.map((w) => formatWhEntryPlain(w)).join(" | ")
+        : "";
+
+      const evalRes = evaluateFulfillment(found, reqQty);
+      if (evalRes.bucket === "ok_hn") okHnCount++;
+      else if (evalRes.bucket === "need_nm") needNmCount++;
+      else shortCount++;
+
+      results.push({
+        idx: i + 1,
+        rawCode,
+        msp: found.msp,
+        key: found.key,
+        ten: found.ten || "-",
+        dvt: found.dvt || "",
+        reqQty: rowInfo.reqQty,
+        hnTA: found.hnTA,
+        hnTT: found.hnTT,
+        nmTA: found.nmTA,
+        nmTT: found.nmTT,
+        totalTT: found.totalTT,
+        totalTA: found.totalTA,
+        nmText,
+        nmPlain,
+        statusLabel: evalRes.label,
+        statusClass: evalRes.css
+      });
+    }
+
+    state.batchResults = results;
+    const hasRes = results.length > 0;
+    els.btnCopyBatchStocksOnly.hidden = !hasRes;
+    els.btnCopyBatchFullExcel.hidden = !hasRes;
+    els.btnExportBatchCsv.hidden = !hasRes;
+
+    if (anyCustomQty) {
+      els.batchSummaryText.textContent =
+        "Đã tra " +
+        fmtNum(results.length) +
+        " dòng · Đủ tại HN: " +
+        fmtNum(okHnCount) +
+        " · Điều thêm / Còn thực ở NM: " +
+        fmtNum(needNmCount) +
+        " · Thiếu / Không có mã: " +
+        fmtNum(shortCount);
+    } else {
+      els.batchSummaryText.textContent =
+        "Đã tra " +
+        fmtNum(results.length) +
+        " dòng từ Excel · Tìm thấy mã: " +
+        fmtNum(foundCount) +
+        " · Còn tồn thực (TT > 0): " +
+        fmtNum(hasStockCount) +
+        (results.length - foundCount > 0 ? " · Không có mã: " + fmtNum(results.length - foundCount) : "");
+    }
+
+    els.batchResultBody.innerHTML = results
+      .map((r) => {
+        const codeNote =
+          r.key && r.rawCode.toUpperCase() !== r.msp.toUpperCase()
+            ? '<span class="prod-sub">Đã tự bù số 0 từ: ' + escapeHtml(r.rawCode) + "</span>"
+            : "";
+
+        if (anyCustomQty) {
+          return (
+            "<tr" +
+            (r.key ? ' data-msp-key="' + escapeHtml(r.key) + '"' : "") +
+            ">" +
+            '<td class="num">' +
+            r.idx +
+            "</td>" +
+            '<td class="msp-code">' +
+            escapeHtml(r.msp) +
+            codeNote +
+            "</td>" +
+            "<td>" +
+            escapeHtml(r.ten) +
+            "</td>" +
+            '<td class="num">' +
+            (r.reqQty != null ? fmtNum(r.reqQty) : "-") +
+            "</td>" +
+            '<td class="num"><span class="' +
+            stockClass(r.hnTT) +
+            '">' +
+            fmtNum(r.hnTT) +
+            '</span> / <span class="' +
+            stockClass(r.hnTA) +
+            '">' +
+            fmtNum(r.hnTA) +
+            "</span></td>" +
+            '<td class="num"><span class="' +
+            stockClass(r.nmTT) +
+            '">' +
+            fmtNum(r.nmTT) +
+            '</span> / <span class="' +
+            stockClass(r.nmTA) +
+            '">' +
+            fmtNum(r.nmTA) +
+            "</span></td>" +
+            '<td class="wh-breakdown">' +
+            escapeHtml(r.nmText) +
+            "</td>" +
+            '<td><span class="' +
+            r.statusClass +
+            '">' +
+            escapeHtml(r.statusLabel) +
+            "</span></td>" +
+            "</tr>"
+          );
+        }
+
+        const totalTtVal = r.totalTT != null ? r.totalTT : 0;
+        return (
+          "<tr" +
+          (r.key ? ' data-msp-key="' + escapeHtml(r.key) + '"' : "") +
+          ">" +
+          '<td class="num">' +
+          r.idx +
+          "</td>" +
+          '<td class="msp-code">' +
+          escapeHtml(r.msp) +
+          codeNote +
+          "</td>" +
+          "<td>" +
+          escapeHtml(r.ten) +
+          (!r.key ? ' <span class="status-cell status-danger">Không có mã</span>' : "") +
+          "</td>" +
+          '<td class="num"><span class="' +
+          stockClass(r.hnTT) +
+          '">' +
+          fmtNum(r.hnTT) +
+          '</span> / <span class="' +
+          stockClass(r.hnTA) +
+          '">' +
+          fmtNum(r.hnTA) +
+          "</span></td>" +
+          '<td class="num"><span class="' +
+          stockClass(r.nmTT) +
+          '">' +
+          fmtNum(r.nmTT) +
+          '</span> / <span class="' +
+          stockClass(r.nmTA) +
+          '">' +
+          fmtNum(r.nmTA) +
+          "</span></td>" +
+          '<td class="wh-breakdown">' +
+          escapeHtml(r.nmText) +
+          "</td>" +
+          '<td class="num"><span class="' +
+          stockClass(totalTtVal) +
+          '">' +
+          fmtNum(totalTtVal) +
+          '</span> / <span class="' +
+          stockClass(r.totalTA) +
+          '">' +
+          fmtNum(r.totalTA) +
+          "</span></td>" +
+          "</tr>"
+        );
+      })
+      .join("");
+  }
+
+  function copyBatchStocksOnlyToExcel() {
+    if (!state.batchResults.length) return;
+    // Copy 5 cột số liệu tồn (HN Thực | HN Ảo | NM Thực | NM Ảo | Chi tiết kho NM) khớp 1-1 cạnh cột Mã SP trong Excel
+    const lines = state.batchResults.map((r) =>
+      [r.hnTT, r.hnTA, r.nmTT, r.nmTA, sanitizeTsvCell(r.nmPlain)].join("\t")
+    );
+    copyTextToClipboard(
+      lines.join("\r\n"),
+      "Đã copy " +
+        fmtNum(lines.length) +
+        " dòng cột số tồn (HN Thực · HN Ảo · NM Thực · NM Ảo · Chi tiết kho NM). Dán thẳng cạnh cột Mã SP trong Excel!"
+    );
+  }
+
+  function copyBatchFullTableToExcel() {
+    if (!state.batchResults.length) return;
+    const headers = state.batchHasCustomQty
+      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Đáp Ứng"]
+      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
+
+    const lines = [headers.join("\t")];
+    state.batchResults.forEach((r) => {
+      const totTT = r.totalTT != null ? r.totalTT : 0;
+      if (state.batchHasCustomQty) {
+        lines.push(
+          [
+            sanitizeTsvCell(r.rawCode),
+            sanitizeTsvCell(r.key ? r.msp : ""),
+            sanitizeTsvCell(r.ten),
+            r.reqQty != null ? r.reqQty : "",
+            r.hnTT,
+            r.hnTA,
+            r.nmTT,
+            r.nmTA,
+            sanitizeTsvCell(r.nmPlain),
+            totTT,
+            sanitizeTsvCell(r.statusLabel)
+          ].join("\t")
+        );
+      } else {
+        lines.push(
+          [
+            sanitizeTsvCell(r.rawCode),
+            sanitizeTsvCell(r.key ? r.msp : ""),
+            sanitizeTsvCell(r.ten),
+            r.hnTT,
+            r.hnTA,
+            r.nmTT,
+            r.nmTA,
+            sanitizeTsvCell(r.nmPlain),
+            totTT
+          ].join("\t")
+        );
+      }
+    });
+
+    copyTextToClipboard(
+      lines.join("\r\n"),
+      "Đã copy bảng " + fmtNum(state.batchResults.length) + " dòng (Tồn thực & Tồn ảo). Mở Excel và nhấn Ctrl+V để dán!"
+    );
+  }
+
+  function downloadCsvFile(filename, headers, rows) {
+    const escCsv = (val) => {
+      const s = String(val == null ? "" : val);
+      if (/[",\r\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
+      return s;
+    };
+    const lines = [headers.map(escCsv).join(",")];
+    for (let i = 0; i < rows.length; i++) {
+      lines.push(rows[i].map(escCsv).join(","));
+    }
+    const blob = new Blob(["\uFEFF" + lines.join("\r\n")], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  function exportCurrentFilteredCsv() {
+    if (!state.filteredList.length) {
+      showToast("Không có dữ liệu để xuất CSV.");
+      return;
+    }
+    const dateTag = (state.snapshot && state.snapshot.meta && state.snapshot.meta.ngayTonKho) || "ton-kho";
+
+    if (state.view === "combined") {
+      const headers = [
+        "Mã Sản Phẩm",
+        "Tên Sản Phẩm",
+        "Bộ",
+        "Hoa Văn",
+        "ĐVT",
+        "HN Tồn Thực (TT)",
+        "HN Tồn Ảo (TA)",
+        "NM Tồn Thực (TT)",
+        "NM Tồn Ảo (TA)",
+        "Chi Tiết Kho NM (Thực / Ảo)",
+        "Tổng Tồn Thực (TT)"
+      ];
+      const rows = state.filteredList.map((it) => [
+        it.msp,
+        it.ten,
+        it.bo,
+        it.hoaVan,
+        it.dvt,
+        it.hnTT,
+        it.hnTA,
+        it.nmTT,
+        it.nmTA,
+        it.nmBreakdown.map((w) => formatWhEntryPlain(w)).join(" | "),
+        it.totalTT
+      ]);
+      downloadCsvFile("ton-kho-gop-" + dateTag + ".csv", headers, rows);
+    } else if (state.view === "hn") {
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho", "CL", "ĐVT", "Tồn Thực (TT)", "Tồn Ảo (TA)", "Dòng SP", "ĐH Giữ Tồn"];
+      const rows = state.filteredList.map((it) => [
+        it.msp,
+        it.ten,
+        it.bo,
+        it.hoaVan,
+        it.kho,
+        it.cl,
+        it.dvt,
+        it.tt,
+        it.ta,
+        it.dongSp,
+        it.dhGiuTon
+      ]);
+      downloadCsvFile("ton-kho-ha-noi-" + dateTag + ".csv", headers, rows);
+    } else {
+      const headers = ["Mã Sản Phẩm", "Tên Sản Phẩm", "Bộ", "Hoa Văn", "Kho Nhà Máy", "CL", "Tồn Thực (Cột G)", "Tồn Ảo (Cột H)"];
+      const rows = state.filteredList.map((it) => [
+        it.msp,
+        it.ten,
+        it.bo,
+        it.hoaVan,
+        it.kho,
+        it.cl,
+        it.tt,
+        it.ta
+      ]);
+      downloadCsvFile("ton-kho-nha-may-" + dateTag + ".csv", headers, rows);
+    }
+  }
+
+  function exportBatchResultsCsv() {
+    if (!state.batchResults.length) return;
+    const headers = state.batchHasCustomQty
+      ? ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "SL Cần", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực", "Kết Luận"]
+      : ["Mã Đã Dán", "Mã Chuẩn", "Tên Sản Phẩm", "HN Tồn Thực", "HN Tồn Ảo", "NM Tồn Thực", "NM Tồn Ảo", "Chi Tiết Kho NM", "Tổng Tồn Thực"];
+    const rows = state.batchResults.map((r) => {
+      const totTT = r.totalTT != null ? r.totalTT : 0;
+      return state.batchHasCustomQty
+        ? [r.rawCode, r.key ? r.msp : "", r.ten, r.reqQty != null ? r.reqQty : "", r.hnTT, r.hnTA, r.nmTT, r.nmTA, r.nmPlain, totTT, r.statusLabel]
+        : [r.rawCode, r.key ? r.msp : "", r.ten, r.hnTT, r.hnTA, r.nmTT, r.nmTT != null ? r.nmTA : 0, r.nmPlain, totTT];
+    });
+    downloadCsvFile("tra-nhanh-nhieu-ma-ton-kho.csv", headers, rows);
+  }
+
+  function renderUpdateLogs() {
+    const logs = (state.snapshot && Array.isArray(state.snapshot.logs)) ? state.snapshot.logs : [];
+    const sheetUrl = sync.getSpreadsheetUrl();
+    if (sheetUrl) {
+      els.openSpreadsheetLink.href = sheetUrl;
+      els.openSpreadsheetLink.hidden = false;
+    } else {
+      els.openSpreadsheetLink.hidden = true;
+    }
+
+    if (!logs.length) {
+      els.updateLogSection.hidden = true;
+      return;
+    }
+    els.updateLogSection.hidden = false;
+    els.updateLogBody.innerHTML = logs
+      .slice(0, 12)
+      .map(
+        (l) =>
+          "<tr>" +
+          "<td><strong>" +
+          escapeHtml(fmtIsoToVnDate(l.ngayTonKho)) +
+          "</strong></td>" +
+          "<td>" +
+          escapeHtml(l.tenFile || "-") +
+          "</td>" +
+          '<td class="num">' +
+          fmtNum(l.tongTTHN) +
+          " / " +
+          fmtNum(l.tongTAHN) +
+          "</td>" +
+          '<td class="num">' +
+          fmtNum(l.tongTTNM) +
+          " / " +
+          fmtNum(l.tongTANM) +
+          "</td>" +
+          "<td>" +
+          escapeHtml(fmtDateTimeShort(l.capNhatLuc)) +
+          "</td>" +
+          "</tr>"
+      )
+      .join("");
+  }
+
+  function switchView(newView) {
+    state.view = newView;
+    document.querySelectorAll(".seg-btn[data-view]").forEach((btn) => {
+      const active = btn.getAttribute("data-view") === newView;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+
+    if (newView === "batch") {
+      els.ledgerSection.hidden = true;
+      els.batchSection.hidden = false;
+      return;
+    }
+
+    els.batchSection.hidden = true;
+    els.ledgerSection.hidden = false;
+    populateWarehouseFilterOptions();
+    applyFiltersAndRender(true);
+  }
+
+  function bindEvents() {
+    // Chuyển tab chế độ xem
+    document.querySelectorAll(".seg-btn[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.getAttribute("data-view")));
+    });
+
+    // Bật / tắt khung tải file
+    els.btnToggleImporter.addEventListener("click", () => {
+      els.importerSection.hidden = !els.importerSection.hidden;
+      if (!els.importerSection.hidden) {
+        els.importerSection.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+    });
+
+    els.btnCloseImporter.addEventListener("click", () => {
+      els.importerSection.hidden = true;
+    });
+
+    // Chọn file Excel
+    els.excelFileInput.addEventListener("change", (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (file) handleExcelFileSelected(file);
+    });
+
+    els.chkAutoPushSheets.checked = sync.getAutoSyncPref();
+    els.chkAutoPushSheets.addEventListener("change", () => {
+      sync.setAutoSyncPref(els.chkAutoPushSheets.checked);
+    });
+
+    els.btnCommitImport.addEventListener("click", () => {
+      commitPendingImport();
+    });
+
+    // Kéo thả file vào dropzone hoặc bất kỳ đâu trên màn hình
+    let dragDepth = 0;
+    window.addEventListener("dragenter", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+      dragDepth++;
+      els.globalDropOverlay.hidden = false;
+    });
+
+    window.addEventListener("dragover", (e) => {
+      if (!e.dataTransfer || !Array.from(e.dataTransfer.types || []).includes("Files")) return;
+      e.preventDefault();
+    });
+
+    window.addEventListener("dragleave", (e) => {
+      if (!e.dataTransfer) return;
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (dragDepth === 0) {
+        els.globalDropOverlay.hidden = true;
+      }
+    });
+
+    window.addEventListener("drop", (e) => {
+      dragDepth = 0;
+      els.globalDropOverlay.hidden = true;
+      if (!e.dataTransfer || !e.dataTransfer.files || !e.dataTransfer.files.length) return;
+      e.preventDefault();
+      const file = e.dataTransfer.files[0];
+      handleExcelFileSelected(file);
+    });
+
+    // Tìm kiếm & bắt sự kiện dán hàng loạt mã từ Excel trực tiếp vào ô tìm kiếm
+    let searchTimer = null;
+    els.searchInput.addEventListener("input", () => {
+      if (searchTimer) clearTimeout(searchTimer);
+      searchTimer = setTimeout(() => applyFiltersAndRender(true), 90);
+    });
+
+    els.searchInput.addEventListener("paste", (e) => {
+      const clipText = (e.clipboardData && e.clipboardData.getData("text")) || "";
+      if (!clipText) return;
+      const hasMultiLineOrTab = /[\r\n\t]/.test(clipText);
+      if (!hasMultiLineOrTab) return;
+
+      const preview = extractCodesFromExcelText(clipText);
+      if (preview.requested.length >= 2 || (hasMultiLineOrTab && preview.requested.length >= 1 && clipText.trim().includes("\n"))) {
+        e.preventDefault();
+        els.searchInput.value = "";
+        els.multiCodeTray.hidden = false;
+        els.btnToggleMultiCode.setAttribute("aria-expanded", "true");
+        els.multiCodeInput.value = clipText.trim();
+        refreshMultiCodeStateFromTextarea();
+        applyFiltersAndRender(true);
+        showToast("Đã nhận " + fmtNum(preview.requested.length) + " mã dán từ Excel.");
+      }
+    });
+
+    // Bật / tắt khay dán nhiều mã từ Excel
+    els.btnToggleMultiCode.addEventListener("click", () => {
+      const willShow = els.multiCodeTray.hidden;
+      els.multiCodeTray.hidden = !willShow;
+      els.btnToggleMultiCode.setAttribute("aria-expanded", willShow ? "true" : "false");
+      if (willShow) {
+        els.multiCodeInput.focus();
+      }
+    });
+
+    let multiTimer = null;
+    els.multiCodeInput.addEventListener("input", () => {
+      if (multiTimer) clearTimeout(multiTimer);
+      multiTimer = setTimeout(() => {
+        refreshMultiCodeStateFromTextarea();
+        applyFiltersAndRender(true);
+      }, 70);
+    });
+
+    els.btnClearMultiCode.addEventListener("click", () => {
+      if (multiTimer) clearTimeout(multiTimer);
+      els.multiCodeInput.value = "";
+      refreshMultiCodeStateFromTextarea();
+      els.multiCodeTray.hidden = true;
+      els.btnToggleMultiCode.setAttribute("aria-expanded", "false");
+      applyFiltersAndRender(true);
+    });
+
+    els.btnCopyMultiForExcel.addEventListener("click", copyMultiFilteredToExcel);
+    els.btnCopyFilteredExcel.addEventListener("click", copyMultiFilteredToExcel);
+
+    els.btnSwitchToBatchTab.addEventListener("click", () => {
+      els.batchTextarea.value = els.multiCodeInput.value;
+      switchView("batch");
+      runBatchLookup();
+    });
+
+    els.warehouseFilter.addEventListener("change", () => applyFiltersAndRender(true));
+    els.stockStateFilter.addEventListener("change", () => applyFiltersAndRender(true));
+    els.sortSelect.addEventListener("change", () => applyFiltersAndRender(true));
+    els.btnExportCsv.addEventListener("click", exportCurrentFilteredCsv);
+
+    // Phân trang
+    els.btnPrevPage.addEventListener("click", () => {
+      if (state.page > 1) {
+        state.page--;
+        renderLedgerTable();
+      }
+    });
+    els.btnNextPage.addEventListener("click", () => {
+      state.page++;
+      renderLedgerTable();
+    });
+
+    // Mở chi tiết sản phẩm khi bấm vào dòng
+    function handleRowClick(e) {
+      const tr = e.target.closest("tr[data-msp-key]");
+      if (!tr) return;
+      openProductDetailModal(tr.getAttribute("data-msp-key"));
+    }
+    els.inventoryTableBody.addEventListener("click", handleRowClick);
+    els.batchResultBody.addEventListener("click", handleRowClick);
+
+    // Tra nhanh nhiều mã (tự động tra ngay khi dán từ Excel)
+    let batchTimer = null;
+    els.batchTextarea.addEventListener("input", () => {
+      if (batchTimer) clearTimeout(batchTimer);
+      batchTimer = setTimeout(runBatchLookup, 80);
+    });
+    els.btnRunBatchCheck.addEventListener("click", runBatchLookup);
+    els.btnClearBatch.addEventListener("click", () => {
+      els.batchTextarea.value = "";
+      runBatchLookup();
+    });
+    els.btnCopyBatchStocksOnly.addEventListener("click", copyBatchStocksOnlyToExcel);
+    els.btnCopyBatchFullExcel.addEventListener("click", copyBatchFullTableToExcel);
+    els.btnExportBatchCsv.addEventListener("click", exportBatchResultsCsv);
+
+    // Đóng modal
+    document.querySelectorAll("[data-close-modal]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-close-modal");
+        if (els[id]) els[id].hidden = true;
+      });
+    });
+
+    [els.detailModal, els.sheetsModal].forEach((backdrop) => {
+      backdrop.addEventListener("click", (e) => {
+        if (e.target === backdrop) backdrop.hidden = true;
+      });
+    });
+
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        els.detailModal.hidden = true;
+        els.sheetsModal.hidden = true;
+      }
+    });
+
+    // Modal Google Sheets
+    els.btnOpenSheetsModal.addEventListener("click", () => {
+      els.gasUrlInput.value = sync.getAppsScriptUrl();
+      els.gasSourceBox.value = window.GAS_SOURCE_CODE || "";
+      els.gasTestMessage.hidden = true;
+      renderUpdateLogs();
+      els.sheetsModal.hidden = false;
+    });
+
+    els.btnCopyGasSource.addEventListener("click", async () => {
+      try {
+        await navigator.clipboard.writeText(window.GAS_SOURCE_CODE || "");
+        showToast("Đã sao chép mã Code.gs vào bộ nhớ tạm.");
+      } catch {
+        els.gasSourceBox.select();
+        document.execCommand("copy");
+        showToast("Đã sao chép mã Code.gs.");
+      }
+    });
+
+    els.btnSaveAndTestGas.addEventListener("click", async () => {
+      const url = els.gasUrlInput.value.trim();
+      sync.setAppsScriptUrl(url);
+      els.gasTestMessage.hidden = false;
+      if (!url) {
+        setSyncUiState("local", "Google Sheets");
+        els.gasTestMessage.textContent = "Đã xóa URL kết nối. Dữ liệu chỉ lưu cục bộ trên trình duyệt.";
+        return;
+      }
+      els.gasTestMessage.textContent = "Đang kiểm tra kết nối tới Google Sheet...";
+      try {
+        const ping = await sync.pingConnection(url);
+        setSyncUiState("synced", "Đã nối Sheet");
+        renderUpdateLogs();
+        els.gasTestMessage.textContent =
+          "Kết nối thành công tới file Google Sheet: " + (ping.spreadsheetName || "Tồn Kho");
+      } catch (err) {
+        setSyncUiState("error", "Lỗi nối Sheet");
+        els.gasTestMessage.textContent = "Không kết nối được: " + err.message;
+      }
+    });
+
+    els.btnPullRemoteNow.addEventListener("click", async () => {
+      if (!sync.getAppsScriptUrl()) {
+        showToast("Vui lòng dán URL Apps Script và bấm Lưu trước.");
+        return;
+      }
+      els.gasTestMessage.hidden = false;
+      els.gasTestMessage.textContent = "Đang tải bản tồn kho mới nhất từ Google Sheets...";
+      try {
+        const res = await sync.pullFromSheets(true);
+        if (res.snapshot && (res.snapshot.hnRows.length || res.snapshot.nmRows.length)) {
+          state.snapshot = res.snapshot;
+          buildIndexes(res.snapshot);
+          updateSummaryMetrics();
+          populateWarehouseFilterOptions();
+          applyFiltersAndRender(true);
+          renderUpdateLogs();
+          setSyncUiState("synced", "Đã đồng bộ Sheet");
+          els.gasTestMessage.textContent =
+            "Đã tải xong tồn kho ngày " + fmtIsoToVnDate(res.snapshot.meta.ngayTonKho) + ".";
+        } else {
+          els.gasTestMessage.textContent = "Google Sheet hiện chưa có dữ liệu tồn kho nào.";
+        }
+      } catch (err) {
+        setSyncUiState("error", "Lỗi tải Sheet");
+        els.gasTestMessage.textContent = "Lỗi tải từ Google Sheets: " + err.message;
+      }
+    });
+
+    els.btnPushCurrentNow.addEventListener("click", async () => {
+      if (!sync.getAppsScriptUrl()) {
+        showToast("Vui lòng lưu URL Google Apps Script trước khi đẩy.");
+        return;
+      }
+      if (!state.snapshot || (!state.hnItems.length && !state.nmItems.length)) {
+        showToast("Chưa có dữ liệu tồn kho trên máy để đẩy lên Google Sheets.");
+        return;
+      }
+      els.sheetsModal.hidden = true;
+      els.importerSection.hidden = false;
+      els.parsedPreviewPane.hidden = false;
+      await pushSnapshotWithProgress(state.snapshot);
+    });
+  }
+
+  async function bootstrapApp() {
+    cacheDom();
+    bindEvents();
+
+    // Tải tức thì từ IndexedDB trước để hiển thị ngay dưới 50ms
+    const localSnap = await sync.readLocalSnapshot();
+    if (localSnap && ((localSnap.hnRows && localSnap.hnRows.length) || (localSnap.nmRows && localSnap.nmRows.length))) {
+      state.snapshot = localSnap;
+      buildIndexes(localSnap);
+      updateSummaryMetrics();
+      populateWarehouseFilterOptions();
+      applyFiltersAndRender(true);
+      els.importerSection.hidden = true;
+      setSyncUiState(sync.getAppsScriptUrl() ? "synced" : "local", sync.getAppsScriptUrl() ? "Đã nối Sheet" : "Lưu trên máy");
+    } else {
+      updateSummaryMetrics();
+      populateWarehouseFilterOptions();
+      applyFiltersAndRender(true);
+    }
+
+    // Nếu có cấu hình Google Sheets, kiểm tra bản cập nhật mới hơn ở hậu trường
+    if (sync.getAppsScriptUrl()) {
+      setSyncUiState("syncing", "Đang kiểm tra Sheet...");
+      try {
+        const remoteRes = await sync.pullFromSheets(false);
+        if (remoteRes.snapshot && ((remoteRes.snapshot.hnRows && remoteRes.snapshot.hnRows.length) || (remoteRes.snapshot.nmRows && remoteRes.snapshot.nmRows.length))) {
+          state.snapshot = remoteRes.snapshot;
+          buildIndexes(remoteRes.snapshot);
+          updateSummaryMetrics();
+          populateWarehouseFilterOptions();
+          applyFiltersAndRender(false);
+          if (remoteRes.source === "remote") {
+            els.importerSection.hidden = true;
+            showToast("Đã đồng bộ tồn kho ngày " + fmtIsoToVnDate(remoteRes.snapshot.meta.ngayTonKho) + " từ Google Sheets.");
+          }
+        }
+        setSyncUiState("synced", "Đã đồng bộ Sheet");
+      } catch {
+        setSyncUiState("error", "Offline / Lỗi Sheet");
+      }
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", bootstrapApp);
+})();

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261209c">
+  <link rel="stylesheet" href="./css/styles.css?v=20261211d">
 </head>
 <body>
   <header class="app-header">
@@ -38,6 +38,14 @@
           </svg>
           <span>Báo giá mới</span>
         </button>
+        <a href="./ton-kho/index.html" id="btnNavStandaloneStock" class="btn btn-secondary btn-sm" title="Mở mục Kiểm tồn kho độc lập &amp; Cập nhật file Excel tồn kho hàng ngày">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+            <line x1="12" y1="22.08" x2="12" y2="12"></line>
+          </svg>
+          <span>Kiểm tồn kho</span>
+        </a>
         <button type="button" id="btnAdminToggle" class="btn btn-ghost btn-sm" title="Đăng nhập Admin">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
@@ -301,6 +309,13 @@
                   <span class="switch-track" aria-hidden="true"></span>
                   <span class="switch-label">Ẩn chiết khấu khi xuất</span>
                 </label>
+                <button type="button" id="btnCheckQuoteStock" class="btn btn-secondary btn-sm" title="Kiểm tra Tồn thực &amp; Tồn ảo của các mã đang có trong báo giá">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4"></path>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                  </svg>
+                  <span>Kiểm tồn kho</span>
+                </button>
                 <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhanh nhiều mã…</button>
                 <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm">+ Thêm dòng trống</button>
                 <button type="button" id="btnClearItems" class="btn btn-danger-soft btn-sm">Xóa hết dòng</button>
@@ -659,6 +674,55 @@
     </div>
   </div>
 
+  <!-- MODAL: QUOTE STOCK CHECK -->
+  <div id="quoteStockModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="quoteStockModalTitle">
+    <div class="modal modal-stock-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="quoteStockModalTitle">Kiểm tồn kho các mã đang báo giá</h2>
+          <p id="quoteStockMetaLine" class="stock-modal-sub">Đang đọc dữ liệu tồn kho...</p>
+        </div>
+        <button type="button" class="btn-close-modal" data-close-modal="quoteStockModal" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="stock-modal-toolbar">
+        <span id="quoteStockSummaryText" class="stock-summary-line">0 sản phẩm trong báo giá</span>
+        <div class="stock-modal-toolbar-actions">
+          <button type="button" id="btnRefreshQuoteStockRemote" class="btn btn-secondary btn-sm" title="Tải bản tồn kho mới nhất từ Google Sheet Tồn kho">Tải lại từ Sheet Tồn kho</button>
+          <button type="button" id="btnCopyQuoteStockExcel" class="btn btn-secondary btn-sm">Copy dán Excel</button>
+          <a href="./ton-kho/index.html" class="btn btn-primary btn-sm">Mở trang Kiểm tồn kho &amp; Cập nhật Excel</a>
+        </div>
+      </div>
+
+      <div class="table-scroll stock-modal-table-wrap">
+        <table class="stock-check-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Mã hàng</th>
+              <th>Tên hàng</th>
+              <th class="text-right">SL báo giá</th>
+              <th class="text-right">Kho HN (Thực / Ảo)</th>
+              <th class="text-right">Kho NM (Thực / Ảo)</th>
+              <th>Chi tiết kho Nhà máy (Thực / Ảo)</th>
+              <th>Đánh giá đáp ứng</th>
+            </tr>
+          </thead>
+          <tbody id="quoteStockTbody"></tbody>
+        </table>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" data-close-modal="quoteStockModal">Đóng</button>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
@@ -670,6 +734,7 @@
   <script src="./js/quotation-template.js?v=20261209c"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261209c"></script>
-  <script src="./js/app.js?v=20261209b"></script>
+  <script src="./js/app.js?v=20261211d"></script>
+  <script src="./js/quote-stock-checker.js?v=20261211d"></script>
 </body>
 </html>

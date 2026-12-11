@@ -1973,6 +1973,149 @@ details.terms-details[open] .terms-summary {
 }
 
 /* =========================================================
+   QUOTE STOCK CHECK MODAL (Shared IndexedDB / Independent Sheet)
+   ========================================================= */
+.modal.modal-stock-xl {
+  max-width: 1080px;
+  width: 96vw;
+}
+
+.stock-modal-sub {
+  margin: 4px 0 0;
+  font-size: var(--text-sm);
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-modal-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  margin-bottom: 12px;
+  background: var(--bg-band);
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+}
+
+.stock-summary-line {
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--label-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-modal-toolbar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.stock-modal-table-wrap {
+  border: 1px solid var(--separator);
+  border-radius: var(--radius-md);
+  max-height: 56vh;
+  overflow-y: auto;
+}
+
+.stock-check-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+
+.stock-check-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--bg-band);
+  color: var(--label-secondary);
+  font-weight: 600;
+  text-align: left;
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--separator);
+  white-space: nowrap;
+}
+
+.stock-check-table th.text-right,
+.stock-check-table td.text-right {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.stock-check-table td {
+  padding: 9px 11px;
+  border-bottom: 1px solid var(--separator);
+  vertical-align: top;
+  color: var(--label-primary);
+}
+
+.stock-check-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.stock-code-cell {
+  font-weight: 600;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.stock-wh-detail {
+  font-size: 0.75rem;
+  color: var(--label-secondary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.45;
+}
+
+.stock-num-pos {
+  font-weight: 600;
+  color: var(--signal-success);
+}
+
+.stock-num-neg {
+  font-weight: 600;
+  color: var(--signal-danger);
+}
+
+.stock-num-zero {
+  color: var(--label-secondary);
+}
+
+.stock-badge {
+  display: inline-block;
+  padding: 3px 8px;
+  border-radius: 5px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stock-badge-ok {
+  background: #dcfce7;
+  color: #14532d;
+}
+
+.stock-badge-warn {
+  background: #fef3c7;
+  color: #78350f;
+}
+
+.stock-badge-danger {
+  background: #ffe4e6;
+  color: #881337;
+}
+
+.stock-empty-cell {
+  text-align: center;
+  padding: 28px 16px !important;
+  color: var(--label-secondary);
+}
+
+/* =========================================================
    TOAST & FEEDBACK
    ========================================================= */
 .toast {

@@ -2518,6 +2518,8 @@
     });
   }
 
+  window.getCurrentQuoteForStockCheck = () => state.quote;
+
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();
     loadInitialData();

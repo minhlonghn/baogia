@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Tồn Kho Minh Long I | Cập nhật tự động theo ngày</title>
+  <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css?v=20261211d">
+</head>
+<body>
+  <!-- Kéo thả file toàn trang -->
+  <div id="globalDropOverlay" class="drop-overlay" hidden aria-hidden="true">
+    <div class="drop-overlay-inner">
+      <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+        <polyline points="17 8 12 3 7 8"></polyline>
+        <line x1="12" y1="3" x2="12" y2="15"></line>
+      </svg>
+      <p class="drop-overlay-title">Thả file Excel tồn kho (.xlsx) vào đây để đọc tự động</p>
+      <p class="drop-overlay-sub">Tự phân loại Kho Hà Nội (KHN), Kho Nhà máy và bỏ qua sheet đơn hàng DDLT</p>
+    </div>
+  </div>
+
+  <header class="app-header" id="appHeader">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
+        <div class="brand-text">
+          <span class="brand-wordmark">Tồn Kho Minh Long I</span>
+          <span id="headerDateStamp" class="brand-meta">Chưa nạp dữ liệu tồn kho</span>
+        </div>
+      </div>
+
+      <nav class="segmented-nav" role="tablist" aria-label="Chế độ xem tồn kho">
+        <button type="button" class="seg-btn active" data-view="combined" role="tab" aria-selected="true">Gộp theo mã SP</button>
+        <button type="button" class="seg-btn" data-view="hn" role="tab" aria-selected="false">Kho Hà Nội (KHN)</button>
+        <button type="button" class="seg-btn" data-view="nm" role="tab" aria-selected="false">Kho Nhà máy</button>
+        <button type="button" class="seg-btn" data-view="batch" role="tab" aria-selected="false">Tra nhanh nhiều mã</button>
+      </nav>
+
+      <div class="header-actions">
+        <a href="../index.html" class="btn btn-quiet" title="Quay về trang Soạn Báo Giá Minh Long I">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="19" y1="12" x2="5" y2="12"></line>
+            <polyline points="12 19 5 12 12 5"></polyline>
+          </svg>
+          <span>Về Báo giá</span>
+        </a>
+        <button type="button" id="btnOpenSheetsModal" class="btn btn-quiet" title="Cấu hình Google Sheet Tồn kho (riêng với Sheet Báo giá)">
+          <span id="syncIndicatorDot" class="sync-dot" data-state="local" aria-hidden="true"></span>
+          <span id="syncStatusText">Sheet Tồn kho</span>
+        </button>
+        <button type="button" id="btnToggleImporter" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+            <polyline points="17 8 12 3 7 8"></polyline>
+            <line x1="12" y1="3" x2="12" y2="15"></line>
+          </svg>
+          <span>Đẩy file tồn kho</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- KHU VỰC ĐẨY & TỰ ĐỌC FILE TỒN KHO HÀNG NGÀY -->
+    <section id="importerSection" class="sheet-section importer-section" aria-labelledby="importerHeading">
+      <div class="importer-head">
+        <div>
+          <h1 id="importerHeading" class="section-heading">Cập nhật file tồn kho hàng ngày</h1>
+          <p class="section-desc">Kéo thả hoặc chọn file Excel (.xlsx). Hệ thống tự đọc cột E để tách Kho Hà Nội (KHN), Kho Nhà máy (ghi rõ mã kho) và tự bỏ qua sheet đơn hàng DDLT.</p>
+        </div>
+        <button type="button" id="btnCloseImporter" class="btn-icon" aria-label="Thu gọn khung tải file" hidden>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="importer-grid">
+        <label for="excelFileInput" id="dropZoneBox" class="dropzone">
+          <input type="file" id="excelFileInput" accept=".xlsx,.xlsm" hidden>
+          <svg class="dropzone-icon" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <polyline points="9 15 12 12 15 15"></polyline>
+          </svg>
+          <span class="dropzone-title">Chọn file Excel hoặc kéo thả trực tiếp vào đây</span>
+          <span class="dropzone-hint">Hỗ trợ tự nhận diện ngày từ tên file như 1012.xlsx, 11-12.xlsx, 2026-12-11.xlsx</span>
+        </label>
+
+        <div id="parsedPreviewPane" class="parsed-preview" hidden>
+          <div class="parsed-controls">
+            <div class="field-inline">
+              <label for="importDateInput">Ngày tồn kho ghi nhận</label>
+              <input type="date" id="importDateInput" class="input input-date">
+            </div>
+            <label class="checkbox-line" for="chkAutoPushSheets">
+              <input type="checkbox" id="chkAutoPushSheets" checked>
+              <span>Tự động đẩy lên Google Sheets ngay khi đọc xong file</span>
+            </label>
+            <div class="parsed-cta">
+              <button type="button" id="btnCommitImport" class="btn btn-primary">Áp dụng bản tồn kho này</button>
+            </div>
+          </div>
+
+          <div id="syncProgressWrap" class="progress-wrap" hidden>
+            <div class="progress-track">
+              <div id="syncProgressBar" class="progress-fill" style="width: 0%"></div>
+            </div>
+            <p id="syncProgressLabel" class="progress-text">Đang chuẩn bị dữ liệu...</p>
+          </div>
+
+          <div class="table-scroll">
+            <table class="report-table" aria-label="Kết quả phân loại các sheet trong file Excel">
+              <thead>
+                <tr>
+                  <th>Tên sheet</th>
+                  <th>Quy tắc xử lý</th>
+                  <th>Mã kho ghi nhận</th>
+                  <th class="num">Số dòng</th>
+                  <th class="num">Tổng Tồn thực (TT)</th>
+                  <th class="num">Tổng Tồn ảo (TA)</th>
+                </tr>
+              </thead>
+              <tbody id="sheetReportBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DẢI SỐ LIỆU TỔNG QUAN BẢN TỒN KHO HIỆN TẠI -->
+    <section id="summaryStrip" class="sheet-section summary-strip" aria-label="Tổng quan số liệu tồn kho">
+      <div class="metric-cell">
+        <span class="metric-label">Ngày dữ liệu tồn kho</span>
+        <strong id="metricDate" class="metric-value">--/--/----</strong>
+        <span id="metricFileMeta" class="metric-sub">Chưa có file được nạp</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Kho Hà Nội (KHN) · Tồn thực</span>
+        <strong id="metricHnTt" class="metric-value num">0</strong>
+        <span id="metricHnSub" class="metric-sub num">Tồn ảo (TA): 0 · 0 dòng</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Kho Nhà máy · Tồn thực (Cột G)</span>
+        <strong id="metricNmTt" class="metric-value num">0</strong>
+        <span id="metricNmSub" class="metric-sub num">Tồn ảo (Cột H): 0 · 0 kho</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Số mã SP còn tồn thực (TT &gt; 0)</span>
+        <strong id="metricAvailableSkus" class="metric-value num">0</strong>
+        <span id="metricTotalSkus" class="metric-sub num">Còn tồn ảo &gt; 0: 0 / 0 mã</span>
+      </div>
+    </section>
+
+    <!-- CHẾ ĐỘ 1-3: BẢNG TRA CỨU TỒN KHO CHÍNH -->
+    <section id="ledgerSection" class="sheet-section ledger-section" aria-labelledby="ledgerHeading">
+      <div class="filter-bar">
+        <div class="search-group">
+          <div class="search-wrap">
+            <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"></circle>
+              <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+            </svg>
+            <input type="search" id="searchInput" class="input search-input" placeholder="Tìm tên, bộ, hoặc dán trực tiếp cả cột Mã SP từ Excel vào đây...">
+          </div>
+          <button type="button" id="btnToggleMultiCode" class="btn btn-quiet" aria-expanded="false" aria-controls="multiCodeTray">
+            Dán nhiều mã
+          </button>
+        </div>
+
+        <div class="filter-controls">
+          <select id="warehouseFilter" class="select" aria-label="Lọc theo mã kho">
+            <option value="ALL">Tất cả kho</option>
+          </select>
+
+          <select id="stockStateFilter" class="select" aria-label="Lọc theo trạng thái tồn">
+            <option value="ALL">Tất cả mức tồn</option>
+            <option value="TT_POS">Còn tồn thực (TT &gt; 0)</option>
+            <option value="TA_POS">Còn tồn ảo dương (TA &gt; 0)</option>
+            <option value="TT_POS_TA_NONPOS">Còn tồn thực nhưng tồn ảo &le; 0</option>
+            <option value="HOLDING">Có chênh lệch Thực &ne; Ảo</option>
+            <option value="OUT_TT">Hết tồn thực (TT &le; 0)</option>
+          </select>
+
+          <select id="sortSelect" class="select" aria-label="Sắp xếp kết quả">
+            <option value="PASTE_ORDER" hidden>Đúng thứ tự mã vừa dán</option>
+            <option value="TT_DESC">Tổng Tồn thực (TT) giảm dần</option>
+            <option value="TA_DESC">Tổng Tồn ảo (TA) giảm dần</option>
+            <option value="HN_TT_DESC">Tồn thực Kho HN giảm dần</option>
+            <option value="NM_TT_DESC">Tồn thực Kho NM giảm dần</option>
+            <option value="MSP_ASC">Mã sản phẩm (A - Z)</option>
+            <option value="NAME_ASC">Tên sản phẩm (A - Z)</option>
+          </select>
+
+          <button type="button" id="btnCopyFilteredExcel" class="btn btn-quiet" hidden title="Sao chép kết quả dạng bảng để dán (Ctrl+V) thẳng vào Excel">
+            Copy dán Excel
+          </button>
+          <button type="button" id="btnExportCsv" class="btn btn-quiet" title="Xuất danh sách đang lọc ra file CSV mở bằng Excel">
+            Xuất CSV
+          </button>
+        </div>
+      </div>
+
+      <!-- Khay dán hàng loạt mã từ Excel ngay tại bảng tra cứu -->
+      <div id="multiCodeTray" class="multi-code-tray" hidden>
+        <div class="multi-code-input-col">
+          <label for="multiCodeInput" class="field-label">Dán danh sách mã sản phẩm copy từ Excel (mỗi dòng 1 mã hoặc cách nhau dấu phẩy / tab)</label>
+          <textarea id="multiCodeInput" class="textarea" rows="4" placeholder="Copy cả cột Mã SP từ Excel rồi nhấn Ctrl+V vào đây (VD:&#10;030865000&#10;68163201408T&#10;TNBTNTTB2)"></textarea>
+        </div>
+        <div class="multi-code-meta-col">
+          <p id="multiCodeStatus" class="multi-code-status">Chưa có danh sách mã nào được dán.</p>
+          <p id="multiCodeMissing" class="multi-code-missing" hidden></p>
+          <div class="multi-code-actions">
+            <button type="button" id="btnCopyMultiForExcel" class="btn btn-primary" disabled>Copy kết quả dán vào Excel</button>
+            <button type="button" id="btnSwitchToBatchTab" class="btn btn-quiet" disabled>Mở bảng đối chiếu 1-1</button>
+            <button type="button" id="btnClearMultiCode" class="btn btn-quiet">Xóa lọc nhiều mã</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="ledger-status-bar">
+        <h2 id="ledgerHeading" class="ledger-title">Danh mục tồn kho gộp theo mã sản phẩm</h2>
+        <span id="resultCountText" class="result-count num">0 kết quả</span>
+      </div>
+
+      <div class="table-scroll ledger-table-wrap">
+        <table class="data-table" id="inventoryTable">
+          <thead id="inventoryTableHead"></thead>
+          <tbody id="inventoryTableBody"></tbody>
+        </table>
+      </div>
+
+      <div id="paginationBar" class="pagination-bar" hidden>
+        <span id="pageInfoText" class="page-info num">Trang 1 / 1</span>
+        <div class="page-controls">
+          <button type="button" id="btnPrevPage" class="btn btn-quiet">Trang trước</button>
+          <button type="button" id="btnNextPage" class="btn btn-quiet">Trang sau</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- CHẾ ĐỘ 4: TRA NHANH NHIỀU MÃ TỪ EXCEL / ZALO -->
+    <section id="batchSection" class="sheet-section batch-section" hidden aria-labelledby="batchHeading">
+      <div class="batch-head">
+        <div>
+          <h2 id="batchHeading" class="section-heading">Tra tồn kho hàng loạt theo cột Excel</h2>
+          <p class="section-desc">Copy cả cột Mã SP (hoặc Mã SP kèm Số lượng) từ Excel rồi dán vào ô bên trái. Kết quả giữ nguyên thứ tự từng dòng để bạn copy dán ngược lại vào Excel.</p>
+        </div>
+      </div>
+
+      <div class="batch-layout">
+        <div class="batch-input-pane">
+          <label for="batchTextarea" class="field-label">Dán cột Mã SP từ Excel (tự tra ngay khi dán)</label>
+          <textarea id="batchTextarea" class="textarea" rows="12" placeholder="Dán 1 cột mã SP:&#10;030865000&#10;68163201408T&#10;TNBTNTTB2&#10;&#10;Hoặc kèm số lượng cần:&#10;030865000&#9;120"></textarea>
+          <div class="batch-actions">
+            <button type="button" id="btnRunBatchCheck" class="btn btn-primary">Tra cứu ngay</button>
+            <button type="button" id="btnClearBatch" class="btn btn-quiet">Xóa danh sách</button>
+          </div>
+        </div>
+
+        <div class="batch-result-pane">
+          <div class="ledger-status-bar batch-toolbar">
+            <span id="batchSummaryText" class="result-count">Dán danh sách mã bên trái để tra tồn hàng loạt</span>
+            <div class="batch-export-actions">
+              <button type="button" id="btnCopyBatchStocksOnly" class="btn btn-quiet" hidden title="Chỉ copy các cột số tồn (HN Thực, HN Ảo, NM Thực, NM Ảo, Chi tiết kho NM) khớp đúng từng dòng Excel">Copy cột số tồn</button>
+              <button type="button" id="btnCopyBatchFullExcel" class="btn btn-primary" hidden title="Copy toàn bộ bảng kết quả để Ctrl+V vào Excel">Copy bảng dán Excel</button>
+              <button type="button" id="btnExportBatchCsv" class="btn btn-quiet" hidden>Xuất CSV</button>
+            </div>
+          </div>
+          <div class="table-scroll">
+            <table class="data-table">
+              <thead id="batchTableHead">
+                <tr>
+                  <th>#</th>
+                  <th>Mã SP</th>
+                  <th>Tên sản phẩm</th>
+                  <th class="num">HN · Thực / Ảo</th>
+                  <th class="num">Nhà máy · Thực / Ảo</th>
+                  <th>Chi tiết kho NM (Thực / Ảo)</th>
+                  <th class="num">Tổng Thực / Ảo</th>
+                </tr>
+              </thead>
+              <tbody id="batchResultBody">
+                <tr>
+                  <td colspan="7" class="empty-cell">Chưa có danh sách mã. Hãy copy một cột mã sản phẩm từ Excel và dán vào ô bên trái.</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL CHI TIẾT TỒN KHO THEO TỪNG KHO CỦA 1 MÃ SP -->
+  <div id="detailModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="detailModalTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <div>
+          <h2 id="detailModalTitle" class="section-heading">Chi tiết tồn kho sản phẩm</h2>
+          <p id="detailModalSub" class="section-desc"></p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="detailModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="detail-hero">
+        <div class="detail-thumb-box">
+          <img id="detailProductImg" alt="" class="detail-thumb">
+        </div>
+        <div class="detail-specs" id="detailSpecsGrid"></div>
+      </div>
+
+      <div class="table-scroll">
+        <table class="report-table">
+          <thead>
+            <tr>
+              <th>Nhóm kho</th>
+              <th>Mã kho</th>
+              <th>CL</th>
+              <th class="num">Tồn thực (TT)</th>
+              <th class="num">Tồn ảo (TA)</th>
+              <th class="num">Lệch (TT - TA)</th>
+            </tr>
+          </thead>
+          <tbody id="detailWarehousesBody"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL KẾT NỐI & ĐỒNG BỘ GOOGLE SHEETS -->
+  <div id="sheetsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="sheetsModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="sheetsModalTitle" class="section-heading">Kết nối Google Sheet Tồn kho (Độc lập với Sheet Báo giá)</h2>
+          <p class="section-desc">Sử dụng 1 file Google Sheet riêng chuyên lưu tồn kho hàng ngày để không ảnh hưởng tốc độ của Google Sheet Báo giá.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="sheetsModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <div class="modal-body">
+        <div class="field-stack">
+          <label for="gasUrlInput" class="field-label">URL Web App Google Apps Script</label>
+          <div class="url-row">
+            <input type="url" id="gasUrlInput" class="input" placeholder="https://script.google.com/macros/s/.../exec">
+            <button type="button" id="btnSaveAndTestGas" class="btn btn-primary">Lưu &amp; Kiểm tra</button>
+          </div>
+          <div class="sheets-quick-actions">
+            <button type="button" id="btnPullRemoteNow" class="btn btn-quiet">Tải tồn kho từ Google Sheets về máy</button>
+            <button type="button" id="btnPushCurrentNow" class="btn btn-quiet">Đẩy bản tồn đang mở lên Google Sheets</button>
+            <a id="openSpreadsheetLink" href="#" target="_blank" rel="noopener" class="text-link" hidden>Mở file Google Sheet</a>
+          </div>
+          <p id="gasTestMessage" class="feedback-msg" hidden></p>
+        </div>
+
+        <div id="updateLogSection" class="divider-block" hidden>
+          <h3 class="sub-heading">Nhật ký các lần cập nhật gần đây</h3>
+          <div class="table-scroll">
+            <table class="report-table">
+              <thead>
+                <tr>
+                  <th>Ngày tồn</th>
+                  <th>File nguồn</th>
+                  <th class="num">Kho HN (Thực / Ảo)</th>
+                  <th class="num">Kho NM (Thực / Ảo)</th>
+                  <th>Thời điểm đẩy</th>
+                </tr>
+              </thead>
+              <tbody id="updateLogBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="divider-block">
+          <div class="code-head">
+            <h3 class="sub-heading">Hướng dẫn cài đặt lần đầu trên Google Sheet mới (1 phút)</h3>
+            <button type="button" id="btnCopyGasSource" class="btn btn-quiet">Sao chép mã Code.gs</button>
+          </div>
+          <ol class="setup-steps">
+            <li>Tạo một Google Sheet mới, vào menu <strong>Tiện ích mở rộng (Extensions)</strong> &rarr; <strong>Apps Script</strong>.</li>
+            <li>Xóa mã mặc định, bấm <strong>Sao chép mã Code.gs</strong> ở trên rồi dán vào và nhấn Lưu (Ctrl+S).</li>
+            <li>Chọn <strong>Triển khai (Deploy)</strong> &rarr; <strong>Tùy chọn triển khai mới</strong> &rarr; Loại <strong>Ứng dụng web (Web app)</strong>.</li>
+            <li>Chọn Thực thi dưới dạng <strong>Tôi (Me)</strong>, Quyền truy cập <strong>Bất kỳ ai (Anyone)</strong>, bấm Triển khai rồi dán URL vào ô phía trên.</li>
+          </ol>
+          <textarea id="gasSourceBox" class="code-textarea" rows="7" readonly aria-label="Mã nguồn Google Apps Script"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script src="./js/config.js?v=20261211d"></script>
+  <script src="./js/gas-code.js?v=20261211d"></script>
+  <script src="./js/xlsx-parser.js?v=20261211d"></script>
+  <script src="./js/sheets-sync.js?v=20261211d"></script>
+  <script src="./js/app.js?v=20261211d"></script>
+</body>
+</html>
