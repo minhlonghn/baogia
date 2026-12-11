@@ -217,20 +217,12 @@
 
   function evaluateQuoteLine(stock, reqQty) {
     const qty = Math.max(0, Number(reqQty) || 0);
-    const uHnTA = Math.max(0, stock.hnTA);
-    const uNmTA = Math.max(0, stock.nmTA);
-    const uHnTT = Math.max(0, stock.hnTT);
-    const uNmTT = Math.max(0, stock.nmTT);
+    // Căn cứ 100% theo Tồn ảo (TA = Tồn thực - SL đơn đã giữ); nếu TA <= 0 coi như khả dụng = 0
+    const uHnTA = Math.max(0, Number(stock.hnTA) || 0);
+    const uNmTA = Math.max(0, Number(stock.nmTA) || 0);
 
-    if (stock.hnTA >= qty) {
+    if (uHnTA >= qty) {
       return { bucket: "ok_hn", label: "Đủ tại HN", cls: "stock-badge stock-badge-ok" };
-    }
-    if (stock.hnTT >= qty) {
-      return {
-        bucket: "ok_hn",
-        label: `HN đủ thực (ảo ${fmtNum(stock.hnTA)})`,
-        cls: "stock-badge stock-badge-warn"
-      };
     }
     if (uHnTA + uNmTA >= qty) {
       const pull = qty - uHnTA;
@@ -240,18 +232,10 @@
         cls: "stock-badge stock-badge-warn"
       };
     }
-    if (uHnTT + uNmTT >= qty) {
-      const pull = qty - uHnTT;
-      return {
-        bucket: "need_nm",
-        label: `NM còn thực (cần ${fmtNum(pull)}, ảo ≤ 0)`,
-        cls: "stock-badge stock-badge-warn"
-      };
-    }
-    const shortReal = qty - (uHnTT + uNmTT);
+    const shortTA = qty - (uHnTA + uNmTA);
     return {
       bucket: "short",
-      label: `Thiếu thực ${fmtNum(shortReal)}`,
+      label: uHnTA + uNmTA === 0 ? `Hết tồn ảo (Thiếu ${fmtNum(shortTA)})` : `Thiếu ${fmtNum(shortTA)} tồn ảo`,
       cls: "stock-badge stock-badge-danger"
     };
   }
@@ -407,7 +391,7 @@
 
     lastEvalRows = evalRows;
     summaryEl.textContent =
-      `Đang kiểm ${fmtNum(items.length)} dòng báo giá · Đủ tại HN: ${fmtNum(okHn)} · Điều/Còn thực ở NM: ${fmtNum(needNm)} · Thiếu/Chưa có mã: ${fmtNum(shortOrMissing)}`;
+      `Đang kiểm ${fmtNum(items.length)} dòng (căn cứ theo Tồn ảo) · Đủ tại HN: ${fmtNum(okHn)} · Điều thêm NM: ${fmtNum(needNm)} · Thiếu tồn ảo / Chưa có mã: ${fmtNum(shortOrMissing)}`;
     tbody.innerHTML = htmlRows.join("");
   }
 

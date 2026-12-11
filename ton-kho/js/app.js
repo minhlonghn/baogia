@@ -571,45 +571,33 @@
   }
 
   function evaluateFulfillment(found, reqQty) {
-    const usableHnTA = Math.max(0, found.hnTA);
-    const usableNmTA = Math.max(0, found.nmTA);
-    const usableHnTT = Math.max(0, found.hnTT);
-    const usableNmTT = Math.max(0, found.nmTT);
+    const qty = Math.max(0, Number(reqQty) || 0);
+    // Căn cứ 100% theo Tồn ảo (TA = Tồn thực - SL đơn đã giữ)
+    const usableHnTA = Math.max(0, Number(found.hnTA) || 0);
+    const usableNmTA = Math.max(0, Number(found.nmTA) || 0);
 
-    if (found.hnTA >= reqQty) {
+    if (usableHnTA >= qty) {
       return {
         bucket: "ok_hn",
         label: "Đủ tại HN",
         css: "status-cell status-ok"
       };
     }
-    if (found.hnTT >= reqQty) {
-      return {
-        bucket: "ok_hn",
-        label: "HN đủ thực (ảo " + fmtNum(found.hnTA) + ")",
-        css: "status-cell status-warn"
-      };
-    }
-    if (usableHnTA + usableNmTA >= reqQty) {
-      const pull = reqQty - usableHnTA;
+    if (usableHnTA + usableNmTA >= qty) {
+      const pull = qty - usableHnTA;
       return {
         bucket: "need_nm",
         label: "Điều thêm NM (" + fmtNum(pull) + ")",
         css: "status-cell status-warn"
       };
     }
-    if (usableHnTT + usableNmTT >= reqQty) {
-      const pull = reqQty - usableHnTT;
-      return {
-        bucket: "need_nm",
-        label: "NM còn thực (cần " + fmtNum(pull) + ", ảo âm/0)",
-        css: "status-cell status-warn"
-      };
-    }
-    const missingReal = reqQty - (usableHnTT + usableNmTT);
+    const missingVirtual = qty - (usableHnTA + usableNmTA);
     return {
       bucket: "short",
-      label: "Thiếu thực " + fmtNum(missingReal),
+      label:
+        usableHnTA + usableNmTA === 0
+          ? "Hết tồn ảo (Thiếu " + fmtNum(missingVirtual) + ")"
+          : "Thiếu " + fmtNum(missingVirtual) + " tồn ảo",
       css: "status-cell status-danger"
     };
   }
@@ -1477,7 +1465,7 @@
         '<th class="num">HN · Thực / Ảo</th>' +
         '<th class="num">Nhà máy · Thực / Ảo</th>' +
         "<th>Chi tiết kho NM (Thực / Ảo)</th>" +
-        "<th>Đáp ứng</th>" +
+        "<th>Đáp ứng (theo Tồn ảo)</th>" +
         "</tr>";
     } else {
       els.batchTableHead.innerHTML =
@@ -1590,11 +1578,11 @@
       els.batchSummaryText.textContent =
         "Đã tra " +
         fmtNum(results.length) +
-        " dòng · Đủ tại HN: " +
+        " dòng (căn cứ Tồn ảo) · Đủ tại HN: " +
         fmtNum(okHnCount) +
-        " · Điều thêm / Còn thực ở NM: " +
+        " · Điều thêm NM: " +
         fmtNum(needNmCount) +
-        " · Thiếu / Không có mã: " +
+        " · Thiếu tồn ảo / Không có mã: " +
         fmtNum(shortCount);
     } else {
       els.batchSummaryText.textContent =
