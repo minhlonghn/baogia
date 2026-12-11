@@ -1,7 +1,12 @@
 window.INVENTORY_CONFIG = {
   APP_TITLE: "Tồn Kho Minh Long I",
+  SPREADSHEET_ID: "1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM",
+  SPREADSHEET_URL: "https://docs.google.com/spreadsheets/d/1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM/edit",
   IMAGE_URL_TEMPLATE: "https://product.minhlong.com/product/{MSP}/avatar.png",
-  DEFAULT_APPS_SCRIPT_URL: "",
+  DEFAULT_APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbxcSiQEapBkGYALPaPpKjZHAk6loDyOJ0jMy_sRIZpHvj146EUnAqBO3aUBZoM0ogbQyQ/exec",
+  LEGACY_APPS_SCRIPT_URLS: [
+    "https://script.google.com/macros/s/AKfycbzi0-oIzhf2NnCDMQHcusxUyaCp49RbyE4JLwZk4VU06yUSNEwk3j7KDLFZxOSH1-xPBQ/exec"
+  ],
   BATCH_UPLOAD_SIZE: 4000,
   PAGE_SIZE: 100,
   STORAGE_KEYS: {

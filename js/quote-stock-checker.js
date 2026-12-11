@@ -1,7 +1,7 @@
 /**
  * Kiểm tồn kho trực tiếp cho các mã đang soạn trong Báo giá
  * - Đọc từ bộ nhớ IndexedDB dùng chung với mục Kiểm tồn kho (/ton-kho/)
- * - Hoặc tải trực tiếp từ Google Sheet Tồn kho (Google Sheet số 2, độc lập với Google Sheet Báo giá)
+ * - Hoặc tải trực tiếp từ 4 sheet tồn kho (KhoHaNoi, KhoNhaMay, ThongTinTonKho, NhatKyCapNhat) trong cùng Google Sheet Báo giá
  * - Phân biệt chuẩn Tồn thực (TT: Cột H ở HN, Cột G ở NM) và Tồn ảo (TA: Cột I ở HN, Cột H ở NM)
  */
 (function () {
@@ -100,16 +100,22 @@
   }
 
   function getInventoryGasUrl() {
-    return (localStorage.getItem(INV_STORAGE_URL_KEY) || "").trim();
+    const customInv = (localStorage.getItem(INV_STORAGE_URL_KEY) || "").trim();
+    if (customInv) return customInv;
+    if (window.SheetsAPI && typeof window.SheetsAPI.getAppsScriptUrl === "function") {
+      const mainUrl = (window.SheetsAPI.getAppsScriptUrl() || "").trim();
+      if (mainUrl) return mainUrl;
+    }
+    return ((window.APP_CONFIG && window.APP_CONFIG.DEFAULT_APPS_SCRIPT_URL) || "").trim();
   }
 
-  async function pullInventoryFromSecondSheet() {
+  async function pullInventoryFromSheet() {
     const url = getInventoryGasUrl();
     if (!url) {
-      throw new Error("Chưa cấu hình URL Google Sheet Tồn kho. Hãy mở trang Kiểm tồn kho để kết nối hoặc đẩy file Excel.");
+      throw new Error("Chưa cấu hình URL Google Sheets. Hãy mở trang Kiểm tồn kho để đẩy file Excel.");
     }
     const target = new URL(url);
-    target.searchParams.set("action", "bootstrap");
+    target.searchParams.set("action", "invBootstrap");
     const res = await fetch(target.toString(), { method: "GET", redirect: "follow" });
     if (!res.ok) throw new Error("HTTP " + res.status);
     const data = await res.json();
@@ -243,12 +249,12 @@
   async function ensureInventoryIndex(forceRemote) {
     let snap = null;
     if (forceRemote) {
-      snap = await pullInventoryFromSecondSheet();
+      snap = await pullInventoryFromSheet();
     } else {
       snap = await readSnapshotFromIdb();
       if (!snap && getInventoryGasUrl()) {
         try {
-          snap = await pullInventoryFromSecondSheet();
+          snap = await pullInventoryFromSheet();
         } catch {
           snap = null;
         }

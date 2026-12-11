@@ -11,11 +11,11 @@
 ## Chạy thử trên máy tính
 Chạy trực tiếp file `start.bat` (mở tại `http://localhost:8090`) hoặc đưa nguyên thư mục `ton-kho` lên GitHub Pages / Netlify.
 
-## Kết nối đồng bộ Google Sheets (chỉ cài 1 lần)
-1. Mở một file Google Sheet mới dành riêng cho Tồn kho.
+## Kết nối đồng bộ Google Sheets (chung file Sheet Báo giá)
+Dữ liệu tồn kho được lưu thành 4 trang tính riêng (`KhoHaNoi`, `KhoNhaMay`, `ThongTinTonKho`, `NhatKyCapNhat`) ngay trong cùng Google Sheet Minh Long I (`1zFyuoilawTcTmjXGaNyMf06ANJdiF8U8iOuSkPq3INM`) và kết nối sẵn mặc định qua `DEFAULT_APPS_SCRIPT_URL` trong `ton-kho/js/config.js`.
+
+Nếu cần cập nhật lại mã Apps Script:
+1. Mở Google Sheet dữ liệu ở nút **Mở file Google Sheet** trên Web Tồn Kho.
 2. Vào **Tiện ích mở rộng (Extensions)** -> **Apps Script**.
-3. Mở Web Tồn Kho, bấm nút **Google Sheets** ở góc trên bên phải -> bấm **Sao chép mã Code.gs** rồi dán vào `Code.gs` trên Apps Script và nhấn Lưu (`Ctrl+S`).
-4. Chọn **Triển khai (Deploy)** -> **Tùy chọn triển khai mới** -> **Ứng dụng web (Web app)**:
-   - Thực thi dưới dạng: **Tôi (Me)**
-   - Người có quyền truy cập: **Bất kỳ ai (Anyone)**
-5. Dán URL Web App vào ô kết nối trên Web Tồn Kho và bấm **Lưu & Kiểm tra**.
+3. Bấm **Sao chép mã Code.gs** rồi dán vào `Code.gs` trên Apps Script và nhấn Lưu (`Ctrl+S`).
+4. Chọn **Triển khai (Deploy)** -> **Quản lý các tùy chọn triển khai** (hoặc Tùy chọn triển khai mới) -> **Ứng dụng web (Web app)** với quyền **Bất kỳ ai (Anyone)**.

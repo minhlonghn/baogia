@@ -345,8 +345,8 @@
     <div class="modal modal-lg">
       <div class="modal-header">
         <div>
-          <h2 id="sheetsModalTitle" class="section-heading">Kết nối Google Sheet Tồn kho (Độc lập với Sheet Báo giá)</h2>
-          <p class="section-desc">Sử dụng 1 file Google Sheet riêng chuyên lưu tồn kho hàng ngày để không ảnh hưởng tốc độ của Google Sheet Báo giá.</p>
+          <h2 id="sheetsModalTitle" class="section-heading">Kết nối Google Sheet Tồn kho (chung Google Sheet Báo giá)</h2>
+          <p class="section-desc">Lưu trữ trên 4 tab riêng (<code>KhoHaNoi</code>, <code>KhoNhaMay</code>, <code>ThongTinTonKho</code>, <code>NhatKyCapNhat</code>) trong cùng Google Sheet Minh Long I, đã kết nối sẵn mặc định.</p>
         </div>
         <button type="button" class="btn-icon" data-close-modal="sheetsModal" aria-label="Đóng">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -391,14 +391,14 @@
 
         <div class="divider-block">
           <div class="code-head">
-            <h3 class="sub-heading">Hướng dẫn cài đặt lần đầu trên Google Sheet mới (1 phút)</h3>
+            <h3 class="sub-heading">Hướng dẫn cập nhật hoặc cài lại mã Apps Script (nếu đổi Sheet)</h3>
             <button type="button" id="btnCopyGasSource" class="btn btn-quiet">Sao chép mã Code.gs</button>
           </div>
           <ol class="setup-steps">
-            <li>Tạo một Google Sheet mới, vào menu <strong>Tiện ích mở rộng (Extensions)</strong> &rarr; <strong>Apps Script</strong>.</li>
-            <li>Xóa mã mặc định, bấm <strong>Sao chép mã Code.gs</strong> ở trên rồi dán vào và nhấn Lưu (Ctrl+S).</li>
-            <li>Chọn <strong>Triển khai (Deploy)</strong> &rarr; <strong>Tùy chọn triển khai mới</strong> &rarr; Loại <strong>Ứng dụng web (Web app)</strong>.</li>
-            <li>Chọn Thực thi dưới dạng <strong>Tôi (Me)</strong>, Quyền truy cập <strong>Bất kỳ ai (Anyone)</strong>, bấm Triển khai rồi dán URL vào ô phía trên.</li>
+            <li>Mở Google Sheet dữ liệu ở nút <strong>Mở file Google Sheet</strong> phía trên, vào menu <strong>Tiện ích mở rộng (Extensions)</strong> &rarr; <strong>Apps Script</strong>.</li>
+            <li>Xóa mã cũ, bấm <strong>Sao chép mã Code.gs</strong> ở trên rồi dán vào và nhấn Lưu (Ctrl+S).</li>
+            <li>Chọn <strong>Triển khai (Deploy)</strong> &rarr; <strong>Quản lý các tùy chọn triển khai</strong> (hoặc Tùy chọn triển khai mới) &rarr; Loại <strong>Ứng dụng web (Web app)</strong>.</li>
+            <li>Chọn Thực thi dưới dạng <strong>Tôi (Me)</strong>, Quyền truy cập <strong>Bất kỳ ai (Anyone)</strong>, bấm Triển khai (hệ thống mặc định tự dùng URL chung của Sheet Báo giá).</li>
           </ol>
           <textarea id="gasSourceBox" class="code-textarea" rows="7" readonly aria-label="Mã nguồn Google Apps Script"></textarea>
         </div>
@@ -408,10 +408,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./js/config.js?v=20261211e"></script>
-  <script src="./js/gas-code.js?v=20261211e"></script>
+  <script src="./js/config.js?v=20261211g"></script>
+  <script src="./js/gas-code.js?v=20261211g"></script>
   <script src="./js/xlsx-parser.js?v=20261211e"></script>
-  <script src="./js/sheets-sync.js?v=20261211e"></script>
+  <script src="./js/sheets-sync.js?v=20261211g"></script>
   <script src="./js/app.js?v=20261211e"></script>
 </body>
 </html>

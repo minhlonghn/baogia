@@ -2,7 +2,16 @@
   const cfg = window.INVENTORY_CONFIG;
 
   function getAppsScriptUrl() {
-    return (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
+    const saved = (localStorage.getItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL) || "").trim();
+    if (saved && Array.isArray(cfg.LEGACY_APPS_SCRIPT_URLS) && cfg.LEGACY_APPS_SCRIPT_URLS.includes(saved)) {
+      try {
+        localStorage.removeItem(cfg.STORAGE_KEYS.APPS_SCRIPT_URL);
+      } catch {
+        // ignore
+      }
+      return (cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
+    }
+    return (saved || cfg.DEFAULT_APPS_SCRIPT_URL || "").trim();
   }
 
   function setAppsScriptUrl(url) {
@@ -10,7 +19,7 @@
   }
 
   function getSpreadsheetUrl() {
-    return (localStorage.getItem(cfg.STORAGE_KEYS.SPREADSHEET_URL) || "").trim();
+    return (localStorage.getItem(cfg.STORAGE_KEYS.SPREADSHEET_URL) || cfg.SPREADSHEET_URL || "").trim();
   }
 
   function setSpreadsheetUrl(url) {
@@ -104,7 +113,7 @@
   async function pingConnection(customUrl) {
     const url = (customUrl || getAppsScriptUrl()).trim();
     if (!url) throw new Error("Chưa nhập URL Google Apps Script");
-    return await fetchGet(url, { action: "ping" });
+    return await fetchGet(url, { action: "invPing" });
   }
 
   async function pullFromSheets(forceFull) {
@@ -116,7 +125,7 @@
 
     if (!forceFull && cached && cached.meta && cached.meta.capNhatLuc) {
       try {
-        const metaRes = await fetchGet(url, { action: "meta" });
+        const metaRes = await fetchGet(url, { action: "invMeta" });
         const remoteStamp = metaRes.meta && metaRes.meta.capNhatLuc ? String(metaRes.meta.capNhatLuc) : "";
         if (!remoteStamp) {
           return { source: "cache", snapshot: cached, spreadsheetName: metaRes.spreadsheetName };
@@ -131,7 +140,7 @@
       }
     }
 
-    const full = await fetchGet(url, { action: "bootstrap" });
+    const full = await fetchGet(url, { action: "invBootstrap" });
     if ((!full.hnRows || !full.hnRows.length) && (!full.nmRows || !full.nmRows.length) && cached) {
       return { source: "cache", snapshot: cached, spreadsheetName: full.spreadsheetName };
     }
