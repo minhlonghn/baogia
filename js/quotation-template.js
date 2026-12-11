@@ -608,6 +608,7 @@
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
 
     const showDiscount = !quote.hideDiscount;
+    const showRetailPrice = !quote.hideRetailPrice;
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
@@ -616,8 +617,8 @@
 
     // Price group columns: if extra fees exist -> [GIÁ SP] + active fees + [ĐƠN GIÁ]; otherwise single [GIÁ BÁN (-VAT)]
     const priceSubColCount = hasExtraFees ? extraFeeCount + 2 : 1;
-    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, GIÁ BÁN LẺ (+VAT), priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
-    const totalCols = 5 + priceSubColCount + 3;
+    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, [GIÁ BÁN LẺ (+VAT)], priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
+    const totalCols = (showRetailPrice ? 5 : 4) + priceSubColCount + 3;
     const summaryLabelColspan = totalCols - 2;
 
     // Dynamic geometry: keep HÌNH ẢNH large & prominent, flex smoothly for large numbers
@@ -693,7 +694,7 @@
       const minNum = fPt <= 6.3 ? Math.max(48, numColW - 4) : numColW;
       const minFee = fPt <= 6.3 ? Math.max(42, feeColW - 3) : feeColW;
 
-      const cGiaLe = calcAdaptiveNumColPx(giaLeStrs, fPt, minNum, regPadPx, false);
+      const cGiaLe = showRetailPrice ? calcAdaptiveNumColPx(giaLeStrs, fPt, minNum, regPadPx, false) : 0;
       const cGiaBanMain = calcAdaptiveNumColPx(
         giaBanStrs,
         fPt,
@@ -775,8 +776,7 @@
         <col style="width:${sttColW}px;">
         <col>
         <col style="width:${imgColW}px;">
-        <col style="width:${dvtColW}px;">
-        <col style="width:${giaLeColW}px;">
+        <col style="width:${dvtColW}px;">${showRetailPrice ? `\n        <col style="width:${giaLeColW}px;">` : ""}
         <col style="width:${giaBanColW}px;">${
           hasExtraFees
             ? `${showGiaIn ? `\n        <col style="width:${giaInColW}px;">` : ""}${
@@ -796,8 +796,7 @@
           <th rowspan="2">STT</th>
           <th rowspan="2">SẢN PHẨM</th>
           <th rowspan="2">HÌNH ẢNH</th>
-          <th rowspan="2">ĐVT</th>
-          <th rowspan="2">GIÁ BÁN LẺ<br>(+VAT)</th>
+          <th rowspan="2">ĐVT</th>${showRetailPrice ? "\n          <th rowspan=\"2\">GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
           <th colspan="${priceSubColCount}">GIÁ BÁN (-VAT)</th>
           <th rowspan="2">SỐ<br>LƯỢNG</th>
           <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>
@@ -815,8 +814,7 @@
           <th>STT</th>
           <th>SẢN PHẨM</th>
           <th>HÌNH ẢNH</th>
-          <th>ĐVT</th>
-          <th>GIÁ BÁN LẺ<br>(+VAT)</th>
+          <th>ĐVT</th>${showRetailPrice ? "\n          <th>GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
           <th>GIÁ BÁN<br>(-VAT)</th>
           <th>SỐ<br>LƯỢNG</th>
           <th>THÀNH TIỀN<br>(-VAT)</th>
@@ -851,6 +849,10 @@
             <td class="c-num c-strong">${row.donGiaB2b > 0 ? fmtMoney(row.donGiaB2b) : "-"}</td>`
               : `\n            <td class="c-num c-strong">${giaSpInner}</td>`;
 
+            const giaLeCell = showRetailPrice
+              ? `\n            <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>`
+              : "";
+
             return `
           <tr class="item-row">
             <td class="c-center c-muted">${row.stt}</td>
@@ -860,8 +862,7 @@
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.tenB2bDisplay || row.msp)}" onerror="this.style.display='none'">`
                 : ""
             }</td>
-            <td class="c-center">${escapeHtml(row.dvt)}</td>
-            <td class="c-num">${row.giaLeCoVat > 0 ? fmtMoney(row.giaLeCoVat) : "-"}</td>${priceCells}
+            <td class="c-center">${escapeHtml(row.dvt)}</td>${giaLeCell}${priceCells}
             <td class="c-center c-strong c-sl">${fmtInt(row.sl)}</td>
             <td class="c-num">${thanhTienCell}</td>
             <td class="c-num c-grand-cell">${tongCongCell}</td>
@@ -1139,20 +1140,22 @@
     const contactWithTel = [quote.nguoiLienHe, quote.telKh].map((v) => String(v || "").trim()).filter(Boolean).join(" - ");
     const imageTemplate = s.image_url_template || window.APP_CONFIG.IMAGE_URL_TEMPLATE;
     const showDiscount = !quote.hideDiscount;
-    const totalCols = showDiscount ? 12 : 11;
+    const showRetailPrice = !quote.hideRetailPrice;
+    const hiddenCount = (showRetailPrice ? 0 : 1) + (showDiscount ? 0 : 1);
+    const totalCols = 12 - hiddenCount;
 
-    // Standard mode: executive B2B proportion, balanced 12/11-column grid with adaptive numeric widths
-    const baseSttW = showDiscount ? 28 : 29;
-    const baseMspW = showDiscount ? 64 : 66;
-    const baseBoW = showDiscount ? 48 : 50;
-    const baseHvW = showDiscount ? 46 : 48;
-    const baseDvtW = showDiscount ? 32 : 33;
-    const baseSlW = showDiscount ? 36 : 38;
-    const baseImgW = showDiscount ? 100 : 116;
-    const baseGiaLeW = showDiscount ? 60 : 61;
+    // Standard mode: executive B2B proportion, balanced 12/11/10-column grid with adaptive numeric widths
+    const baseSttW = hiddenCount === 0 ? 28 : 29;
+    const baseMspW = hiddenCount === 0 ? 64 : 66;
+    const baseBoW = hiddenCount === 0 ? 48 : 50;
+    const baseHvW = hiddenCount === 0 ? 46 : 48;
+    const baseDvtW = hiddenCount === 0 ? 32 : 33;
+    const baseSlW = hiddenCount === 0 ? 36 : 38;
+    const baseImgW = hiddenCount === 0 ? 100 : hiddenCount === 1 ? 116 : 136;
+    const baseGiaLeW = showRetailPrice ? (hiddenCount === 0 ? 60 : 61) : 0;
     const baseCkW = showDiscount ? 38 : 0;
-    const baseGiaBanW = showDiscount ? 60 : 61;
-    const baseTtW = showDiscount ? 74 : 76;
+    const baseGiaBanW = hiddenCount === 0 ? 60 : 61;
+    const baseTtW = hiddenCount === 0 ? 74 : 76;
 
     const stdSlStrs = totals.rows.map((r) => fmtInt(r.sl));
     stdSlStrs.push(fmtInt(totals.totalQty));
@@ -1172,7 +1175,7 @@
       const boldPadPx = padX * 2 + 4;
 
       const cSl = calcAdaptiveNumColPx(stdSlStrs, fPt, baseSlW, boldPadPx, true);
-      const cGiaLe = calcAdaptiveNumColPx(stdGiaLeStrs, fPt, baseGiaLeW, regPadPx, false);
+      const cGiaLe = showRetailPrice ? calcAdaptiveNumColPx(stdGiaLeStrs, fPt, baseGiaLeW, regPadPx, false) : 0;
       const cGiaBan = calcAdaptiveNumColPx(stdGiaBanStrs, fPt, baseGiaBanW, boldPadPx, true);
       const cTt = calcAdaptiveNumColPx(stdTtStrs, fPt, baseTtW, boldPadPx, true);
 
@@ -1256,8 +1259,7 @@
         <col style="width:${hvW}px;">
         <col style="width:${dvtW}px;">
         <col style="width:${slW}px;">
-        <col style="width:${imgW}px;">
-        <col style="width:${giaLeW}px;">${showDiscount ? `\n        <col style="width:${ckW}px;">` : ""}
+        <col style="width:${imgW}px;">${showRetailPrice ? `\n        <col style="width:${giaLeW}px;">` : ""}${showDiscount ? `\n        <col style="width:${ckW}px;">` : ""}
         <col style="width:${giaBanW}px;">
         <col style="width:${ttW}px;">
       </colgroup>`;
@@ -1268,7 +1270,9 @@
             const imgSrc = row.hideImage
               ? ""
               : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
-            const giaLeCell = row.giaLe > 0 ? fmtMoney(row.giaLe) : "-";
+            const giaLeCell = showRetailPrice
+              ? `\n            <td class="col-num">${row.giaLe > 0 ? fmtMoney(row.giaLe) : "-"}</td>`
+              : "";
             const giaBanCell = row.giaBan > 0 ? fmtMoney(row.giaBan) : "-";
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             const ckText = row.giaLe === 0 && row.ck === 0 ? "-" : fmtPercent(row.ck);
@@ -1286,8 +1290,7 @@
               imgSrc
                 ? `<img src="${escapeHtml(imgSrc)}" referrerpolicy="no-referrer" alt="${escapeHtml(row.msp)}" onerror="this.style.display='none'">`
                 : ""
-            }</td>
-            <td class="col-num">${giaLeCell}</td>${ckCell}
+            }</td>${giaLeCell}${ckCell}
             <td class="col-num col-strong">${giaBanCell}</td>
             <td class="col-num col-grand">${thanhTienCell}</td>
           </tr>`;
@@ -1434,8 +1437,7 @@
           <th>HOA<br>VĂN</th>
           <th>ĐVT</th>
           <th>SL</th>
-          <th>HÌNH ẢNH</th>
-          <th>GIÁ LẺ<br>(-VAT)</th>${showDiscount ? "\n          <th>% CK</th>" : ""}
+          <th>HÌNH ẢNH</th>${showRetailPrice ? "\n          <th>GIÁ LẺ<br>(-VAT)</th>" : ""}${showDiscount ? "\n          <th>% CK</th>" : ""}
           <th>GIÁ BÁN<br>(-VAT)</th>
           <th>THÀNH TIỀN<br>(-VAT)</th>
         </tr>

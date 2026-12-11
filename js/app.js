@@ -222,6 +222,7 @@
       ngayBg: today,
       hieuLucDen: addDaysIso(today, validDays),
       hideDiscount: false,
+      hideRetailPrice: false,
       tenKhachHang: "",
       nguoiLienHe: "",
       diaChi: "",
@@ -417,6 +418,9 @@
     const b2bBand = $("b2bControlsBand");
     if (b2bBand) b2bBand.style.display = isB2b ? "flex" : "none";
 
+    const hideRetailWrap = $("wrapHideRetailPrice");
+    if (hideRetailWrap) hideRetailWrap.style.display = "";
+
     const hideCkWrap = $("wrapHideDiscount");
     if (hideCkWrap) hideCkWrap.style.display = "";
 
@@ -578,6 +582,7 @@
     $("fHieuLucDen").value = q.hieuLucDen || "";
     $("fVatPercent").value = q.vatPercent != null ? q.vatPercent : 8;
     if ($("fHideDiscount")) $("fHideDiscount").checked = Boolean(q.hideDiscount);
+    if ($("fHideRetailPrice")) $("fHideRetailPrice").checked = Boolean(q.hideRetailPrice);
     if ($("fPhiVanChuyen")) $("fPhiVanChuyen").value = Number(q.phiVanChuyen) || 0;
     $("fTenKhachHang").value = q.tenKhachHang || "";
     $("fNguoiLienHe").value = q.nguoiLienHe || "";
@@ -744,6 +749,7 @@
     q.hieuLucDen = $("fHieuLucDen").value;
     q.vatPercent = Number($("fVatPercent").value) || 0;
     q.hideDiscount = Boolean($("fHideDiscount") && $("fHideDiscount").checked);
+    q.hideRetailPrice = Boolean($("fHideRetailPrice") && $("fHideRetailPrice").checked);
     if ($("fPhiVanChuyen")) {
       q.phiVanChuyen = Math.max(0, Math.round(Number($("fPhiVanChuyen").value) || 0));
     }
@@ -1185,6 +1191,7 @@
       hieuLucDen: String(q.hieuLucDen || ""),
       vatPercent: Number(q.vatPercent != null ? q.vatPercent : 8),
       hideDiscount: Boolean(q.hideDiscount),
+      hideRetailPrice: Boolean(q.hideRetailPrice),
       tenKhachHang: String(q.tenKhachHang || "").trim(),
       nguoiLienHe: String(q.nguoiLienHe || "").trim(),
       telKh: String(q.telKh || "").trim(),
@@ -1817,6 +1824,13 @@
 
     if ($("fHideDiscount")) {
       $("fHideDiscount").addEventListener("change", () => {
+        readFormIntoQuote();
+        renderTotalsAndPreview(true);
+      });
+    }
+
+    if ($("fHideRetailPrice")) {
+      $("fHideRetailPrice").addEventListener("change", () => {
         readFormIntoQuote();
         renderTotalsAndPreview(true);
       });

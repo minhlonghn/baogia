@@ -251,13 +251,14 @@
     });
 
     const showDiscount = !quote.hideDiscount;
+    const showRetailPrice = !quote.hideRetailPrice;
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
     const hasExtraFees = totals.hasExtraFees;
 
     // Large HÌNH ẢNH column (width 23), compact SẢN PHẨM column (width 21), dynamic numeric widths to avoid ###
-    const b2bGiaLeW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLeCoVat)), 14);
+    const b2bGiaLeW = showRetailPrice ? calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLeCoVat)), 14) : 0;
     const b2bGiaBanW = calcExcelNumWidth(
       totals.rows.map((r) => {
         const base = tpl.fmtMoney(r.giaBan);
@@ -284,10 +285,10 @@
       { key: "stt", width: 5 },
       { key: "sp", width: 21 },
       { key: "img", width: 23 },
-      { key: "dvt", width: 6.5 },
-      { key: "giaLe", width: b2bGiaLeW },
-      { key: "giaBan", width: b2bGiaBanW }
+      { key: "dvt", width: 6.5 }
     ];
+    if (showRetailPrice) colDefs.push({ key: "giaLe", width: b2bGiaLeW });
+    colDefs.push({ key: "giaBan", width: b2bGiaBanW });
     if (hasExtraFees) {
       if (showGiaIn) colDefs.push({ key: "giaIn", width: b2bGiaInW });
       if (showGiaHop) colDefs.push({ key: "giaHop", width: b2bGiaHopW });
@@ -305,6 +306,7 @@
     const lastColLetter = colLetter(totalCols);
 
     const idxOf = (k) => colDefs.findIndex((c) => c.key === k) + 1;
+    const colGiaLe = showRetailPrice ? idxOf("giaLe") : 0;
     const colGiaBan = idxOf("giaBan");
     const colDonGia = hasExtraFees ? idxOf("donGia") : colGiaBan;
     const colSl = idxOf("sl");
@@ -370,7 +372,7 @@
     });
     styleInfoCardRange(ws, 8, 1, 11, totalCols);
     for (let r = 8; r <= 11; r++) {
-      const divCell = ws.getCell(r, 8);
+      const divCell = ws.getCell(r, rightLblCol);
       divCell.border = Object.assign({}, divCell.border || {}, { left: THIN_SLATE });
     }
 
@@ -427,12 +429,14 @@
         [1, "STT"],
         [2, "SẢN PHẨM"],
         [3, "HÌNH ẢNH"],
-        [4, "ĐVT"],
-        [5, "GIÁ BÁN LẺ\n(+VAT)"],
+        [4, "ĐVT"]
+      ];
+      if (showRetailPrice) topRowspans.push([colGiaLe, "GIÁ BÁN LẺ\n(+VAT)"]);
+      topRowspans.push(
         [colSl, "SỐ\nLƯỢNG"],
         [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
         [colTongCong, "TỔNG CỘNG\n(+VAT)"]
-      ];
+      );
 
       topRowspans.forEach(([c, label]) => {
         ws.mergeCells(hRow1, c, hRow2, c);
@@ -460,13 +464,15 @@
         [1, "STT"],
         [2, "SẢN PHẨM"],
         [3, "HÌNH ẢNH"],
-        [4, "ĐVT"],
-        [5, "GIÁ BÁN LẺ\n(+VAT)"],
+        [4, "ĐVT"]
+      ];
+      if (showRetailPrice) singleHeaders.push([colGiaLe, "GIÁ BÁN LẺ\n(+VAT)"]);
+      singleHeaders.push(
         [colGiaBan, "GIÁ BÁN\n(-VAT)"],
         [colSl, "SỐ\nLƯỢNG"],
         [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
         [colTongCong, "TỔNG CỘNG\n(+VAT)"]
-      ];
+      );
       singleHeaders.forEach(([c, label]) => styleHeaderCell(ws.getCell(hRow, c), label, NAVY_HEX));
       firstItemRow = 18;
     }
@@ -533,11 +539,13 @@
         cDvt.font = { name: FONT_NAME, size: 8.5 };
         cDvt.alignment = { horizontal: "center", vertical: "middle" };
 
-        const cGiaLe = ws.getCell(r, 5);
-        cGiaLe.value = Number(row.giaLeCoVat) || 0;
-        cGiaLe.numFmt = '#,##0;-#,##0;"-"';
-        cGiaLe.font = { name: FONT_NAME, size: 8.5 };
-        cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
+        if (showRetailPrice) {
+          const cGiaLe = ws.getCell(r, colGiaLe);
+          cGiaLe.value = Number(row.giaLeCoVat) || 0;
+          cGiaLe.numFmt = '#,##0;-#,##0;"-"';
+          cGiaLe.font = { name: FONT_NAME, size: 8.5 };
+          cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
+        }
 
         const ckVal = Number(Number(row.ck || 0).toFixed(2));
         const cGiaBan = ws.getCell(r, colGiaBan);
@@ -845,48 +853,47 @@
     });
 
     const showDiscount = !quote.hideDiscount;
-    const totalCols = showDiscount ? 12 : 11;
-    const lastColLetter = showDiscount ? "L" : "K";
+    const showRetailPrice = !quote.hideRetailPrice;
+    const hiddenCount = (showRetailPrice ? 0 : 1) + (showDiscount ? 0 : 1);
 
     const stdSlW = calcExcelNumWidth(
       totals.rows.map((r) => tpl.fmtInt(r.sl)).concat([tpl.fmtInt(totals.totalQty)]),
-      showDiscount ? 6.5 : 7
+      hiddenCount === 0 ? 6.5 : 7
     );
-    const stdGiaLeW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLe)), showDiscount ? 13 : 14);
-    const stdGiaBanW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaBan)), showDiscount ? 13 : 14);
+    const stdGiaLeW = showRetailPrice
+      ? calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaLe)), hiddenCount === 0 ? 13 : 14)
+      : 0;
+    const stdGiaBanW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.giaBan)), hiddenCount === 0 ? 13 : 14);
     const stdTtW = calcExcelNumWidth(
       totals.rows.map((r) => tpl.fmtMoney(r.thanhTien)).concat([tpl.fmtMoney(totals.grandTotal)]),
-      showDiscount ? 16 : 16.5
+      hiddenCount === 0 ? 16 : 16.5
     );
 
-    ws.columns = showDiscount
-      ? [
-          { width: 5 },        // A: STT
-          { width: 14 },       // B: MÃ HÀNG
-          { width: 23 },       // C: TÊN HÀNG
-          { width: 11 },       // D: BỘ
-          { width: 11 },       // E: HOA VĂN
-          { width: 6.5 },      // F: ĐVT
-          { width: stdSlW },   // G: SL
-          { width: 18 },       // H: HÌNH ẢNH (enlarged)
-          { width: stdGiaLeW },// I: GIÁ LẺ
-          { width: 8 },        // J: % CK
-          { width: stdGiaBanW },// K: GIÁ BÁN
-          { width: stdTtW }    // L: THÀNH TIỀN (-VAT)
-        ]
-      : [
-          { width: 5.5 },      // A: STT
-          { width: 14.5 },     // B: MÃ HÀNG
-          { width: 25 },       // C: TÊN HÀNG
-          { width: 12 },       // D: BỘ
-          { width: 12 },       // E: HOA VĂN
-          { width: 7 },        // F: ĐVT
-          { width: stdSlW },   // G: SL
-          { width: 19 },       // H: HÌNH ẢNH (enlarged)
-          { width: stdGiaLeW },// I: GIÁ LẺ
-          { width: stdGiaBanW },// J: GIÁ BÁN
-          { width: stdTtW }    // K: THÀNH TIỀN (-VAT)
-        ];
+    const colDefs = [
+      { key: "stt", width: hiddenCount === 0 ? 5 : 5.5 },
+      { key: "msp", width: hiddenCount === 0 ? 14 : 14.5 },
+      { key: "ten", width: hiddenCount === 0 ? 23 : hiddenCount === 1 ? 25 : 27 },
+      { key: "bo", width: hiddenCount === 0 ? 11 : 12 },
+      { key: "hv", width: hiddenCount === 0 ? 11 : 12 },
+      { key: "dvt", width: hiddenCount === 0 ? 6.5 : 7 },
+      { key: "sl", width: stdSlW },
+      { key: "img", width: hiddenCount === 0 ? 18 : hiddenCount === 1 ? 19 : 21 }
+    ];
+    if (showRetailPrice) colDefs.push({ key: "giaLe", width: stdGiaLeW });
+    if (showDiscount) colDefs.push({ key: "ck", width: 8 });
+    colDefs.push(
+      { key: "giaBan", width: stdGiaBanW },
+      { key: "thanhTien", width: stdTtW }
+    );
+
+    ws.columns = colDefs.map((c) => ({ width: c.width }));
+    const totalCols = colDefs.length;
+    const lastColLetter = colLetter(totalCols);
+    const idxOf = (k) => colDefs.findIndex((c) => c.key === k) + 1;
+    const colGiaLe = showRetailPrice ? idxOf("giaLe") : 0;
+    const colCk = showDiscount ? idxOf("ck") : 0;
+    const colGiaBan = idxOf("giaBan");
+    const colTotal = idxOf("thanhTien");
 
     // 1. Corporate Letterhead (Rows 1..4)
     writeCorporateLetterhead(wb, ws, totalCols, quote.headerUnit);
@@ -989,9 +996,9 @@
       "HOA\nVĂN",
       "ĐVT",
       "SL",
-      "HÌNH ẢNH",
-      "GIÁ LẺ\n(-VAT)"
+      "HÌNH ẢNH"
     ];
+    if (showRetailPrice) headers.push("GIÁ LẺ\n(-VAT)");
     if (showDiscount) headers.push("% CK");
     headers.push("GIÁ BÁN\n(-VAT)", "THÀNH TIỀN\n(-VAT)");
     headers.forEach((hText, i) => {
@@ -1088,46 +1095,40 @@
           }
         }
 
-        const cGiaLe = ws.getCell(r, 9);
-        cGiaLe.value = Number(row.giaLe) || 0;
-        cGiaLe.numFmt = '#,##0;-#,##0;"-"';
-        cGiaLe.font = { name: FONT_NAME, size: 8.5 };
-        cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
+        if (showRetailPrice) {
+          const cGiaLe = ws.getCell(r, colGiaLe);
+          cGiaLe.value = Number(row.giaLe) || 0;
+          cGiaLe.numFmt = '#,##0;-#,##0;"-"';
+          cGiaLe.font = { name: FONT_NAME, size: 8.5 };
+          cGiaLe.alignment = { horizontal: "right", vertical: "middle" };
+        }
 
         if (showDiscount) {
           const ckVal = Number(row.ck) || 0;
-          const cCk = ws.getCell(r, 10);
+          const cCk = ws.getCell(r, colCk);
           cCk.value = ckVal / 100;
           cCk.numFmt = Number.isInteger(ckVal) ? "0%" : "0.0%";
           cCk.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
           cCk.alignment = { horizontal: "center", vertical: "middle" };
-
-          const cGiaBan = ws.getCell(r, 11);
-          cGiaBan.value = row.giaLe > 0
-            ? { formula: `ROUND(I${r}*(1-J${r}),0)`, result: row.giaBan }
-            : (Number(row.giaBan) || 0);
-          cGiaBan.numFmt = '#,##0;-#,##0;"-"';
-          cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: true };
-          cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
-
-          const cTotal = ws.getCell(r, 12);
-          cTotal.value = { formula: `G${r}*K${r}`, result: row.thanhTien };
-          cTotal.numFmt = '#,##0;-#,##0;"-"';
-          cTotal.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
-          cTotal.alignment = { horizontal: "right", vertical: "middle" };
-        } else {
-          const cGiaBan = ws.getCell(r, 10);
-          cGiaBan.value = Number(row.giaBan) || 0;
-          cGiaBan.numFmt = '#,##0;-#,##0;"-"';
-          cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: true };
-          cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
-
-          const cTotal = ws.getCell(r, 11);
-          cTotal.value = { formula: `G${r}*J${r}`, result: row.thanhTien };
-          cTotal.numFmt = '#,##0;-#,##0;"-"';
-          cTotal.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
-          cTotal.alignment = { horizontal: "right", vertical: "middle" };
         }
+
+        const lGiaLe = colGiaLe ? colLetter(colGiaLe) : "";
+        const lCk = colCk ? colLetter(colCk) : "";
+        const lGiaBan = colLetter(colGiaBan);
+
+        const cGiaBan = ws.getCell(r, colGiaBan);
+        cGiaBan.value = showRetailPrice && showDiscount && row.giaLe > 0
+          ? { formula: `ROUND(${lGiaLe}${r}*(1-${lCk}${r}),0)`, result: row.giaBan }
+          : (Number(row.giaBan) || 0);
+        cGiaBan.numFmt = '#,##0;-#,##0;"-"';
+        cGiaBan.font = { name: FONT_NAME, size: 8.5, bold: true };
+        cGiaBan.alignment = { horizontal: "right", vertical: "middle" };
+
+        const cTotal = ws.getCell(r, colTotal);
+        cTotal.value = { formula: `G${r}*${lGiaBan}${r}`, result: row.thanhTien };
+        cTotal.numFmt = '#,##0;-#,##0;"-"';
+        cTotal.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
+        cTotal.alignment = { horizontal: "right", vertical: "middle" };
 
         for (let c = 1; c <= totalCols; c++) {
           const cell = ws.getCell(r, c);
