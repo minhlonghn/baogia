@@ -46,6 +46,9 @@
       "syncIndicatorDot",
       "syncStatusText",
       "btnToggleImporter",
+      "pendingPushBanner",
+      "pendingPushDesc",
+      "btnQuickPushLocalToSheet",
       "importerSection",
       "btnCloseImporter",
       "dropZoneBox",
@@ -1263,6 +1266,9 @@
       });
       state.snapshot = res.snapshot;
       renderUpdateLogs();
+      if (res.syncedRemote && els.pendingPushBanner) {
+        els.pendingPushBanner.hidden = true;
+      }
       setSyncUiState("synced", "Đã đồng bộ Sheet");
       els.syncProgressLabel.textContent =
         "Đồng bộ hoàn tất ngày tồn " + fmtIsoToVnDate(snapshotToPush.meta.ngayTonKho) + " lên Google Sheets.";
@@ -2170,17 +2176,24 @@
       els.gasTestMessage.textContent = "Đang tải bản tồn kho mới nhất từ Google Sheets...";
       try {
         const res = await sync.pullFromSheets(true);
-        if (res.snapshot && (res.snapshot.hnRows.length || res.snapshot.nmRows.length)) {
+        if (res.source === "cache-remote-empty") {
+          setSyncUiState("local", "Chưa đẩy lên Sheet");
+          if (els.pendingPushBanner) els.pendingPushBanner.hidden = false;
+          els.gasTestMessage.textContent =
+            "Google Sheet hiện chưa có dữ liệu tồn kho nào (vẫn đang hiển thị bản lưu trên máy này).";
+        } else if (res.snapshot && (res.snapshot.hnRows.length || res.snapshot.nmRows.length)) {
           state.snapshot = res.snapshot;
           buildIndexes(res.snapshot);
           updateSummaryMetrics();
           populateWarehouseFilterOptions();
           applyFiltersAndRender(true);
           renderUpdateLogs();
+          if (els.pendingPushBanner) els.pendingPushBanner.hidden = true;
           setSyncUiState("synced", "Đã đồng bộ Sheet");
           els.gasTestMessage.textContent =
             "Đã tải xong tồn kho ngày " + fmtIsoToVnDate(res.snapshot.meta.ngayTonKho) + ".";
         } else {
+          setSyncUiState("local", "Sheet chưa có dữ liệu");
           els.gasTestMessage.textContent = "Google Sheet hiện chưa có dữ liệu tồn kho nào.";
         }
       } catch (err) {
@@ -2203,6 +2216,23 @@
       els.parsedPreviewPane.hidden = false;
       await pushSnapshotWithProgress(state.snapshot);
     });
+
+    if (els.btnQuickPushLocalToSheet) {
+      els.btnQuickPushLocalToSheet.addEventListener("click", async () => {
+        if (!sync.getAppsScriptUrl()) {
+          showToast("Vui lòng cấu hình URL Google Apps Script trước khi đẩy.");
+          return;
+        }
+        if (!state.snapshot || (!state.hnItems.length && !state.nmItems.length)) {
+          showToast("Chưa có dữ liệu tồn kho trên máy để đẩy lên Google Sheets.");
+          return;
+        }
+        els.importerSection.hidden = false;
+        els.parsedPreviewPane.hidden = false;
+        els.pendingPushBanner.hidden = true;
+        await pushSnapshotWithProgress(state.snapshot);
+      });
+    }
   }
 
   function syncLoanNavVisibility() {
@@ -2245,18 +2275,42 @@
       setSyncUiState("syncing", "Đang kiểm tra Sheet...");
       try {
         const remoteRes = await sync.pullFromSheets(false);
-        if (remoteRes.snapshot && ((remoteRes.snapshot.hnRows && remoteRes.snapshot.hnRows.length) || (remoteRes.snapshot.nmRows && remoteRes.snapshot.nmRows.length))) {
-          state.snapshot = remoteRes.snapshot;
-          buildIndexes(remoteRes.snapshot);
-          updateSummaryMetrics();
-          populateWarehouseFilterOptions();
-          applyFiltersAndRender(false);
-          if (remoteRes.source === "remote") {
-            els.importerSection.hidden = true;
-            showToast("Đã đồng bộ tồn kho ngày " + fmtIsoToVnDate(remoteRes.snapshot.meta.ngayTonKho) + " từ Google Sheets.");
+        const hasRemoteRows =
+          remoteRes.snapshot &&
+          ((remoteRes.snapshot.hnRows && remoteRes.snapshot.hnRows.length) ||
+            (remoteRes.snapshot.nmRows && remoteRes.snapshot.nmRows.length));
+
+        if (remoteRes.source === "cache-remote-empty") {
+          setSyncUiState("local", "Chưa đẩy lên Sheet");
+          if (els.pendingPushBanner) {
+            const localDate =
+              (state.snapshot && state.snapshot.meta && fmtIsoToVnDate(state.snapshot.meta.ngayTonKho)) || "--/--/----";
+            if (els.pendingPushDesc) {
+              els.pendingPushDesc.textContent =
+                `Bản tồn kho ngày ${localDate} mới chỉ lưu trên máy tính này (Google Sheet đang trống) nên điện thoại chưa thấy dữ liệu.`;
+            }
+            els.pendingPushBanner.hidden = false;
           }
+        } else if (remoteRes.source === "remote-empty") {
+          setSyncUiState("local", "Sheet chưa có dữ liệu");
+          if (els.pendingPushBanner) els.pendingPushBanner.hidden = true;
+        } else if (remoteRes.source === "cache-offline") {
+          setSyncUiState("error", "Offline / Lỗi Sheet");
+        } else {
+          if (hasRemoteRows && (remoteRes.source === "remote" || !state.snapshot)) {
+            state.snapshot = remoteRes.snapshot;
+            buildIndexes(remoteRes.snapshot);
+            updateSummaryMetrics();
+            populateWarehouseFilterOptions();
+            applyFiltersAndRender(false);
+            if (remoteRes.source === "remote") {
+              els.importerSection.hidden = true;
+              showToast("Đã đồng bộ tồn kho ngày " + fmtIsoToVnDate(remoteRes.snapshot.meta.ngayTonKho) + " từ Google Sheets.");
+            }
+          }
+          if (els.pendingPushBanner) els.pendingPushBanner.hidden = true;
+          setSyncUiState("synced", "Đã đồng bộ Sheet");
         }
-        setSyncUiState("synced", "Đã đồng bộ Sheet");
       } catch {
         setSyncUiState("error", "Offline / Lỗi Sheet");
       }

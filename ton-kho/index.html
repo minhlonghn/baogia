@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261211d">
+  <link rel="stylesheet" href="./css/styles.css?v=20261212b">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -69,6 +69,15 @@
   </header>
 
   <main class="workspace">
+    <!-- CẢNH BÁO ĐẨY LÊN GOOGLE SHEET KHI MỚI CHỈ LƯU TRÊN MÁY -->
+    <section id="pendingPushBanner" class="sheet-section pending-push-banner" hidden aria-live="polite">
+      <div class="pending-push-text">
+        <strong>Dữ liệu tồn kho chưa được đẩy lên Google Sheet chung</strong>
+        <span id="pendingPushDesc">Bản tồn kho trên máy tính này chưa có trên Google Sheet nên điện thoại hoặc máy khác sẽ thấy trống.</span>
+      </div>
+      <button type="button" id="btnQuickPushLocalToSheet" class="btn btn-primary">Đẩy lên Google Sheet ngay</button>
+    </section>
+
     <!-- KHU VỰC ĐẨY & TỰ ĐỌC FILE TỒN KHO HÀNG NGÀY -->
     <section id="importerSection" class="sheet-section importer-section" aria-labelledby="importerHeading">
       <div class="importer-head">

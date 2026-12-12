@@ -128,7 +128,12 @@
         const metaRes = await fetchGet(url, { action: "invMeta" });
         const remoteStamp = metaRes.meta && metaRes.meta.capNhatLuc ? String(metaRes.meta.capNhatLuc) : "";
         if (!remoteStamp) {
-          return { source: "cache", snapshot: cached, spreadsheetName: metaRes.spreadsheetName };
+          return {
+            source: "cache-remote-empty",
+            remoteEmpty: true,
+            snapshot: cached,
+            spreadsheetName: metaRes.spreadsheetName
+          };
         }
         if (remoteStamp === String(cached.meta.capNhatLuc)) {
           cached.logs = Array.isArray(metaRes.logs) ? metaRes.logs : (cached.logs || []);
@@ -141,8 +146,27 @@
     }
 
     const full = await fetchGet(url, { action: "invBootstrap" });
-    if ((!full.hnRows || !full.hnRows.length) && (!full.nmRows || !full.nmRows.length) && cached) {
-      return { source: "cache", snapshot: cached, spreadsheetName: full.spreadsheetName };
+    const remoteEmpty = (!full.hnRows || !full.hnRows.length) && (!full.nmRows || !full.nmRows.length);
+    if (remoteEmpty) {
+      if (cached && ((cached.hnRows && cached.hnRows.length) || (cached.nmRows && cached.nmRows.length))) {
+        return {
+          source: "cache-remote-empty",
+          remoteEmpty: true,
+          snapshot: cached,
+          spreadsheetName: full.spreadsheetName
+        };
+      }
+      return {
+        source: "remote-empty",
+        remoteEmpty: true,
+        snapshot: {
+          meta: full.meta || {},
+          logs: full.logs || [],
+          hnRows: [],
+          nmRows: []
+        },
+        spreadsheetName: full.spreadsheetName
+      };
     }
     const snapshot = {
       meta: full.meta || {},

@@ -5,6 +5,7 @@ window.INVENTORY_CONFIG = {
   IMAGE_URL_TEMPLATE: "https://product.minhlong.com/product/{MSP}/avatar.png",
   DEFAULT_APPS_SCRIPT_URL: "https://script.google.com/macros/s/AKfycbxcSiQEapBkGYALPaPpKjZHAk6loDyOJ0jMy_sRIZpHvj146EUnAqBO3aUBZoM0ogbQyQ/exec",
   LEGACY_APPS_SCRIPT_URLS: [
+    "https://script.google.com/macros/s/AKfycbz2uWff0IYrFcrPGK3TtOT5H-H6bFTMHw2Pvh0sG0EcTv1esdQNgUjl7SeG1oY3s5CTSw/exec",
     "https://script.google.com/macros/s/AKfycbzi0-oIzhf2NnCDMQHcusxUyaCp49RbyE4JLwZk4VU06yUSNEwk3j7KDLFZxOSH1-xPBQ/exec"
   ],
   BATCH_UPLOAD_SIZE: 4000,

@@ -217,6 +217,36 @@ body {
   background-color: var(--surface-hover);
 }
 
+.pending-push-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  background: #fffbeb;
+  border-color: #fcd34d;
+  color: #78350f;
+}
+
+.pending-push-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1 1 280px;
+}
+
+.pending-push-text strong {
+  font-size: var(--text-sm);
+  color: #78350f;
+}
+
+.pending-push-text span {
+  font-size: var(--text-xs);
+  color: #92400e;
+}
+
 .btn-icon {
   appearance: none;
   border: 1px solid transparent;
@@ -1099,6 +1129,17 @@ body {
 
   .header-inner {
     padding: 10px 12px;
+  }
+
+  .header-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .header-actions .btn {
+    padding: 7px 10px;
+    font-size: 0.78rem;
   }
 
   .brand-meta {
