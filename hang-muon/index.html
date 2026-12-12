@@ -256,10 +256,12 @@
             <label for="retDateInput" class="field-label">Ngày trả thực tế</label>
             <input type="date" id="retDateInput" class="input">
           </div>
-          <div style="display:flex;align-items:flex-end;gap:8px;">
+          <div style="display:flex;align-items:flex-end;gap:8px;flex-wrap:wrap;">
             <button type="button" id="btnReturnAllItems" class="btn btn-ok">Điền trả đủ tất cả dòng</button>
+            <button type="button" id="btnResetReturnZero" class="btn btn-quiet">Đặt lại 0</button>
           </div>
         </div>
+        <p id="returnModalHint" class="section-desc" style="margin:0;">Mặc định điền sẵn trả đủ toàn bộ. Nếu chỉ trả một phần, sửa số ở cột <strong>SL Đã trả</strong> (hoặc bấm <strong>Đặt lại 0</strong>).</p>
         <div>
           <label for="retNoteInput" class="field-label">Ghi chú khi trả / tình trạng hàng (lưu kèm vào phiếu)</label>
           <textarea id="retNoteInput" class="textarea" rows="2" placeholder="VD: Đã trả đủ nguyên vẹn cho kho Hà Nội / Thiếu nắp 1 bộ..."></textarea>

@@ -1085,14 +1085,32 @@
     if (!loan) return;
     state.returningLoanId = loanId;
     $("returnModalSub").textContent = `Phiếu ${loan.soPhieu || loan.id} · ${loan.nguoiYeuCau || loan.pbYeuCau || ""}`;
-    $("retDateInput").value = loan.ngayTraThucTe || isoToday();
+
+    const items = Array.isArray(loan.items) ? loan.items : [];
+    const hasAnyReturned = items.some((it) => (Number(it.slDaTra) || 0) > 0);
+    const defaultRetDate = loan.ngayTraThucTe || isoToday();
+
+    const retDateEl = $("retDateInput");
+    retDateEl.value = defaultRetDate;
+    retDateEl.dataset.prevDate = defaultRetDate;
     $("retNoteInput").value = loan.ghiChu || "";
 
+    const hintEl = $("returnModalHint");
+    if (hintEl) {
+      hintEl.innerHTML = hasAnyReturned
+        ? "Đang hiển thị số lượng đã trả hiện tại. Bấm <strong>Điền trả đủ tất cả dòng</strong> để hoàn trả phần còn lại hoặc chỉnh trực tiếp từng dòng."
+        : "Mặc định điền sẵn trả đủ toàn bộ. Nếu chỉ trả một phần, hãy sửa lại số ở cột <strong>SL Đã trả</strong> (hoặc bấm <strong>Đặt lại 0</strong>).";
+    }
+
     const tbody = $("returnItemsTbody");
-    tbody.innerHTML = (loan.items || [])
+    tbody.innerHTML = items
       .map((it, idx) => {
         const sl = Math.max(0, Number(it.sl) || 0);
         const curTra = Math.max(0, Math.min(sl, Number(it.slDaTra) || 0));
+        const initialTra = !hasAnyReturned ? sl : curTra;
+        const initialRowDate = !hasAnyReturned
+          ? defaultRetDate
+          : it.ngayTraDong || (curTra > 0 ? defaultRetDate : "");
         return `
       <tr data-ret-idx="${idx}">
         <td class="center num">${idx + 1}</td>
@@ -1102,8 +1120,8 @@
           ${renderItemAttrsHtml(it) ? `<div style="margin-top:3px;">${renderItemAttrsHtml(it)}</div>` : ""}
         </td>
         <td class="center num"><strong>${fmtNum(sl)}</strong></td>
-        <td><input type="number" class="cell-input cell-input-num" data-ret-qty="${idx}" min="0" max="${sl}" value="${curTra}"></td>
-        <td><input type="date" class="cell-input" data-ret-date="${idx}" value="${esc(it.ngayTraDong || "")}"></td>
+        <td><input type="number" class="cell-input cell-input-num" data-ret-qty="${idx}" min="0" max="${sl}" value="${initialTra}"></td>
+        <td><input type="date" class="cell-input" data-ret-date="${idx}" value="${esc(initialRowDate)}"></td>
         <td><input type="text" class="cell-input" data-ret-note="${idx}" value="${esc(it.ghiChu || "")}" placeholder="Ghi chú SP"></td>
       </tr>`;
       })
@@ -1149,19 +1167,44 @@
 
     const idx = state.loans.findIndex((l) => l.id === updated.id);
     if (idx >= 0) state.loans[idx] = updated;
-    $("returnModal").hidden = true;
-    renderMainTable();
 
+    const btnConfirm = $("btnConfirmReturn");
+    if (btnConfirm) {
+      btnConfirm.disabled = true;
+      btnConfirm.textContent = "Đang lưu...";
+    }
     setSyncUi("syncing", "Đang lưu...");
+
     try {
       const res = await sync.saveLoanRemote(updated, state.loans);
       if (res.syncedRemote && res.loan && idx >= 0) state.loans[idx] = res.loan;
+      $("returnModal").hidden = true;
       setSyncUi("synced", "Đã đồng bộ Sheet");
       renderMainTable();
-      showToast("Đã cập nhật thông tin trả hàng", "is-ok");
+
+      if (updated.status === "da_tra") {
+        showToast(`Đã lưu trạng thái Đã trả (${fmtNum(totalTra)}/${fmtNum(totalSl)} SP · ngày ${fmtDmy(retDate)})`, "is-ok");
+      } else if (updated.status === "tra_mot_phan") {
+        showToast(`Đã lưu Trả một phần (${fmtNum(totalTra)}/${fmtNum(totalSl)} SP)`, "is-ok");
+      } else {
+        showToast(`Đã đặt lại trạng thái Đang mượn (0/${fmtNum(totalSl)} SP)`, "is-ok");
+      }
     } catch (err) {
+      if (err && err.unauthorized) {
+        $("returnModal").hidden = true;
+        sync.adminLogout();
+        showAdminGate("Phiên Admin hết hạn. Vui lòng đăng nhập lại.");
+        return;
+      }
+      $("returnModal").hidden = true;
+      renderMainTable();
       setSyncUi("error", "Lỗi đồng bộ");
       showToast(`Đã cập nhật trên máy (${err.message})`, "is-err");
+    } finally {
+      if (btnConfirm) {
+        btnConfirm.disabled = false;
+        btnConfirm.textContent = "Xác nhận cập nhật trả";
+      }
     }
   }
 
@@ -1510,8 +1553,29 @@
         inp.value = inp.getAttribute("max") || inp.value;
       });
       document.querySelectorAll("[data-ret-date]").forEach((inp) => {
-        if (!inp.value) inp.value = d;
+        inp.value = d;
       });
+    });
+    $("btnResetReturnZero").addEventListener("click", () => {
+      document.querySelectorAll("[data-ret-qty]").forEach((inp) => {
+        inp.value = "0";
+      });
+      document.querySelectorAll("[data-ret-date]").forEach((inp) => {
+        inp.value = "";
+      });
+    });
+    $("retDateInput").addEventListener("change", (e) => {
+      const newVal = e.target.value;
+      const prevVal = e.target.dataset.prevDate || "";
+      document.querySelectorAll("[data-ret-date]").forEach((inp) => {
+        const idx = inp.getAttribute("data-ret-date");
+        const qtyInp = document.querySelector(`[data-ret-qty="${idx}"]`);
+        const qtyVal = Number(qtyInp ? qtyInp.value : 0) || 0;
+        if (inp.value === prevVal || (!inp.value && qtyVal > 0)) {
+          inp.value = newVal;
+        }
+      });
+      e.target.dataset.prevDate = newVal;
     });
     $("btnConfirmReturn").addEventListener("click", confirmReturnModal);
 
