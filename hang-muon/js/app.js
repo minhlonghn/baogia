@@ -283,6 +283,20 @@
     });
   }
 
+  function renderItemAttrsHtml(it) {
+    if (!it) return "";
+    const parts = [];
+    const bo = String(it.bo || "").trim();
+    const hoaVan = String(it.hoaVan || "").trim();
+    if (bo) {
+      parts.push(`<span class="item-attr-chip"><span class="item-attr-label">Bộ:</span> ${esc(bo)}</span>`);
+    }
+    if (hoaVan) {
+      parts.push(`<span class="item-attr-chip"><span class="item-attr-label">Hoa văn:</span> ${esc(hoaVan)}</span>`);
+    }
+    return parts.length ? `<span class="item-mini-attrs">${parts.join("")}</span>` : "";
+  }
+
   function renderMainTable() {
     renderKpisAndCounts();
 
@@ -323,9 +337,16 @@
                     : tra >= sl && sl > 0
                     ? ' <span style="color:#15803d;font-weight:700;">✓</span>'
                     : "";
-                return `<div class="item-mini-row"><span class="item-mini-code">${esc(it.msp || "---")}</span><span>${esc(
-                  it.ten || ""
-                )}</span><span class="item-mini-qty">×${fmtNum(sl)}</span>${retTag}</div>`;
+                return `<div class="item-mini-row">
+                  <div class="item-mini-main">
+                    <span class="item-mini-code">${esc(it.msp || "---")}</span>
+                    <span class="item-mini-name">${esc(it.ten || "")}</span>
+                    ${renderItemAttrsHtml(it)}
+                  </div>
+                  <div class="item-mini-right">
+                    <span class="item-mini-qty">×${fmtNum(sl)}</span>${retTag}
+                  </div>
+                </div>`;
               })
               .join("")}</div>`
           : '<span class="slip-sub">Chưa có sản phẩm</span>';
@@ -445,7 +466,7 @@
         <td class="num">${i + 1}</td>
         <td><strong class="slip-code">${esc(r.msp || "---")}</strong></td>
         <td>${esc(r.ten)}</td>
-        <td>${esc([r.bo, r.hoaVan].filter(Boolean).join(" · "))}</td>
+        <td>${renderItemAttrsHtml(r) || '<span class="slip-sub">—</span>'}</td>
         <td class="num"><strong>${fmtNum(r.rem)}</strong></td>
         <td class="num">${fmtNum(r.tra)}</td>
         <td><div class="slip-sub">${esc(r.holders.join(" | "))}</div></td>
@@ -1074,7 +1095,10 @@
       <tr data-ret-idx="${idx}">
         <td class="center num">${idx + 1}</td>
         <td><strong class="slip-code">${esc(it.msp || "---")}</strong></td>
-        <td>${esc(it.ten)}</td>
+        <td>
+          <div>${esc(it.ten)}</div>
+          ${renderItemAttrsHtml(it) ? `<div style="margin-top:3px;">${renderItemAttrsHtml(it)}</div>` : ""}
+        </td>
         <td class="center num"><strong>${fmtNum(sl)}</strong></td>
         <td><input type="number" class="cell-input cell-input-num" data-ret-qty="${idx}" min="0" max="${sl}" value="${curTra}"></td>
         <td><input type="date" class="cell-input" data-ret-date="${idx}" value="${esc(it.ngayTraDong || "")}"></td>
