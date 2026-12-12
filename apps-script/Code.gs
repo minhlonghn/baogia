@@ -175,6 +175,10 @@ function doGet(e) {
     }
 
     if (action === "loanList") {
+      var getPwd = (e && e.parameter && e.parameter.password) ? String(e.parameter.password) : "";
+      if (!verifyAdmin_(ss, getPwd)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền xem danh sách hàng mượn" });
+      }
       ensureLoanSheet_(ss);
       return jsonResponse_({
         ok: true,
@@ -275,17 +279,40 @@ function doPost(e) {
       return jsonResponse_({ ok: true, msp: msp });
     }
 
+    if (action === "loanList") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền xem danh sách hàng mượn" });
+      }
+      ensureLoanSheet_(ss);
+      return jsonResponse_({
+        ok: true,
+        spreadsheetName: ss.getName(),
+        spreadsheetUrl: ss.getUrl(),
+        loans: readLoans_(ss),
+        hasGeminiKey: Boolean(getGeminiApiKey_(ss))
+      });
+    }
+
     if (action === "parseLoanImage") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền thao tác mục Hàng mượn" });
+      }
       var parsed = parseLoanImageWithGemini_(ss, body);
       return jsonResponse_({ ok: true, parsed: parsed });
     }
 
     if (action === "saveGeminiKey") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền thao tác mục Hàng mượn" });
+      }
       setGeminiApiKey_(ss, String(body.apiKey || ""));
       return jsonResponse_({ ok: true, hasGeminiKey: Boolean(getGeminiApiKey_(ss)) });
     }
 
     if (action === "saveLoan" || action === "deleteLoan") {
+      if (!verifyAdmin_(ss, body.password)) {
+        return jsonResponse_({ ok: false, unauthorized: true, error: "Chỉ Admin mới có quyền thao tác mục Hàng mượn" });
+      }
       var loanLock = LockService.getScriptLock();
       loanLock.waitLock(25000);
       try {

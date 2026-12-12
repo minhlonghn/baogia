@@ -8,10 +8,30 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261212a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261212b">
 </head>
 <body>
-  <header class="app-header">
+  <section id="adminGateScreen" class="admin-gate-screen" aria-labelledby="adminGateTitle">
+    <div class="admin-gate-card">
+      <div class="admin-gate-brand">
+        <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
+        <span class="admin-gate-badge">Chỉ dành cho Admin</span>
+      </div>
+      <h1 id="adminGateTitle" class="admin-gate-title">Quản Lý Hàng Mượn</h1>
+      <p class="admin-gate-desc">Khu vực theo dõi phiếu mượn, nhập phiếu từ ảnh và quản lý trả hàng chỉ mở cho quản trị viên (dùng chung mật khẩu Admin với trang Báo giá).</p>
+      <form id="adminGateForm" class="admin-gate-form">
+        <div>
+          <label for="adminGatePassword" class="field-label">Mật khẩu Admin</label>
+          <input type="password" id="adminGatePassword" class="input" placeholder="Nhập mật khẩu Admin..." autocomplete="current-password" required>
+        </div>
+        <div id="adminGateError" class="feedback-msg is-err" hidden></div>
+        <button type="submit" id="btnAdminGateSubmit" class="btn btn-primary admin-gate-submit">Đăng nhập Admin</button>
+      </form>
+      <a href="../index.html" class="btn btn-quiet admin-gate-back">← Quay về trang Báo giá</a>
+    </div>
+  </section>
+
+  <header id="appHeader" class="app-header" hidden>
     <div class="header-inner">
       <div class="brand">
         <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
@@ -55,11 +75,12 @@
           <span>Nhập phiếu từ ảnh</span>
         </button>
         <button type="button" id="btnCreateManualSlip" class="btn btn-quiet">+ Tạo phiếu tay</button>
+        <button type="button" id="btnAdminLogout" class="btn btn-danger-soft" title="Khóa trang và thoát chế độ Admin">Thoát Admin</button>
       </div>
     </div>
   </header>
 
-  <main class="workspace">
+  <main id="appWorkspace" class="workspace" hidden>
     <!-- DẢI THỐNG KÊ KPI -->
     <section class="sheet-section summary-strip" aria-label="Tổng quan hàng mượn">
       <div class="metric-cell">

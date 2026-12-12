@@ -2205,8 +2205,23 @@
     });
   }
 
+  function syncLoanNavVisibility() {
+    const btn = document.getElementById("btnNavLoanManager");
+    if (!btn) return;
+    let isAdmin = false;
+    try {
+      const raw = sessionStorage.getItem("ml_admin_session_v1");
+      const sess = raw ? JSON.parse(raw) : null;
+      isAdmin = Boolean(sess && (sess.verified || sess.password));
+    } catch {
+      isAdmin = false;
+    }
+    btn.style.display = isAdmin ? "" : "none";
+  }
+
   async function bootstrapApp() {
     cacheDom();
+    syncLoanNavVisibility();
     bindEvents();
 
     // Tải tức thì từ IndexedDB trước để hiển thị ngay dưới 50ms

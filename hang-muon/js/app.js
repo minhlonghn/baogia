@@ -10,6 +10,8 @@
   const $ = (id) => document.getElementById(id);
 
   const state = {
+    isAdmin: false,
+    eventsBound: false,
     loans: [],
     activeTab: "all",
     searchQuery: "",
@@ -1305,8 +1307,14 @@
   }
 
   async function refreshFromSheet(showFeedback = false) {
+    if (!state.isAdmin) return;
     setSyncUi("syncing", "Đang tải Sheet...");
     const res = await sync.pullLoans();
+    if (res.source === "unauthorized") {
+      sync.adminLogout();
+      showAdminGate("Phiên Admin hết hạn hoặc mật khẩu đã đổi. Vui lòng đăng nhập lại.");
+      return;
+    }
     state.loans = Array.isArray(res.loans) ? res.loans : [];
     renderMainTable();
 
@@ -1375,6 +1383,7 @@
       enqueuePhotoFiles(e.dataTransfer.files);
     });
     document.addEventListener("paste", (e) => {
+      if (!state.isAdmin) return;
       const items = (e.clipboardData && e.clipboardData.items) || [];
       const files = [];
       for (let i = 0; i < items.length; i++) {
@@ -1563,6 +1572,12 @@
       }
     });
 
+    $("btnAdminLogout").addEventListener("click", () => {
+      sync.adminLogout();
+      showAdminGate();
+      showToast("Đã thoát chế độ Admin");
+    });
+
     // Đóng modal chung
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => {
@@ -1577,14 +1592,111 @@
     });
   }
 
-  async function init() {
-    bindGlobalEvents();
+  function showAdminGate(errorMsg = "") {
+    state.isAdmin = false;
+    state.loans = [];
+    const slipsTbody = $("slipsTbody");
+    const skuTbody = $("skuSummaryTbody");
+    if (slipsTbody) slipsTbody.innerHTML = "";
+    if (skuTbody) skuTbody.innerHTML = "";
+
+    ["slipModal", "returnModal", "bulkModal", "settingsModal", "photoLightboxModal"].forEach((id) => {
+      const m = $(id);
+      if (m) m.hidden = true;
+    });
+
+    const header = $("appHeader");
+    const workspace = $("appWorkspace");
+    const gate = $("adminGateScreen");
+    if (header) header.hidden = true;
+    if (workspace) workspace.hidden = true;
+    if (gate) gate.hidden = false;
+
+    const pwd = $("adminGatePassword");
+    if (pwd) pwd.value = "";
+    const errEl = $("adminGateError");
+    if (errEl) {
+      if (errorMsg) {
+        errEl.textContent = errorMsg;
+        errEl.hidden = false;
+      } else {
+        errEl.textContent = "";
+        errEl.hidden = true;
+      }
+    }
+    if (pwd) setTimeout(() => pwd.focus(), 40);
+  }
+
+  async function unlockAdminWorkspace() {
+    state.isAdmin = true;
+    const gate = $("adminGateScreen");
+    const header = $("appHeader");
+    const workspace = $("appWorkspace");
+    if (gate) gate.hidden = true;
+    if (header) header.hidden = false;
+    if (workspace) workspace.hidden = false;
+
+    if (!state.eventsBound) {
+      bindGlobalEvents();
+      state.eventsBound = true;
+    }
+
     const cached = await sync.readLocalState();
     if (cached && Array.isArray(cached.loans)) {
       state.loans = cached.loans;
     }
     renderMainTable();
     await refreshFromSheet(false);
+  }
+
+  function bindAdminGateEvents() {
+    const form = $("adminGateForm");
+    if (!form) return;
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwdInput = $("adminGatePassword");
+      const errEl = $("adminGateError");
+      const btn = $("btnAdminGateSubmit");
+      errEl.hidden = true;
+      btn.disabled = true;
+      btn.textContent = "Đang xác thực...";
+      try {
+        await sync.adminLogin(pwdInput.value);
+        await unlockAdminWorkspace();
+      } catch (err) {
+        errEl.textContent = (err && err.message) || "Mật khẩu Admin không đúng";
+        errEl.hidden = false;
+        pwdInput.focus();
+        pwdInput.select();
+      } finally {
+        btn.disabled = false;
+        btn.textContent = "Đăng nhập Admin";
+      }
+    });
+  }
+
+  async function init() {
+    bindAdminGateEvents();
+    showAdminGate();
+
+    if (sync.isAdminLoggedIn()) {
+      const btn = $("btnAdminGateSubmit");
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = "Đang kiểm tra phiên Admin...";
+      }
+      try {
+        const valid = await sync.verifyActiveAdminSession();
+        if (valid) {
+          await unlockAdminWorkspace();
+        }
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = "Đăng nhập Admin";
+        }
+      }
+    }
   }
 
   document.addEventListener("DOMContentLoaded", init);

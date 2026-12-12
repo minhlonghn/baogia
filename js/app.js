@@ -1467,6 +1467,7 @@
   function syncAdminUi() {
     const topControls = $("adminTopControls");
     const toggleBtn = $("btnAdminToggle");
+    const navLoanBtn = $("btnNavLoanManager");
     const excelBtn2 = $("btnExportExcel2");
     const excelBtn3 = $("btnExportExcel3");
     const changePwdBtn = $("btnOpenChangePwd");
@@ -1475,6 +1476,9 @@
 
     if (topControls) {
       topControls.style.display = state.isAdmin ? "flex" : "none";
+    }
+    if (navLoanBtn) {
+      navLoanBtn.style.display = state.isAdmin ? "" : "none";
     }
     if (excelBtn2) {
       excelBtn2.style.display = state.isAdmin ? "" : "none";
