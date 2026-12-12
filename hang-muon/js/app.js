@@ -69,6 +69,10 @@
     if (txt && label) txt.textContent = label;
   }
 
+  function getDefaultBorrower() {
+    return (localStorage.getItem(cfg.STORAGE_KEYS.BORROWER_PREF) || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh";
+  }
+
   function getSavedReps() {
     const list = [];
     const seen = new Set();
@@ -78,6 +82,7 @@
       seen.add(clean.toLowerCase());
       list.push(clean);
     };
+    pushName(cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh");
     try {
       const activeRaw = localStorage.getItem(cfg.STORAGE_KEYS.SHARED_ACTIVE_REP);
       if (activeRaw) {
@@ -103,9 +108,11 @@
     const today = isoToday();
     const ngayMuon = seed.ngayMuon || today;
     const due = seed.ngayDuKienTra || importer.addDaysIso(ngayMuon, cfg.DEFAULT_LOAN_DAYS || 15);
-    const defaultBorrower = localStorage.getItem(cfg.STORAGE_KEYS.BORROWER_PREF) || "";
+    const defaultBorrower = getDefaultBorrower();
     const parts = ngayMuon.split("-");
     const defaultSo = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : today;
+    const yc = String(seed.nguoiYeuCau || "").trim() || defaultBorrower;
+    const nhan = String(seed.nguoiNhan || "").trim() || yc;
 
     return {
       id: seed.id || "",
@@ -115,8 +122,8 @@
       ngayDuKienTra: due,
       ngayTraThucTe: seed.ngayTraThucTe || "",
       mucDichMuon: seed.mucDichMuon || "Mượn mẫu",
-      nguoiYeuCau: seed.nguoiYeuCau != null ? seed.nguoiYeuCau : defaultBorrower,
-      nguoiNhan: seed.nguoiNhan != null ? seed.nguoiNhan : defaultBorrower,
+      nguoiYeuCau: yc,
+      nguoiNhan: nhan,
       ghiChu: seed.ghiChu || "",
       sourceType: seed.sourceType || "manual",
       photoThumb: seed.photoThumb || "",
@@ -242,9 +249,11 @@
     if (sel) {
       const current = sel.value;
       const people = new Set();
+      const defBorrower = cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh";
       state.loans.forEach((l) => {
-        if (l.nguoiYeuCau) people.add(l.nguoiYeuCau.trim());
-        if (l.nguoiNhan) people.add(l.nguoiNhan.trim());
+        const yc = String(l.nguoiYeuCau || "").trim() || defBorrower;
+        people.add(yc);
+        if (l.nguoiNhan && l.nguoiNhan.trim()) people.add(l.nguoiNhan.trim());
       });
       const opts = ['<option value="">Tất cả người mượn / nhận</option>'];
       Array.from(people)
@@ -268,7 +277,9 @@
       if (state.activeTab === "returned" && ev.statusKey !== "da_tra") return false;
 
       if (borrower) {
-        const ppl = matcher.foldVi(`${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.pbYeuCau}`);
+        const effYc = String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh";
+        const effNhan = String(loan.nguoiNhan || "").trim() || effYc;
+        const ppl = matcher.foldVi(`${effYc} ${effNhan} ${loan.pbYeuCau}`);
         if (!ppl.includes(borrower)) return false;
       }
 
@@ -353,10 +364,11 @@
               .join("")}</div>`
           : '<span class="slip-sub">Chưa có sản phẩm</span>';
 
-        const personParts = [];
-        if (loan.nguoiYeuCau) personParts.push(`YC: <b>${esc(loan.nguoiYeuCau)}</b>`);
-        if (loan.nguoiNhan && loan.nguoiNhan !== loan.nguoiYeuCau) {
-          personParts.push(`Nhận: ${esc(loan.nguoiNhan)}`);
+        const effectiveYc = String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh";
+        const effectiveNhan = String(loan.nguoiNhan || "").trim();
+        const personParts = [`YC: <b>${esc(effectiveYc)}</b>`];
+        if (effectiveNhan && effectiveNhan !== effectiveYc) {
+          personParts.push(`Nhận: ${esc(effectiveNhan)}`);
         }
 
         const photoBtn = loan.photoThumb
@@ -442,7 +454,8 @@
         entry.rem += rem;
         entry.tra += tra;
         if (rem > 0) {
-          entry.holders.push(`${loan.soPhieu || loan.id} (${loan.nguoiYeuCau || loan.pbYeuCau}: ×${rem})`);
+          const holderName = String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || loan.pbYeuCau;
+          entry.holders.push(`${loan.soPhieu || loan.id} (${holderName}: ×${rem})`);
         }
       });
     });
@@ -1084,7 +1097,8 @@
     const loan = state.loans.find((l) => l.id === loanId);
     if (!loan) return;
     state.returningLoanId = loanId;
-    $("returnModalSub").textContent = `Phiếu ${loan.soPhieu || loan.id} · ${loan.nguoiYeuCau || loan.pbYeuCau || ""}`;
+    const holderLabel = String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || loan.pbYeuCau || "";
+    $("returnModalSub").textContent = `Phiếu ${loan.soPhieu || loan.id} · ${holderLabel}`;
 
     const items = Array.isArray(loan.items) ? loan.items : [];
     const hasAnyReturned = items.some((it) => (Number(it.slDaTra) || 0) > 0);
@@ -1138,6 +1152,12 @@
 
     const updated = JSON.parse(JSON.stringify(loan));
     updated.ghiChu = retNote;
+    if (!String(updated.nguoiYeuCau || "").trim()) {
+      updated.nguoiYeuCau = getDefaultBorrower();
+    }
+    if (!String(updated.nguoiNhan || "").trim()) {
+      updated.nguoiNhan = updated.nguoiYeuCau;
+    }
 
     let totalSl = 0;
     let totalTra = 0;
@@ -1301,8 +1321,8 @@
             fmtDmy(it.ngayTraDong || l.ngayTraThucTe),
             stLabel,
             l.mucDichMuon,
-            l.nguoiYeuCau,
-            l.nguoiNhan,
+            String(l.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh",
+            String(l.nguoiNhan || "").trim() || String(l.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh",
             it.msp || "",
             it.ten || "",
             it.bo || "",
@@ -1328,7 +1348,15 @@
 
   function printLoanSlip(loan) {
     const logoUrl = new URL("./assets/minhlong-logo.jpg", window.location.href).href;
-    const html = printTpl.buildPrintHtml(loan, logoUrl);
+    const prepared = Object.assign({}, loan, {
+      nguoiYeuCau: String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || "Nguyễn Đức Anh",
+      nguoiNhan:
+        String(loan.nguoiNhan || "").trim() ||
+        String(loan.nguoiYeuCau || "").trim() ||
+        cfg.DEFAULT_BORROWER ||
+        "Nguyễn Đức Anh"
+    });
+    const html = printTpl.buildPrintHtml(prepared, logoUrl);
     const w = window.open("", "_blank");
     if (!w) {
       showToast("Trình duyệt đang chặn cửa sổ bật lên để in", "is-err");
@@ -1525,6 +1553,12 @@
         extendLoanDue(id);
       } else if (act === "edit") {
         state.editorDraft = JSON.parse(JSON.stringify(loan));
+        if (!String(state.editorDraft.nguoiYeuCau || "").trim()) {
+          state.editorDraft.nguoiYeuCau = getDefaultBorrower();
+        }
+        if (!String(state.editorDraft.nguoiNhan || "").trim()) {
+          state.editorDraft.nguoiNhan = state.editorDraft.nguoiYeuCau;
+        }
         $("slipModalTitle").textContent = `Chỉnh sửa phiếu ${loan.soPhieu || loan.id}`;
         renderSlipEditor("modalSlipEditorHost", "modal");
         $("slipModal").hidden = false;

@@ -27,6 +27,7 @@ window.LOAN_CONFIG = {
     KEY: "loans_state"
   },
   DEFAULT_DEPARTMENT: "KINH DOANH HÀ NỘI",
+  DEFAULT_BORROWER: "Nguyễn Đức Anh",
   DEFAULT_LOAN_DAYS: 15,
   SOON_DAYS: 3,
   DEFAULT_PURPOSES: [
