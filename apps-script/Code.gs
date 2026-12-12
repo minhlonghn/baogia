@@ -162,6 +162,29 @@ function doGet(e) {
       });
     }
 
+    if (action === "loanPing") {
+      var loanSheet = ensureLoanSheet_(ss);
+      return jsonResponse_({
+        ok: true,
+        spreadsheetName: ss.getName(),
+        spreadsheetId: ss.getId(),
+        spreadsheetUrl: ss.getUrl(),
+        loanCount: loanSheet ? Math.max(0, loanSheet.getLastRow() - 1) : 0,
+        hasGeminiKey: Boolean(getGeminiApiKey_(ss))
+      });
+    }
+
+    if (action === "loanList") {
+      ensureLoanSheet_(ss);
+      return jsonResponse_({
+        ok: true,
+        spreadsheetName: ss.getName(),
+        spreadsheetUrl: ss.getUrl(),
+        loans: readLoans_(ss),
+        hasGeminiKey: Boolean(getGeminiApiKey_(ss))
+      });
+    }
+
     if (action === "products") {
       return jsonResponse_({ ok: true, products: readProducts_(ss) });
     }
@@ -250,6 +273,32 @@ function doPost(e) {
     if (action === "upsertProduct") {
       var msp = upsertProduct_(ss, body.product || {});
       return jsonResponse_({ ok: true, msp: msp });
+    }
+
+    if (action === "parseLoanImage") {
+      var parsed = parseLoanImageWithGemini_(ss, body);
+      return jsonResponse_({ ok: true, parsed: parsed });
+    }
+
+    if (action === "saveGeminiKey") {
+      setGeminiApiKey_(ss, String(body.apiKey || ""));
+      return jsonResponse_({ ok: true, hasGeminiKey: Boolean(getGeminiApiKey_(ss)) });
+    }
+
+    if (action === "saveLoan" || action === "deleteLoan") {
+      var loanLock = LockService.getScriptLock();
+      loanLock.waitLock(25000);
+      try {
+        ensureLoanSheet_(ss);
+        if (action === "saveLoan") {
+          var savedLoan = saveLoan_(ss, body.loan || {});
+          return jsonResponse_({ ok: true, loan: savedLoan });
+        }
+        var loanDeleted = deleteLoan_(ss, String(body.id || ""));
+        return jsonResponse_({ ok: true, deleted: loanDeleted });
+      } finally {
+        loanLock.releaseLock();
+      }
     }
 
     if (action === "writeSheetBatch" || action === "finalizeUpdate") {
@@ -366,7 +415,7 @@ function readSettings_(ss) {
   var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getDisplayValues();
   for (var i = 0; i < rows.length; i++) {
     var key = String(rows[i][0] || "").trim();
-    if (!key || key === "admin_password") continue;
+    if (!key || key === "admin_password" || key === "gemini_api_key") continue;
     settings[key] = rows[i][1];
   }
   return settings;
@@ -385,7 +434,7 @@ function saveSettings_(ss, settings) {
     }
   }
   Object.keys(settings).forEach(function (key) {
-    if (key === "admin_password") return;
+    if (key === "admin_password" || key === "gemini_api_key") return;
     var val = settings[key] == null ? "" : String(settings[key]);
     if (existing[key]) {
       sheet.getRange(existing[key], 2).setValue(val);
@@ -734,4 +783,303 @@ function readInvLogs_(ss) {
     });
   }
   return out;
+}
+
+// =========================================================
+// QUẢN LÝ HÀNG MƯỢN (CHUNG GOOGLE SHEET BÁO GIÁ)
+// Tab riêng biệt: PhieuMuonHang
+// =========================================================
+
+var LOAN_SHEET = "PhieuMuonHang";
+
+var LOAN_HEADERS = [
+  "ID",
+  "Số Phiếu",
+  "PB/BP Yêu Cầu",
+  "Ngày Mượn",
+  "Ngày Dự Kiến Trả",
+  "Ngày Trả Thực Tế",
+  "Trạng Thái",
+  "Mục Đích Mượn",
+  "Người Yêu Cầu",
+  "Người Nhận",
+  "Tổng SL Mượn",
+  "Tổng SL Đã Trả",
+  "Tóm Tắt Sản Phẩm",
+  "Ghi Chú",
+  "PayloadJSON",
+  "Cập Nhật Lúc"
+];
+
+function ensureLoanSheet_(ss) {
+  return ensureInvSheet_(ss, LOAN_SHEET, LOAN_HEADERS);
+}
+
+function getGeminiApiKey_(ss) {
+  var sheet = ss.getSheetByName("CauHinh");
+  if (!sheet || sheet.getLastRow() < 2) return "";
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 2).getDisplayValues();
+  for (var i = 0; i < rows.length; i++) {
+    if (String(rows[i][0] || "").trim() === "gemini_api_key") {
+      return String(rows[i][1] || "").trim();
+    }
+  }
+  return "";
+}
+
+function setGeminiApiKey_(ss, apiKey) {
+  var sheet = ss.getSheetByName("CauHinh");
+  if (!sheet) {
+    sheet = ss.insertSheet("CauHinh");
+    sheet.appendRow(["Khoa", "GiaTri", "MoTa"]);
+  }
+  var clean = String(apiKey || "").trim();
+  var lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    var keys = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    for (var i = 0; i < keys.length; i++) {
+      if (String(keys[i][0] || "").trim() === "gemini_api_key") {
+        sheet.getRange(i + 2, 2).setValue(clean);
+        return true;
+      }
+    }
+  }
+  sheet.appendRow(["gemini_api_key", clean, "Gemini API Key dung de doc anh phieu muon (khong gui ra client)"]);
+  return true;
+}
+
+function computeLoanSummaryFields_(loan) {
+  var items = Array.isArray(loan.items) ? loan.items : [];
+  var totalLoanQty = 0;
+  var totalReturnedQty = 0;
+  var summaryParts = [];
+
+  for (var i = 0; i < items.length; i++) {
+    var it = items[i] || {};
+    var sl = Math.max(0, Number(it.sl) || 0);
+    var slTra = Math.max(0, Math.min(sl, Number(it.slDaTra) || 0));
+    totalLoanQty += sl;
+    totalReturnedQty += slTra;
+    if (i < 4) {
+      var label = String(it.ten || it.msp || "").trim();
+      if (label) summaryParts.push(label + " x" + sl);
+    }
+  }
+  if (items.length > 4) {
+    summaryParts.push("+" + (items.length - 4) + " mã khác");
+  }
+
+  var status = "dang_muon";
+  if (totalLoanQty > 0 && totalReturnedQty >= totalLoanQty) {
+    status = "da_tra";
+  } else if (loan.ngayTraThucTe && String(loan.ngayTraThucTe).trim() && totalReturnedQty === 0 && items.length > 0 && loan.status === "da_tra") {
+    status = "da_tra";
+    totalReturnedQty = totalLoanQty;
+  } else if (totalReturnedQty > 0 && totalReturnedQty < totalLoanQty) {
+    status = "tra_mot_phan";
+  } else if (loan.status === "da_tra") {
+    status = "da_tra";
+  }
+
+  return {
+    totalLoanQty: totalLoanQty,
+    totalReturnedQty: totalReturnedQty,
+    summaryText: summaryParts.join("; "),
+    status: status
+  };
+}
+
+function readLoans_(ss) {
+  var sheet = ensureLoanSheet_(ss);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  var rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, LOAN_HEADERS.length).getDisplayValues();
+  var out = [];
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    var id = String(r[0] || "").trim();
+    if (!id) continue;
+    var parsed = null;
+    try {
+      parsed = r[14] ? JSON.parse(r[14]) : null;
+    } catch (err) {
+      parsed = null;
+    }
+    var loan = parsed && typeof parsed === "object" ? parsed : {};
+    loan.id = id;
+    if (loan.soPhieu == null) loan.soPhieu = r[1] || "";
+    if (loan.pbYeuCau == null) loan.pbYeuCau = r[2] || "";
+    if (loan.ngayMuon == null) loan.ngayMuon = r[3] || "";
+    if (loan.ngayDuKienTra == null) loan.ngayDuKienTra = r[4] || "";
+    if (loan.ngayTraThucTe == null) loan.ngayTraThucTe = r[5] || "";
+    if (loan.status == null) loan.status = r[6] || "dang_muon";
+    if (loan.mucDichMuon == null) loan.mucDichMuon = r[7] || "";
+    if (loan.nguoiYeuCau == null) loan.nguoiYeuCau = r[8] || "";
+    if (loan.nguoiNhan == null) loan.nguoiNhan = r[9] || "";
+    if (loan.ghiChu == null) loan.ghiChu = r[13] || "";
+    loan.updatedAt = loan.updatedAt || r[15] || "";
+    if (!Array.isArray(loan.items)) loan.items = [];
+    out.push(loan);
+  }
+  out.sort(function (a, b) {
+    var cmpDate = String(b.ngayMuon || "").localeCompare(String(a.ngayMuon || ""));
+    if (cmpDate !== 0) return cmpDate;
+    return String(b.updatedAt || "").localeCompare(String(a.updatedAt || ""));
+  });
+  return out;
+}
+
+function saveLoan_(ss, loanInput) {
+  var sheet = ensureLoanSheet_(ss);
+  var loan = JSON.parse(JSON.stringify(loanInput || {}));
+  var id = String(loan.id || "").trim() || ("PM-" + Utilities.getUuid().slice(0, 8).toUpperCase());
+  var nowIso = new Date().toISOString();
+
+  loan.id = id;
+  loan.createdAt = loan.createdAt || nowIso;
+  loan.updatedAt = nowIso;
+
+  var calc = computeLoanSummaryFields_(loan);
+  loan.status = calc.status;
+
+  var payloadStr = JSON.stringify(loan);
+  if (payloadStr.length > 48000 && loan.photoThumb) {
+    loan.photoThumb = "";
+    payloadStr = JSON.stringify(loan);
+  }
+
+  var rowValues = [
+    "'" + id,
+    "'" + String(loan.soPhieu || ""),
+    String(loan.pbYeuCau || ""),
+    "'" + String(loan.ngayMuon || ""),
+    "'" + String(loan.ngayDuKienTra || ""),
+    "'" + String(loan.ngayTraThucTe || ""),
+    String(calc.status || "dang_muon"),
+    String(loan.mucDichMuon || ""),
+    String(loan.nguoiYeuCau || ""),
+    String(loan.nguoiNhan || ""),
+    calc.totalLoanQty,
+    calc.totalReturnedQty,
+    calc.summaryText,
+    String(loan.ghiChu || ""),
+    payloadStr,
+    nowIso
+  ];
+
+  var lastRow = sheet.getLastRow();
+  if (lastRow >= 2) {
+    var ids = sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues();
+    for (var i = 0; i < ids.length; i++) {
+      if (String(ids[i][0] || "").trim() === id) {
+        sheet.getRange(i + 2, 1, 1, LOAN_HEADERS.length).setValues([rowValues]);
+        SpreadsheetApp.flush();
+        return loan;
+      }
+    }
+  }
+
+  sheet.appendRow(rowValues);
+  SpreadsheetApp.flush();
+  return loan;
+}
+
+function deleteLoan_(ss, id) {
+  if (!id) return false;
+  var sheet = ensureLoanSheet_(ss);
+  if (!sheet || sheet.getLastRow() < 2) return false;
+  var ids = sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues();
+  for (var i = ids.length - 1; i >= 0; i--) {
+    if (String(ids[i][0] || "").trim() === id) {
+      sheet.deleteRow(i + 2);
+      SpreadsheetApp.flush();
+      return true;
+    }
+  }
+  return false;
+}
+
+function parseLoanImageWithGemini_(ss, body) {
+  var apiKey = String((body && body.apiKey) || "").trim() || getGeminiApiKey_(ss);
+  if (!apiKey) {
+    throw new Error("Chưa cấu hình Gemini API Key. Hãy nhập API Key trong mục Sheet & AI hoặc dùng OCR tích hợp sẵn trên trình duyệt.");
+  }
+  var base64 = String((body && body.imageBase64) || "").replace(/^data:image\/[^;]+;base64,/, "").trim();
+  if (!base64) {
+    throw new Error("Thiếu dữ liệu ảnh để nhận diện.");
+  }
+  var mimeType = String((body && body.mimeType) || "image/jpeg");
+
+  var promptText =
+    "Bạn đang đọc ảnh chụp tờ 'PHIẾU YÊU CẦU MƯỢN & GIA HẠN SẢN PHẨM (BM-01/QĐ/KD/005)' của Công ty TNHH Minh Long I.\n" +
+    "Chú ý: cột MÃ SP bên trái có thể bị kẹp giấy/lề sổ che mất phần đầu (chỉ thấy các ký tự cuối như '...03', '...CH', '...V03', '...22068'). Hãy giữ nguyên phần mã nhìn thấy được.\n" +
+    "Mục 'MỤC ĐÍCH MƯỢN' nếu các dòng dưới đánh dấu nháy (v / \") giống dòng trên thì ghi rõ mục đích đó (ví dụ 'Mượn mẫu').\n" +
+    "Trả về DUY NHẤT một JSON object hợp lệ (không markdown, không giải thích) với cấu trúc:\n" +
+    "{\n" +
+    "  \"soPhieu\": \"số phiếu hoặc chuỗi ngày ở ô SỐ PHIẾU\",\n" +
+    "  \"pbYeuCau\": \"tên PB/BP yêu cầu (VD: KINH DOANH HÀ NỘI)\",\n" +
+    "  \"ngayMuon\": \"DD/MM/YYYY nếu có trên phiếu (hoặc ô SỐ PHIẾU / góc ký)\",\n" +
+    "  \"ngayDuKienTra\": \"DD/MM/YYYY nếu có\",\n" +
+    "  \"ngayTraThucTe\": \"DD/MM/YYYY nếu có ghi tay, trống nếu không\",\n" +
+    "  \"mucDichMuon\": \"mục đích mượn chung\",\n" +
+    "  \"nguoiYeuCau\": \"tên người yêu cầu nếu đọc được\",\n" +
+    "  \"nguoiNhan\": \"tên người nhận nếu đọc được\",\n" +
+    "  \"ghiChu\": \"ghi chú chung nếu có\",\n" +
+    "  \"items\": [\n" +
+    "    { \"msp\": \"mã SP nhìn thấy\", \"ten\": \"tên sản phẩm\", \"bo\": \"mã bộ VD: JAS, HCUNG, MAUDON IFP, CAME, SEN, DUONGSINH, BINHHOA\", \"hoaVan\": \"hoa văn VD: Trg, VCV, CBK, Qsac, ThachVan\", \"cl\": \"chất lượng VD: L1\", \"sl\": 1, \"ghiChu\": \"\" }\n" +
+    "  ]\n" +
+    "}";
+
+  var models = ["gemini-2.5-flash", "gemini-2.0-flash"];
+  var lastErr = "Không kết nối được Gemini Vision";
+
+  for (var m = 0; m < models.length; m++) {
+    var endpoint =
+      "https://generativelanguage.googleapis.com/v1beta/models/" +
+      models[m] +
+      ":generateContent?key=" +
+      encodeURIComponent(apiKey);
+
+    var reqBody = {
+      contents: [
+        {
+          parts: [
+            { text: promptText },
+            { inline_data: { mime_type: mimeType, data: base64 } }
+          ]
+        }
+      ],
+      generationConfig: {
+        temperature: 0.1,
+        responseMimeType: "application/json"
+      }
+    };
+
+    var resp = UrlFetchApp.fetch(endpoint, {
+      method: "post",
+      contentType: "application/json",
+      payload: JSON.stringify(reqBody),
+      muteHttpExceptions: true
+    });
+
+    var code = resp.getResponseCode();
+    var text = resp.getContentText();
+    if (code >= 200 && code < 300) {
+      var data = JSON.parse(text);
+      var rawOut =
+        data &&
+        data.candidates &&
+        data.candidates[0] &&
+        data.candidates[0].content &&
+        data.candidates[0].content.parts &&
+        data.candidates[0].content.parts[0] &&
+        data.candidates[0].content.parts[0].text;
+      if (rawOut) {
+        var cleaned = String(rawOut).replace(/```json|```/gi, "").trim();
+        return JSON.parse(cleaned);
+      }
+    } else {
+      lastErr = "Gemini HTTP " + code + ": " + String(text || "").slice(0, 220);
+    }
+  }
+  throw new Error(lastErr);
 }

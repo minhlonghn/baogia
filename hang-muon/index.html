@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Quản Lý Hàng Mượn Minh Long I | Nhập Ảnh &amp; Đồng Bộ Google Sheets</title>
+  <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/styles.css?v=20261212a">
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
+        <div class="brand-text">
+          <span class="brand-wordmark">Quản Lý Hàng Mượn</span>
+          <span id="headerSyncMeta" class="brand-meta">Kế thừa danh mục Báo giá · Tab PhieuMuonHang</span>
+        </div>
+      </div>
+
+      <nav class="segmented-nav" role="tablist" aria-label="Bộ lọc trạng thái phiếu mượn">
+        <button type="button" class="seg-btn active" data-tab="all" role="tab" aria-selected="true">
+          Tất cả <span id="cntAll" class="nav-count num">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-tab="open" role="tab" aria-selected="false">
+          Đang mượn <span id="cntOpen" class="nav-count num">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-tab="overdue" role="tab" aria-selected="false">
+          Quá hạn <span id="cntOverdue" class="nav-count num">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-tab="returned" role="tab" aria-selected="false">
+          Đã trả <span id="cntReturned" class="nav-count num">0</span>
+        </button>
+        <button type="button" class="seg-btn" data-tab="by_sku" role="tab" aria-selected="false">
+          Tổng hợp theo mã SP <span id="cntSku" class="nav-count num">0</span>
+        </button>
+      </nav>
+
+      <div class="header-actions">
+        <a href="../index.html" class="btn btn-quiet" title="Quay về trang Soạn Báo Giá Minh Long I">Về Báo giá</a>
+        <a href="../ton-kho/index.html" class="btn btn-quiet" title="Mở trang Kiểm Tồn Kho">Tồn kho</a>
+        <button type="button" id="btnOpenSettingsModal" class="btn btn-quiet" title="Cấu hình Google Sheet chung &amp; Gemini AI đọc ảnh">
+          <span id="syncDot" class="sync-dot" data-state="local" aria-hidden="true"></span>
+          <span id="syncBtnLabel">Sheet &amp; AI</span>
+        </button>
+        <button type="button" id="btnTogglePhotoImporter" class="btn btn-primary">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <polyline points="21 15 16 10 5 21"></polyline>
+          </svg>
+          <span>Nhập phiếu từ ảnh</span>
+        </button>
+        <button type="button" id="btnCreateManualSlip" class="btn btn-quiet">+ Tạo phiếu tay</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- DẢI THỐNG KÊ KPI -->
+    <section class="sheet-section summary-strip" aria-label="Tổng quan hàng mượn">
+      <div class="metric-cell">
+        <span class="metric-label">Phiếu đang mượn</span>
+        <strong id="kpiOpenCount" class="metric-value num">0 phiếu</strong>
+        <span id="kpiOpenQty" class="metric-sub num">0 sản phẩm chưa trả</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Quá hạn / Sắp đến hạn (3 ngày)</span>
+        <strong id="kpiOverdueCount" class="metric-value is-danger num">0 quá hạn</strong>
+        <span id="kpiDueSoonQty" class="metric-sub num">0 phiếu sắp đến hạn</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Đang trả một phần</span>
+        <strong id="kpiPartialCount" class="metric-value is-warn num">0 phiếu</strong>
+        <span id="kpiPartialQty" class="metric-sub num">Còn 0 sản phẩm chưa trả</span>
+      </div>
+      <div class="metric-cell">
+        <span class="metric-label">Đã hoàn trả đầy đủ</span>
+        <strong id="kpiReturnedCount" class="metric-value is-ok num">0 phiếu</strong>
+        <span id="kpiTotalCatalog" class="metric-sub num">Danh mục báo giá: 0 mã SP</span>
+      </div>
+    </section>
+
+    <!-- KHU VỰC NHẬP PHIẾU MƯỢN TỪ ẢNH -->
+    <section id="photoImporterSection" class="sheet-section photo-importer-section" hidden aria-labelledby="photoImporterHeading">
+      <div class="section-topbar">
+        <div>
+          <h1 id="photoImporterHeading" class="section-heading">Nhập phiếu mượn từ ảnh chụp</h1>
+          <p class="section-desc">Kéo thả 1 hoặc nhiều ảnh cùng lúc, hoặc bấm <strong>Ctrl+V</strong> để dán ảnh phiếu. Hệ thống tự đọc thông tin và dò khớp mã trong 10.566 sản phẩm của Sheet Báo giá.</p>
+        </div>
+        <button type="button" id="btnClosePhotoImporter" class="btn-icon" aria-label="Thu gọn khung nhập ảnh">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <label for="photoFileInput" id="photoDropZone" class="photo-dropzone">
+        <input type="file" id="photoFileInput" accept="image/*" multiple hidden>
+        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="#163a70" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+          <polyline points="21 15 16 10 5 21"></polyline>
+        </svg>
+        <span class="dropzone-title">Chọn nhiều ảnh phiếu mượn, kéo thả vào đây hoặc nhấn Ctrl+V</span>
+        <span class="dropzone-hint">Hỗ trợ đọc bằng Gemini Vision AI (nếu cấu hình API Key) hoặc OCR tích hợp sẵn ngay trên trình duyệt</span>
+      </label>
+
+      <div id="photoQueueStrip" class="photo-queue-strip" hidden></div>
+
+      <div id="photoWorkspaceSplit" class="photo-split" hidden>
+        <div class="photo-viewer-card">
+          <div class="photo-viewer-toolbar">
+            <span id="photoQueueCounter">Ảnh 1 / 1</span>
+            <div class="photo-viewer-actions">
+              <button type="button" id="btnPrevPhoto" class="btn-dark">← Trước</button>
+              <button type="button" id="btnNextPhoto" class="btn-dark">Sau →</button>
+              <button type="button" id="btnRotatePhoto" class="btn-dark">Xoay 90°</button>
+              <button type="button" id="btnZoomPhoto" class="btn-dark">Phóng to</button>
+              <button type="button" id="btnRescanAi" class="btn-dark">Quét AI</button>
+              <button type="button" id="btnRescanOcr" class="btn-dark">Quét OCR</button>
+            </div>
+          </div>
+          <div class="photo-stage">
+            <img id="photoPreviewImg" src="" alt="Ảnh phiếu mượn">
+          </div>
+          <div class="ocr-status-bar">
+            <span id="ocrEngineStatus">Sẵn sàng nhận diện</span>
+            <button type="button" id="btnToggleRawOcr" class="btn btn-quiet btn-xs" hidden>Xem văn bản thô</button>
+          </div>
+          <pre id="rawOcrOutput" class="raw-ocr-box" hidden></pre>
+        </div>
+
+        <div id="inlinePhotoEditorHost" class="slip-form-card"></div>
+      </div>
+    </section>
+
+    <!-- DANH SÁCH PHIẾU MƯỢN / TỔNG HỢP THEO MÃ SP -->
+    <section class="sheet-section ledger-section" aria-label="Danh sách quản lý phiếu mượn">
+      <div class="filter-toolbar">
+        <div class="filter-left">
+          <input type="text" id="loanSearchInput" class="input search-box" placeholder="Tìm theo Số phiếu, mã SP, tên SP, bộ, người mượn, ghi chú...">
+          <select id="borrowerFilterSelect" class="select filter-select" aria-label="Lọc theo người mượn">
+            <option value="">Tất cả người mượn / nhận</option>
+          </select>
+        </div>
+        <div class="header-actions">
+          <button type="button" id="btnRefreshLoans" class="btn btn-quiet">Tải lại Sheet</button>
+          <button type="button" id="btnExportCsv" class="btn btn-quiet">Xuất Excel (CSV)</button>
+        </div>
+      </div>
+
+      <div id="slipsTableWrap" class="table-scroll">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th style="width:130px;">Số phiếu &amp; Ngày</th>
+              <th style="width:155px;">PB/BP &amp; Người mượn</th>
+              <th>Danh sách sản phẩm mượn</th>
+              <th class="center" style="width:110px;">SL (Trả/Mượn)</th>
+              <th style="width:145px;">Hạn trả &amp; Trả thực tế</th>
+              <th style="width:120px;">Trạng thái</th>
+              <th style="width:190px;">Ghi chú phiếu</th>
+              <th style="width:195px;">Thao tác</th>
+            </tr>
+          </thead>
+          <tbody id="slipsTbody"></tbody>
+        </table>
+      </div>
+
+      <div id="skuSummaryWrap" class="table-scroll" hidden>
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Mã SP</th>
+              <th>Tên sản phẩm</th>
+              <th>Bộ / Hoa văn</th>
+              <th class="num">Đang mượn (chưa trả)</th>
+              <th class="num">Tổng đã trả</th>
+              <th>Các phiếu đang giữ hàng</th>
+            </tr>
+          </thead>
+          <tbody id="skuSummaryTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- MODAL: TẠO / CHỈNH SỬA PHIẾU BẰNG TAY -->
+  <div id="slipModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="slipModalTitle">
+    <div class="modal modal-xl">
+      <div class="modal-header">
+        <div>
+          <h2 id="slipModalTitle" class="section-heading">Tạo phiếu mượn hàng mới</h2>
+          <p class="section-desc">Tra nhanh sản phẩm từ 10.566 mã của Sheet Báo giá hoặc dán nhiều mã từ Excel.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="slipModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div id="modalSlipEditorHost" class="modal-body"></div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-quiet" data-close-modal="slipModal">Đóng</button>
+        <button type="button" id="btnSaveModalSlip" class="btn btn-primary">Lưu phiếu mượn</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CẬP NHẬT TRẢ HÀNG -->
+  <div id="returnModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="returnModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="returnModalTitle" class="section-heading">Cập nhật trả hàng</h2>
+          <p id="returnModalSub" class="section-desc"></p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="returnModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div class="form-grid-2">
+          <div>
+            <label for="retDateInput" class="field-label">Ngày trả thực tế</label>
+            <input type="date" id="retDateInput" class="input">
+          </div>
+          <div style="display:flex;align-items:flex-end;gap:8px;">
+            <button type="button" id="btnReturnAllItems" class="btn btn-ok">Điền trả đủ tất cả dòng</button>
+          </div>
+        </div>
+        <div>
+          <label for="retNoteInput" class="field-label">Ghi chú khi trả / tình trạng hàng (lưu kèm vào phiếu)</label>
+          <textarea id="retNoteInput" class="textarea" rows="2" placeholder="VD: Đã trả đủ nguyên vẹn cho kho Hà Nội / Thiếu nắp 1 bộ..."></textarea>
+        </div>
+        <div class="table-scroll">
+          <table class="slip-items-table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Mã SP</th>
+                <th>Tên sản phẩm</th>
+                <th class="center">SL Mượn</th>
+                <th class="center" style="width:92px;">SL Đã trả</th>
+                <th style="width:136px;">Ngày trả dòng</th>
+                <th style="width:150px;">Ghi chú dòng</th>
+              </tr>
+            </thead>
+            <tbody id="returnItemsTbody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-quiet" data-close-modal="returnModal">Hủy</button>
+        <button type="button" id="btnConfirmReturn" class="btn btn-primary">Xác nhận cập nhật trả</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: DÁN NHANH NHIỀU MÃ -->
+  <div id="bulkModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="bulkModalTitle">
+    <div class="modal modal-md">
+      <div class="modal-header">
+        <h2 id="bulkModalTitle" class="section-heading">Nhập nhanh nhiều mã sản phẩm</h2>
+        <button type="button" class="btn-icon" data-close-modal="bulkModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p class="section-desc">Dán từng dòng theo dạng <code>MÃ_SP [tab hoặc khoảng trắng] SỐ_LƯỢNG</code>. Nếu bỏ trống số lượng sẽ mặc định là 1.</p>
+        <textarea id="bulkPasteTextarea" class="textarea" rows="9" placeholder="01071100003&#9;1&#10;031106000&#9;10"></textarea>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-quiet" data-close-modal="bulkModal">Hủy</button>
+        <button type="button" id="btnApplyBulkItems" class="btn btn-primary">Thêm vào phiếu</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: XEM ẢNH PHÓNG TO -->
+  <div id="photoLightboxModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-label="Ảnh phiếu mượn">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h2 class="section-heading">Ảnh chụp phiếu mượn đính kèm</h2>
+        <button type="button" class="btn-icon" data-close-modal="photoLightboxModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body" style="align-items:center;background:#0f172a;">
+        <img id="lightboxImg" src="" alt="Ảnh phiếu mượn" style="max-width:100%;max-height:75vh;object-fit:contain;">
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CẤU HÌNH GOOGLE SHEET & GEMINI AI -->
+  <div id="settingsModal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <div>
+          <h2 id="settingsModalTitle" class="section-heading">Kết nối Google Sheets &amp; AI đọc ảnh phiếu</h2>
+          <p class="section-desc">Lưu trữ trên tab <code>PhieuMuonHang</code> trong cùng Google Sheet Minh Long I với Báo giá &amp; Tồn kho.</p>
+        </div>
+        <button type="button" class="btn-icon" data-close-modal="settingsModal" aria-label="Đóng">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <div class="modal-body">
+        <div>
+          <label for="cfgGasUrlInput" class="field-label">URL Web App Google Apps Script (chung với Báo giá)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="url" id="cfgGasUrlInput" class="input" style="flex:1 1 280px;" placeholder="https://script.google.com/macros/s/.../exec">
+            <button type="button" id="btnTestAndSaveGas" class="btn btn-primary">Lưu &amp; Kiểm tra</button>
+            <a id="cfgSheetLink" href="#" target="_blank" rel="noopener" class="btn btn-quiet">Mở file Google Sheet</a>
+          </div>
+          <p id="cfgGasFeedback" class="feedback-msg" hidden style="margin-top:8px;"></p>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;">
+          <label for="cfgGeminiKeyInput" class="field-label">Gemini API Key (Tùy chọn — đọc ảnh phiếu chụp mờ/gấp mép chính xác ~99%)</label>
+          <p class="section-desc" style="margin-bottom:8px;">
+            Không bắt buộc: nếu chưa có Key, web vẫn đọc bằng OCR tích hợp sẵn trên trình duyệt. Nếu có Gemini API Key miễn phí (tạo tại <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>), có thể lưu trên máy này hoặc lưu vào Sheet để cả nhóm dùng chung.
+          </p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            <input type="password" id="cfgGeminiKeyInput" class="input" style="flex:1 1 240px;" placeholder="AIzaSy...">
+            <button type="button" id="btnSaveGeminiLocal" class="btn btn-quiet">Lưu trên máy này</button>
+            <button type="button" id="btnSaveGeminiSheet" class="btn btn-primary">Lưu chung vào Sheet</button>
+          </div>
+          <p id="cfgGeminiFeedback" class="feedback-msg" hidden style="margin-top:8px;"></p>
+        </div>
+
+        <div style="border-top:1px solid var(--border);padding-top:12px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <span class="field-label" style="margin:0;">Mã nguồn Apps Script hợp nhất (Code.gs)</span>
+            <button type="button" id="btnCopyUnifiedGas" class="btn btn-quiet btn-xs">Sao chép mã Code.gs</button>
+          </div>
+          <textarea id="cfgGasCodeBox" class="code-textarea" rows="6" readonly></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+
+  <script src="../js/products-data.js"></script>
+  <script src="../ton-kho/js/gas-code.js?v=20261212a"></script>
+  <script src="./js/config.js?v=20261212a"></script>
+  <script src="./js/catalog-matcher.js?v=20261212a"></script>
+  <script src="./js/sheets-sync.js?v=20261212a"></script>
+  <script src="./js/photo-importer.js?v=20261212a"></script>
+  <script src="./js/print-template.js?v=20261212a"></script>
+  <script src="./js/app.js?v=20261212a"></script>
+</body>
+</html>
