@@ -1988,26 +1988,11 @@
 
   async function init() {
     bindAdminGateEvents();
-    showAdminGate();
-
     if (sync.isAdminLoggedIn()) {
-      const btn = $("btnAdminGateSubmit");
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = "Đang kiểm tra phiên Admin...";
-      }
-      try {
-        const valid = await sync.verifyActiveAdminSession();
-        if (valid) {
-          await unlockAdminWorkspace();
-        }
-      } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = "Đăng nhập Admin";
-        }
-      }
+      await unlockAdminWorkspace();
+      return;
     }
+    showAdminGate();
   }
 
   document.addEventListener("DOMContentLoaded", init);

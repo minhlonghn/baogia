@@ -1597,6 +1597,7 @@
       fillFormFromQuote();
       renderItemsTable();
     }
+    state.isAdmin = api.isAdminLoggedIn();
     syncAdminUi();
     updateStatusPill("local", "Đang tải dữ liệu...");
     try {
@@ -1604,17 +1605,21 @@
       buildProductIndex(res.products);
       state.settings = res.settings;
       state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
-      state.isAdmin = false;
+      state.isAdmin = api.isAdminLoggedIn();
       updateStatusPill(res.mode, res.message);
 
       if (api.isAdminLoggedIn()) {
         try {
           state.quotes = await api.fetchAdminQuotes();
           state.isAdmin = true;
-        } catch {
-          api.adminLogout();
-          state.isAdmin = false;
-          state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
+        } catch (err) {
+          if (err && err.unauthorized) {
+            api.adminLogout();
+            state.isAdmin = false;
+            state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
+          } else {
+            state.isAdmin = true;
+          }
         }
       }
 
@@ -2425,9 +2430,10 @@
         renderHistoryTable();
         showToast("Đã tải lại danh sách báo giá", "success");
       } catch (err) {
-        if (state.isAdmin) {
+        if (state.isAdmin && err && err.unauthorized) {
           api.adminLogout();
           state.isAdmin = false;
+          syncAdminUi();
           state.quotes = await api.fetchPublicQuotes();
           renderHistoryTable();
         }

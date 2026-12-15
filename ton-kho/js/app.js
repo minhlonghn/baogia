@@ -2372,7 +2372,7 @@
     if (!btn) return;
     let isAdmin = false;
     try {
-      const raw = sessionStorage.getItem("ml_admin_session_v1");
+      const raw = localStorage.getItem("ml_admin_session_v1") || sessionStorage.getItem("ml_admin_session_v1");
       const sess = raw ? JSON.parse(raw) : null;
       isAdmin = Boolean(sess && (sess.verified || sess.password));
     } catch {

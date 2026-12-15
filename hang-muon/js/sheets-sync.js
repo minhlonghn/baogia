@@ -57,8 +57,14 @@
 
   function getAdminSession() {
     try {
-      const raw = sessionStorage.getItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
-      return raw ? JSON.parse(raw) : null;
+      const raw = localStorage.getItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
+      if (raw) return JSON.parse(raw);
+      const legacy = sessionStorage.getItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
+      if (legacy) {
+        localStorage.setItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY, legacy);
+        return JSON.parse(legacy);
+      }
+      return null;
     } catch {
       return null;
     }
@@ -66,8 +72,14 @@
 
   function setAdminSession(obj) {
     try {
-      if (obj) sessionStorage.setItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY, JSON.stringify(obj));
-      else sessionStorage.removeItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
+      if (obj) {
+        const serialized = JSON.stringify(obj);
+        localStorage.setItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY, serialized);
+        sessionStorage.setItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY, serialized);
+      } else {
+        localStorage.removeItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
+        sessionStorage.removeItem(cfg.STORAGE_KEYS.ADMIN_SESSION_KEY);
+      }
     } catch {
       // ignore
     }
