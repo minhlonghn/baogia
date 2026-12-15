@@ -196,6 +196,8 @@
         loans: (stateObj.loans || []).map((l) => {
           const copy = Object.assign({}, l);
           delete copy.photoThumb;
+          delete copy.returnPhotoThumb;
+          delete copy.returnPhotos;
           return copy;
         })
       });

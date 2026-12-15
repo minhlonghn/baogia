@@ -81,6 +81,31 @@
     };
   }
 
+  async function compressProofPhoto(file, maxChars = 22000) {
+    const img = await loadImageFromFile(file);
+    const presets = [
+      [800, 0.72],
+      [720, 0.62],
+      [600, 0.52],
+      [480, 0.44],
+      [380, 0.36],
+      [320, 0.30]
+    ];
+    let smallest = "";
+    for (let i = 0; i < presets.length; i++) {
+      const [maxDim, quality] = presets[i];
+      const canvas = renderRotatedCanvas(img, maxDim, 0, false);
+      const dataUrl = canvas.toDataURL("image/jpeg", quality);
+      if (!smallest || dataUrl.length < smallest.length) {
+        smallest = dataUrl;
+      }
+      if (dataUrl.length <= maxChars) {
+        return dataUrl;
+      }
+    }
+    return smallest;
+  }
+
   function toIsoDate(raw) {
     const s = String(raw || "").trim();
     if (!s) return "";
@@ -347,6 +372,7 @@
 
   window.LoanPhotoImporter = {
     preparePhotoAssets,
+    compressProofPhoto,
     extractLoanFromAssets,
     normalizeParsedResult,
     toIsoDate,

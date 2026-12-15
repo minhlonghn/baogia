@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261212b">
+  <link rel="stylesheet" href="./css/styles.css?v=20261215a">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -242,12 +242,26 @@
         <span id="resultCountText" class="result-count num">0 kết quả</span>
       </div>
 
-      <div class="table-scroll ledger-table-wrap">
+      <div id="searchIdleState" class="search-idle-state" hidden>
+        <svg class="idle-search-icon" width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="11" cy="11" r="8"></circle>
+          <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+        </svg>
+        <p id="searchIdleTitle" class="idle-title">Nhập mã SP hoặc tên sản phẩm để tra tồn kho</p>
+        <p id="searchIdleHint" class="idle-hint">Hỗ trợ gõ nhiều mã cách nhau bởi dấu phẩy (<code>,</code>) hoặc bấm <strong>Dán nhiều mã</strong> để đối chiếu nhanh nhiều dòng.</p>
+        <div class="idle-actions">
+          <button type="button" id="btnShowAllStock" class="btn btn-quiet">Xem toàn bộ danh sách</button>
+        </div>
+      </div>
+
+      <div id="ledgerTableWrap" class="table-scroll ledger-table-wrap">
         <table class="data-table" id="inventoryTable">
           <thead id="inventoryTableHead"></thead>
           <tbody id="inventoryTableBody"></tbody>
         </table>
       </div>
+
+      <div id="inventoryMobileCards" class="mobile-stock-cards" hidden></div>
 
       <div id="paginationBar" class="pagination-bar" hidden>
         <span id="pageInfoText" class="page-info num">Trang 1 / 1</span>
@@ -420,10 +434,10 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
-  <script src="./js/config.js?v=20261211g"></script>
-  <script src="./js/gas-code.js?v=20261212a"></script>
-  <script src="./js/xlsx-parser.js?v=20261211e"></script>
-  <script src="./js/sheets-sync.js?v=20261211g"></script>
-  <script src="./js/app.js?v=20261211e"></script>
+  <script src="./js/config.js?v=20261215a"></script>
+  <script src="./js/gas-code.js?v=20261215a"></script>
+  <script src="./js/xlsx-parser.js?v=20261215a"></script>
+  <script src="./js/sheets-sync.js?v=20261215a"></script>
+  <script src="./js/app.js?v=20261215a"></script>
 </body>
 </html>

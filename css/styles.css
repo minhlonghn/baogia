@@ -2194,10 +2194,22 @@ details.terms-details[open] .terms-summary {
     font-size: 1.0625rem;
   }
   .toolbar-trailing {
-    gap: 4px;
+    gap: 6px;
+    flex-wrap: wrap;
+    width: 100%;
   }
   .toolbar-trailing .btn-sm {
-    padding: 5px 9px;
+    padding: 7px 10px;
+    min-height: 36px;
+  }
+  input,
+  select,
+  textarea {
+    font-size: 16px;
+  }
+  .table-wrap,
+  .table-scroll {
+    -webkit-overflow-scrolling: touch;
   }
   .segmented-control {
     max-width: 100%;

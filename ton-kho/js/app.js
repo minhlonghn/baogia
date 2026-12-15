@@ -29,6 +29,7 @@
     multiCodeOrderMap: new Map(),
     multiCodeRequested: [],
     filteredList: [],
+    showAllList: false,
     page: 1,
     pageSize: cfg.PAGE_SIZE || 100,
     batchResults: [],
@@ -87,8 +88,14 @@
       "btnExportCsv",
       "ledgerHeading",
       "resultCountText",
+      "searchIdleState",
+      "searchIdleTitle",
+      "searchIdleHint",
+      "btnShowAllStock",
+      "ledgerTableWrap",
       "inventoryTableHead",
       "inventoryTableBody",
+      "inventoryMobileCards",
       "paginationBar",
       "pageInfoText",
       "btnPrevPage",
@@ -743,6 +750,46 @@
     if (state.view === "hn") source = state.hnItems;
     else if (state.view === "nm") source = state.nmItems;
 
+    const isLookupActive = orSearchGroups.length > 0 || state.multiCodeActive || state.showAllList;
+    if (!isLookupActive) {
+      state.filteredList = [];
+      const titles = {
+        combined: "Danh mục tồn kho gộp theo mã sản phẩm (Kho Hà Nội + Kho Nhà máy)",
+        hn: "Chi tiết tồn Kho Hà Nội (Cột H = Tồn thực · Cột I = Tồn ảo)",
+        nm: "Chi tiết tồn Kho Nhà máy (Cột G = Tồn thực · Cột H = Tồn ảo)"
+      };
+      els.ledgerHeading.textContent = titles[state.view] || titles.combined;
+      els.resultCountText.textContent = source.length
+        ? "Nhập mã để tra cứu · " + fmtNum(source.length) + " mã"
+        : "Chưa có dữ liệu tồn kho";
+      els.ledgerTableWrap.hidden = true;
+      if (els.inventoryMobileCards) els.inventoryMobileCards.hidden = true;
+      els.paginationBar.hidden = true;
+      if (els.btnCopyFilteredExcel) els.btnCopyFilteredExcel.hidden = true;
+      if (els.searchIdleState) {
+        els.searchIdleState.hidden = false;
+        if (els.searchIdleTitle) {
+          els.searchIdleTitle.textContent = source.length
+            ? "Nhập mã SP hoặc tên sản phẩm để tra tồn kho"
+            : "Chưa có dữ liệu tồn kho trên máy";
+        }
+        if (els.searchIdleHint) {
+          els.searchIdleHint.innerHTML = source.length
+            ? 'Gõ mã sản phẩm, tên hoặc bộ/hoa văn vào ô tìm kiếm phía trên (hỗ trợ nhiều mã cách nhau bởi dấu phẩy <code>,</code> hoặc bấm <strong>Dán nhiều mã</strong>).'
+            : "Tải file Excel tồn kho hoặc kiểm tra kết nối Google Sheets ở nút <strong>Sheet Tồn kho</strong> phía trên.";
+        }
+        if (els.btnShowAllStock) {
+          els.btnShowAllStock.hidden = source.length === 0;
+          els.btnShowAllStock.textContent = "Xem toàn bộ danh sách (" + fmtNum(source.length) + " mã)";
+        }
+      }
+      return;
+    }
+
+    if (els.searchIdleState) els.searchIdleState.hidden = true;
+    els.ledgerTableWrap.hidden = false;
+    if (els.inventoryMobileCards) els.inventoryMobileCards.hidden = false;
+
     const out = [];
     for (let i = 0; i < source.length; i++) {
       const item = source[i];
@@ -881,6 +928,9 @@
         : "Chưa có dữ liệu tồn kho. Hãy kéo thả file Excel (.xlsx) vào khung phía trên.";
       els.inventoryTableBody.innerHTML =
         '<tr><td colspan="' + colSpan + '" class="empty-cell">' + escapeHtml(emptyMsg) + "</td></tr>";
+      if (els.inventoryMobileCards) {
+        els.inventoryMobileCards.innerHTML = '<div class="empty-cell">' + escapeHtml(emptyMsg) + "</div>";
+      }
       els.paginationBar.hidden = true;
       return;
     }
@@ -891,6 +941,7 @@
     const slice = state.filteredList.slice(start, start + state.pageSize);
 
     const rowsHtml = new Array(slice.length);
+    const cardsHtml = new Array(slice.length);
     for (let i = 0; i < slice.length; i++) {
       const it = slice[i];
       const boHv = [it.bo, it.hoaVan].filter(Boolean).join(" · ") || "-";
@@ -946,6 +997,31 @@
           nmText +
           "</td>" +
           "</tr>";
+
+        const attrChips = [];
+        if (it.bo) attrChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
+        if (it.hoaVan) attrChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
+        if (it.dhGiuTon) attrChips.push('<span class="stock-attr-chip is-warn">Giữ đơn: ' + escapeHtml(it.dhGiuTon) + "</span>");
+        const nmChips = it.nmBreakdown.length
+          ? '<div class="stock-wh-chips">' +
+            it.nmBreakdown.map((w) => '<span class="stock-wh-chip">' + escapeHtml(formatWhEntryDisplay(w)) + "</span>").join("") +
+            "</div>"
+          : "";
+
+        cardsHtml[i] =
+          '<div class="stock-card" data-msp-key="' + escapeHtml(it.key) + '">' +
+          '<div class="stock-card-head">' +
+          '<span class="stock-card-code">' + escapeHtml(it.msp) + "</span>" +
+          '<span class="stock-dvt-pill">' + escapeHtml(it.dvt || "Cái") + "</span>" +
+          "</div>" +
+          '<div class="stock-card-title">' + escapeHtml(it.ten || "-") + "</div>" +
+          (attrChips.length ? '<div class="stock-card-attrs">' + attrChips.join("") + "</div>" : "") +
+          '<div class="stock-compare-grid">' +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Kho Hà Nội</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.hnTT) + '">' + fmtNum(it.hnTT) + '</span><span class="stock-compare-ta">Ảo: ' + fmtNum(it.hnTA) + "</span></div></div>" +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Kho Nhà máy</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.nmTT) + '">' + fmtNum(it.nmTT) + '</span><span class="stock-compare-ta">Ảo: ' + fmtNum(it.nmTA) + "</span></div></div>" +
+          "</div>" +
+          nmChips +
+          "</div>";
       } else if (state.view === "hn") {
         rowsHtml[i] =
           '<tr data-msp-key="' +
@@ -986,6 +1062,25 @@
           escapeHtml(it.dhGiuTon || "-") +
           "</td>" +
           "</tr>";
+
+        const hnChips = ['<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "KHN") + "</span>"];
+        if (it.bo) hnChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
+        if (it.hoaVan) hnChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
+        if (it.dhGiuTon) hnChips.push('<span class="stock-attr-chip is-warn">Giữ đơn: ' + escapeHtml(it.dhGiuTon) + "</span>");
+
+        cardsHtml[i] =
+          '<div class="stock-card" data-msp-key="' + escapeHtml(it.key) + '">' +
+          '<div class="stock-card-head">' +
+          '<span class="stock-card-code">' + escapeHtml(it.msp) + "</span>" +
+          '<span class="stock-dvt-pill">' + escapeHtml((it.cl || "L1") + " · " + (it.dvt || "Cái")) + "</span>" +
+          "</div>" +
+          '<div class="stock-card-title">' + escapeHtml(it.ten || "-") + "</div>" +
+          '<div class="stock-card-attrs">' + hnChips.join("") + "</div>" +
+          '<div class="stock-compare-grid">' +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Tồn thực (TT)</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.tt) + '">' + fmtNum(it.tt) + "</span></div></div>" +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Tồn ảo (TA)</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.ta) + '">' + fmtNum(it.ta) + "</span></div></div>" +
+          "</div>" +
+          "</div>";
       } else {
         const diff = it.tt - it.ta;
         rowsHtml[i] =
@@ -1021,10 +1116,32 @@
           (diff !== 0 ? fmtNum(diff) : "-") +
           "</td>" +
           "</tr>";
+
+        const nmChips = ['<span class="stock-attr-chip">Kho: ' + escapeHtml(it.kho || "-") + "</span>"];
+        if (it.bo) nmChips.push('<span class="stock-attr-chip">Bộ: ' + escapeHtml(it.bo) + "</span>");
+        if (it.hoaVan) nmChips.push('<span class="stock-attr-chip">Hoa văn: ' + escapeHtml(it.hoaVan) + "</span>");
+        if (diff !== 0) nmChips.push('<span class="stock-attr-chip is-warn">Lệch: ' + fmtNum(diff) + "</span>");
+
+        cardsHtml[i] =
+          '<div class="stock-card" data-msp-key="' + escapeHtml(it.key) + '">' +
+          '<div class="stock-card-head">' +
+          '<span class="stock-card-code">' + escapeHtml(it.msp) + "</span>" +
+          '<span class="stock-dvt-pill">' + escapeHtml(it.cl || "L1") + "</span>" +
+          "</div>" +
+          '<div class="stock-card-title">' + escapeHtml(it.ten || "-") + "</div>" +
+          '<div class="stock-card-attrs">' + nmChips.join("") + "</div>" +
+          '<div class="stock-compare-grid">' +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Tồn thực (Cột G)</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.tt) + '">' + fmtNum(it.tt) + "</span></div></div>" +
+          '<div class="stock-compare-box"><span class="stock-compare-label">Tồn ảo (Cột H)</span><div class="stock-compare-nums"><span class="stock-compare-tt ' + stockClass(it.ta) + '">' + fmtNum(it.ta) + "</span></div></div>" +
+          "</div>" +
+          "</div>";
       }
     }
 
     els.inventoryTableBody.innerHTML = rowsHtml.join("");
+    if (els.inventoryMobileCards) {
+      els.inventoryMobileCards.innerHTML = cardsHtml.join("");
+    }
 
     els.paginationBar.hidden = totalPages <= 1;
     els.pageInfoText.textContent =
@@ -2004,8 +2121,20 @@
     let searchTimer = null;
     els.searchInput.addEventListener("input", () => {
       if (searchTimer) clearTimeout(searchTimer);
-      searchTimer = setTimeout(() => applyFiltersAndRender(true), 90);
+      searchTimer = setTimeout(() => {
+        if (!els.searchInput.value.trim() && !state.multiCodeActive) {
+          state.showAllList = false;
+        }
+        applyFiltersAndRender(true);
+      }, 90);
     });
+
+    if (els.btnShowAllStock) {
+      els.btnShowAllStock.addEventListener("click", () => {
+        state.showAllList = true;
+        applyFiltersAndRender(true);
+      });
+    }
 
     els.searchInput.addEventListener("paste", (e) => {
       const clipText = (e.clipboardData && e.clipboardData.getData("text")) || "";
@@ -2082,11 +2211,14 @@
 
     // Mở chi tiết sản phẩm khi bấm vào dòng
     function handleRowClick(e) {
-      const tr = e.target.closest("tr[data-msp-key]");
-      if (!tr) return;
-      openProductDetailModal(tr.getAttribute("data-msp-key"));
+      const target = e.target.closest("[data-msp-key]");
+      if (!target) return;
+      openProductDetailModal(target.getAttribute("data-msp-key"));
     }
     els.inventoryTableBody.addEventListener("click", handleRowClick);
+    if (els.inventoryMobileCards) {
+      els.inventoryMobileCards.addEventListener("click", handleRowClick);
+    }
     els.batchResultBody.addEventListener("click", handleRowClick);
 
     // Tra nhanh nhiều mã (tự động tra ngay khi dán từ Excel)
@@ -2268,6 +2400,9 @@
       updateSummaryMetrics();
       populateWarehouseFilterOptions();
       applyFiltersAndRender(true);
+      if (window.innerWidth <= 640 && sync.getAppsScriptUrl()) {
+        els.importerSection.hidden = true;
+      }
     }
 
     // Nếu có cấu hình Google Sheets, kiểm tra bản cập nhật mới hơn ở hậu trường

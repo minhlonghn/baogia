@@ -21,6 +21,7 @@
     photoQueue: [],
     photoIndex: 0,
     returningLoanId: null,
+    returningPhotos: [],
     acMatches: [],
     acActiveIdx: -1
   };
@@ -314,16 +315,19 @@
     renderKpisAndCounts();
 
     const slipsWrap = $("slipsTableWrap");
+    const slipsMobile = $("slipsMobileList");
     const skuWrap = $("skuSummaryWrap");
 
     if (state.activeTab === "by_sku") {
       slipsWrap.hidden = true;
+      if (slipsMobile) slipsMobile.hidden = true;
       skuWrap.hidden = false;
       renderSkuSummaryTable();
       return;
     }
 
     slipsWrap.hidden = false;
+    if (slipsMobile) slipsMobile.hidden = false;
     skuWrap.hidden = true;
 
     const list = getFilteredLoans();
@@ -331,13 +335,20 @@
     if (!list.length) {
       tbody.innerHTML =
         '<tr><td colspan="8" class="empty-cell">Chưa có phiếu mượn nào phù hợp bộ lọc. Hãy bấm <strong>Nhập phiếu từ ảnh</strong> hoặc <strong>+ Tạo phiếu tay</strong>.</td></tr>';
+      if (slipsMobile) {
+        slipsMobile.innerHTML =
+          '<div class="empty-cell">Chưa có phiếu mượn nào phù hợp bộ lọc. Hãy bấm <strong>Nhập phiếu từ ảnh</strong> hoặc <strong>+ Tạo phiếu tay</strong>.</div>';
+      }
       return;
     }
+
+    const mobileCards = [];
 
     tbody.innerHTML = list
       .map((loan) => {
         const ev = evaluateLoan(loan);
         const items = Array.isArray(loan.items) ? loan.items : [];
+        const retPhotos = getLoanReturnPhotos(loan);
         const itemsHtml = items.length
           ? `<div class="item-mini-list">${items
               .map((it) => {
@@ -372,8 +383,56 @@
         }
 
         const photoBtn = loan.photoThumb
-          ? `<button type="button" class="btn btn-quiet btn-xs" data-act="photo" data-id="${esc(loan.id)}" title="Xem ảnh chụp phiếu">Ảnh</button>`
+          ? `<button type="button" class="btn btn-quiet btn-xs" data-act="photo" data-id="${esc(loan.id)}" title="Xem ảnh chụp phiếu mượn">Ảnh phiếu</button>`
           : "";
+        const retPhotoBtn = retPhotos.length
+          ? `<button type="button" class="btn btn-ok btn-xs" data-act="return-photo" data-id="${esc(loan.id)}" title="Xem ảnh bằng chứng đã trả hàng">Ảnh trả${retPhotos.length > 1 ? ` (${retPhotos.length})` : ""}</button>`
+          : "";
+        const retThumbsHtml = retPhotos.length
+          ? `<div class="inline-proof-strip">${retPhotos
+              .map(
+                (src, pIdx) =>
+                  `<img src="${esc(src)}" alt="Ảnh trả ${pIdx + 1}" class="inline-proof-thumb" data-act="return-photo" data-id="${esc(loan.id)}" data-photo-idx="${pIdx}">`
+              )
+              .join("")}</div>`
+          : "";
+
+        mobileCards.push(`
+      <article class="slip-card" data-loan-id="${esc(loan.id)}">
+        <div class="slip-card-head">
+          <div>
+            <div class="slip-code">${esc(loan.soPhieu || loan.id)}</div>
+            <div class="slip-sub">${esc(loan.pbYeuCau || "KINH DOANH HÀ NỘI")} · ${personParts.join(" · ")}</div>
+          </div>
+          ${getStatusBadgeHtml(loan, ev)}
+        </div>
+        <div class="slip-card-meta">
+          <span>Mượn: <b>${esc(fmtDmy(loan.ngayMuon) || "-")}</b></span>
+          <span>Hạn: <b>${esc(fmtDmy(loan.ngayDuKienTra) || "-")}</b></span>
+          <span>SL trả: <b>${fmtNum(ev.totalReturned)}/${fmtNum(ev.totalLoan)}</b></span>
+          ${
+            loan.ngayTraThucTe
+              ? `<span style="color:#14532d;">Trả ngày: <b>${esc(fmtDmy(loan.ngayTraThucTe))}</b></span>`
+              : ""
+          }
+        </div>
+        <div class="slip-card-items">${itemsHtml}</div>
+        ${loan.ghiChu ? `<div class="slip-card-note">${esc(loan.ghiChu)}</div>` : ""}
+        ${retThumbsHtml}
+        <div class="slip-card-actions">
+          ${
+            ev.statusKey !== "da_tra"
+              ? `<button type="button" class="btn btn-ok btn-xs" data-act="return" data-id="${esc(loan.id)}">Trả hàng</button>
+                 <button type="button" class="btn btn-quiet btn-xs" data-act="extend" data-id="${esc(loan.id)}">Gia hạn</button>`
+              : `<button type="button" class="btn btn-quiet btn-xs" data-act="return" data-id="${esc(loan.id)}">Sửa trả / Ảnh</button>`
+          }
+          <button type="button" class="btn btn-quiet btn-xs" data-act="edit" data-id="${esc(loan.id)}">Xem/Sửa</button>
+          ${retPhotoBtn}
+          ${photoBtn}
+          <button type="button" class="btn btn-quiet btn-xs" data-act="print" data-id="${esc(loan.id)}">In BM-01</button>
+          <button type="button" class="btn btn-danger-soft btn-xs" data-act="del" data-id="${esc(loan.id)}">Xóa</button>
+        </div>
+      </article>`);
 
         return `
       <tr data-loan-id="${esc(loan.id)}">
@@ -398,6 +457,7 @@
               ? `<div class="slip-sub" style="color:#14532d;font-weight:600;">Trả ngày: ${esc(fmtDmy(loan.ngayTraThucTe))}</div>`
               : `<div class="slip-sub">Chưa trả xong</div>`
           }
+          ${retThumbsHtml}
         </td>
         <td>${getStatusBadgeHtml(loan, ev)}</td>
         <td>
@@ -414,9 +474,10 @@
               ev.statusKey !== "da_tra"
                 ? `<button type="button" class="btn btn-ok btn-xs" data-act="return" data-id="${esc(loan.id)}">Trả hàng</button>
                    <button type="button" class="btn btn-quiet btn-xs" data-act="extend" data-id="${esc(loan.id)}">Gia hạn</button>`
-                : `<button type="button" class="btn btn-quiet btn-xs" data-act="return" data-id="${esc(loan.id)}">Sửa ngày trả</button>`
+                : `<button type="button" class="btn btn-quiet btn-xs" data-act="return" data-id="${esc(loan.id)}">Sửa trả / Ảnh</button>`
             }
             <button type="button" class="btn btn-quiet btn-xs" data-act="edit" data-id="${esc(loan.id)}">Xem/Sửa</button>
+            ${retPhotoBtn}
             ${photoBtn}
             <button type="button" class="btn btn-quiet btn-xs" data-act="print" data-id="${esc(loan.id)}">In BM-01</button>
             <button type="button" class="btn btn-danger-soft btn-xs" data-act="del" data-id="${esc(loan.id)}">Xóa</button>
@@ -425,6 +486,10 @@
       </tr>`;
       })
       .join("");
+
+    if (slipsMobile) {
+      slipsMobile.innerHTML = mobileCards.join("");
+    }
   }
 
   function renderSkuSummaryTable() {
@@ -1093,10 +1158,111 @@
   // RETURN MODAL & EXTEND ACTION
   // =========================================================
 
+  function getLoanReturnPhotos(loan) {
+    if (!loan) return [];
+    if (Array.isArray(loan.returnPhotos) && loan.returnPhotos.length) {
+      return loan.returnPhotos.filter(Boolean);
+    }
+    return loan.returnPhotoThumb ? [loan.returnPhotoThumb] : [];
+  }
+
+  function openPhotoLightbox(title, photos, startIdx = 0) {
+    const list = (Array.isArray(photos) ? photos : []).filter(Boolean);
+    if (!list.length) return;
+    const idx = Math.max(0, Math.min(list.length - 1, Number(startIdx) || 0));
+    const titleEl = $("lightboxTitle");
+    if (titleEl) titleEl.textContent = title || "Ảnh đính kèm";
+    $("lightboxImg").src = list[idx];
+
+    const strip = $("lightboxThumbs");
+    if (strip) {
+      if (list.length <= 1) {
+        strip.hidden = true;
+        strip.innerHTML = "";
+      } else {
+        strip.hidden = false;
+        strip.innerHTML = list
+          .map(
+            (src, i) =>
+              `<button type="button" class="lightbox-thumb-btn${i === idx ? " active" : ""}" data-lb-idx="${i}"><img src="${esc(src)}" alt="Ảnh ${i + 1}"></button>`
+          )
+          .join("");
+        strip.querySelectorAll("[data-lb-idx]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            const nextIdx = Number(btn.dataset.lbIdx) || 0;
+            $("lightboxImg").src = list[nextIdx];
+            strip.querySelectorAll(".lightbox-thumb-btn").forEach((b, j) => {
+              b.classList.toggle("active", j === nextIdx);
+            });
+          });
+        });
+      }
+    }
+    $("photoLightboxModal").hidden = false;
+  }
+
+  function renderReturnPhotoPreviews() {
+    const list = state.returningPhotos || [];
+    const wrap = $("retPhotoPreviewList");
+    const meta = $("retPhotoMeta");
+    if (meta) {
+      meta.textContent = list.length
+        ? `Đã đính kèm ${list.length}/3 ảnh bằng chứng trả hàng (bấm vào ảnh để phóng to)`
+        : "Chưa đính kèm ảnh trả hàng · Chụp trực tiếp trên điện thoại hoặc chọn/dán ảnh";
+    }
+    if (!wrap) return;
+    if (!list.length) {
+      wrap.hidden = true;
+      wrap.innerHTML = "";
+      return;
+    }
+    wrap.hidden = false;
+    wrap.innerHTML = list
+      .map(
+        (src, idx) => `
+      <div class="ret-photo-item">
+        <img src="${esc(src)}" alt="Ảnh trả ${idx + 1}" data-ret-zoom="${idx}">
+        <button type="button" class="ret-photo-del" data-ret-del="${idx}" title="Xóa ảnh này" aria-label="Xóa ảnh ${idx + 1}">×</button>
+      </div>`
+      )
+      .join("");
+  }
+
+  async function addReturnPhotoFiles(fileList) {
+    const files = Array.from(fileList || []).filter((f) => f && (!f.type || f.type.startsWith("image/")));
+    if (!files.length) return;
+    const slotsLeft = 3 - state.returningPhotos.length;
+    if (slotsLeft <= 0) {
+      showToast("Mỗi phiếu chỉ lưu tối đa 3 ảnh bằng chứng trả hàng", "is-err");
+      return;
+    }
+    const loan = state.loans.find((l) => l.id === state.returningLoanId);
+    const existingThumbLen = loan && loan.photoThumb ? String(loan.photoThumb).length : 0;
+    const totalBudget = Math.max(15000, 40000 - existingThumbLen);
+    const targetCount = Math.min(3, state.returningPhotos.length + Math.min(slotsLeft, files.length));
+    const perPhotoBudget = Math.max(10000, Math.floor(totalBudget / Math.max(1, targetCount)));
+
+    const picked = files.slice(0, slotsLeft);
+    const meta = $("retPhotoMeta");
+    if (meta) meta.textContent = "Đang nén ảnh để lưu đồng bộ lên Google Sheet...";
+    try {
+      for (let i = 0; i < picked.length; i++) {
+        const compressed = await importer.compressProofPhoto(picked[i], perPhotoBudget);
+        if (compressed) state.returningPhotos.push(compressed);
+      }
+      renderReturnPhotoPreviews();
+    } catch (err) {
+      showToast("Không đọc được ảnh: " + err.message, "is-err");
+      renderReturnPhotoPreviews();
+    }
+  }
+
   function openReturnModal(loanId) {
     const loan = state.loans.find((l) => l.id === loanId);
     if (!loan) return;
     state.returningLoanId = loanId;
+    state.returningPhotos = getLoanReturnPhotos(loan).slice(0, 3);
+    renderReturnPhotoPreviews();
     const holderLabel = String(loan.nguoiYeuCau || "").trim() || cfg.DEFAULT_BORROWER || loan.pbYeuCau || "";
     $("returnModalSub").textContent = `Phiếu ${loan.soPhieu || loan.id} · ${holderLabel}`;
 
@@ -1152,6 +1318,8 @@
 
     const updated = JSON.parse(JSON.stringify(loan));
     updated.ghiChu = retNote;
+    updated.returnPhotos = (state.returningPhotos || []).slice(0, 3);
+    updated.returnPhotoThumb = updated.returnPhotos[0] || "";
     if (!String(updated.nguoiYeuCau || "").trim()) {
       updated.nguoiYeuCau = getDefaultBorrower();
     }
@@ -1463,7 +1631,13 @@
           if (f) files.push(f);
         }
       }
-      if (files.length) enqueuePhotoFiles(files);
+      if (!files.length) return;
+      const retModal = $("returnModal");
+      if (retModal && !retModal.hidden) {
+        addReturnPhotoFiles(files);
+        return;
+      }
+      enqueuePhotoFiles(files);
     });
 
     $("photoQueueStrip").addEventListener("click", (e) => {
@@ -1538,8 +1712,8 @@
       showToast(`Đã thêm ${added} dòng vào phiếu`, "is-ok");
     });
 
-    // Actions trên bảng phiếu
-    $("slipsTbody").addEventListener("click", async (e) => {
+    // Actions trên bảng phiếu & thẻ mobile
+    async function handleSlipActionClick(e) {
       const btn = e.target.closest("[data-act]");
       if (!btn) return;
       const act = btn.dataset.act;
@@ -1563,8 +1737,11 @@
         renderSlipEditor("modalSlipEditorHost", "modal");
         $("slipModal").hidden = false;
       } else if (act === "photo" && loan.photoThumb) {
-        $("lightboxImg").src = loan.photoThumb;
-        $("photoLightboxModal").hidden = false;
+        openPhotoLightbox(`Ảnh chụp phiếu mượn — ${loan.soPhieu || loan.id}`, [loan.photoThumb], 0);
+      } else if (act === "return-photo") {
+        const retImgs = getLoanReturnPhotos(loan);
+        const startIdx = Number(btn.dataset.photoIdx || 0) || 0;
+        openPhotoLightbox(`Ảnh bằng chứng đã trả hàng — ${loan.soPhieu || loan.id}`, retImgs, startIdx);
       } else if (act === "print") {
         printLoanSlip(loan);
       } else if (act === "del") {
@@ -1578,7 +1755,43 @@
           showToast(`Đã xóa trên máy (${err.message})`, "is-err");
         }
       }
-    });
+    }
+    $("slipsTbody").addEventListener("click", handleSlipActionClick);
+    if ($("slipsMobileList")) {
+      $("slipsMobileList").addEventListener("click", handleSlipActionClick);
+    }
+
+    // Return proof photo upload/camera/preview handlers
+    if ($("btnRetTakePhoto") && $("retPhotoCameraInput")) {
+      $("btnRetTakePhoto").addEventListener("click", () => $("retPhotoCameraInput").click());
+      $("retPhotoCameraInput").addEventListener("change", (e) => {
+        addReturnPhotoFiles(e.target.files);
+        e.target.value = "";
+      });
+    }
+    if ($("btnRetPickPhoto") && $("retPhotoFileInput")) {
+      $("btnRetPickPhoto").addEventListener("click", () => $("retPhotoFileInput").click());
+      $("retPhotoFileInput").addEventListener("change", (e) => {
+        addReturnPhotoFiles(e.target.files);
+        e.target.value = "";
+      });
+    }
+    if ($("retPhotoPreviewList")) {
+      $("retPhotoPreviewList").addEventListener("click", (e) => {
+        const delBtn = e.target.closest("[data-ret-del]");
+        if (delBtn) {
+          const idx = Number(delBtn.dataset.retDel);
+          state.returningPhotos.splice(idx, 1);
+          renderReturnPhotoPreviews();
+          return;
+        }
+        const zoomImg = e.target.closest("[data-ret-zoom]");
+        if (zoomImg) {
+          const idx = Number(zoomImg.dataset.retZoom) || 0;
+          openPhotoLightbox("Ảnh bằng chứng trả hàng vừa tải lên", state.returningPhotos, idx);
+        }
+      });
+    }
 
     // Return modal buttons
     $("btnReturnAllItems").addEventListener("click", () => {

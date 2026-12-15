@@ -973,6 +973,17 @@ function saveLoan_(ss, loanInput) {
     loan.photoThumb = "";
     payloadStr = JSON.stringify(loan);
   }
+  if (payloadStr.length > 48000 && Array.isArray(loan.returnPhotos) && loan.returnPhotos.length > 1) {
+    while (payloadStr.length > 48000 && loan.returnPhotos.length > 1) {
+      loan.returnPhotos.pop();
+      payloadStr = JSON.stringify(loan);
+    }
+  }
+  if (payloadStr.length > 48000) {
+    loan.returnPhotos = [];
+    loan.returnPhotoThumb = "";
+    payloadStr = JSON.stringify(loan);
+  }
 
   var rowValues = [
     "'" + id,
