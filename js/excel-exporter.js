@@ -252,6 +252,7 @@
 
     const showDiscount = !quote.hideDiscount;
     const showRetailPrice = !quote.hideRetailPrice;
+    const showRowTotalWithVat = Boolean(quote.b2bOptionsMode);
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
@@ -273,13 +274,21 @@
     const b2bDonGiaW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtMoney(r.donGiaB2b)), 13.5);
     const b2bSlW = calcExcelNumWidth(totals.rows.map((r) => tpl.fmtInt(r.sl)), 9);
     const b2bTtW = calcExcelNumWidth(
-      totals.rows.map((r) => tpl.fmtMoney(r.thanhTien)).concat([tpl.fmtMoney(totals.subtotal)]),
-      15
+      totals.rows
+        .map((r) => tpl.fmtMoney(r.thanhTien))
+        .concat(
+          showRowTotalWithVat
+            ? [tpl.fmtMoney(totals.subtotal)]
+            : [tpl.fmtMoney(totals.subtotal), tpl.fmtMoney(totals.grandTotal)]
+        ),
+      showRowTotalWithVat ? 15 : 16
     );
-    const b2bTcW = calcExcelNumWidth(
-      totals.rows.map((r) => tpl.fmtMoney(r.tongCongCoVat)).concat([tpl.fmtMoney(totals.grandTotal)]),
-      16
-    );
+    const b2bTcW = showRowTotalWithVat
+      ? calcExcelNumWidth(
+          totals.rows.map((r) => tpl.fmtMoney(r.tongCongCoVat)).concat([tpl.fmtMoney(totals.grandTotal)]),
+          16
+        )
+      : 0;
 
     const colDefs = [
       { key: "stt", width: 5 },
@@ -297,9 +306,9 @@
     }
     colDefs.push(
       { key: "sl", width: b2bSlW },
-      { key: "thanhTien", width: b2bTtW },
-      { key: "tongCong", width: b2bTcW }
+      { key: "thanhTien", width: b2bTtW }
     );
+    if (showRowTotalWithVat) colDefs.push({ key: "tongCong", width: b2bTcW });
 
     ws.columns = colDefs.map((c) => ({ width: c.width }));
     const totalCols = colDefs.length;
@@ -311,7 +320,7 @@
     const colDonGia = hasExtraFees ? idxOf("donGia") : colGiaBan;
     const colSl = idxOf("sl");
     const colThanhTien = idxOf("thanhTien");
-    const colTongCong = idxOf("tongCong");
+    const colTongCong = showRowTotalWithVat ? idxOf("tongCong") : 0;
 
     // 1. Corporate Letterhead (Rows 1..4)
     writeCorporateLetterhead(wb, ws, totalCols, quote.headerUnit);
@@ -434,9 +443,9 @@
       if (showRetailPrice) topRowspans.push([colGiaLe, "GIÁ BÁN LẺ\n(+VAT)"]);
       topRowspans.push(
         [colSl, "SỐ\nLƯỢNG"],
-        [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
-        [colTongCong, "TỔNG CỘNG\n(+VAT)"]
+        [colThanhTien, "THÀNH TIỀN\n(-VAT)"]
       );
+      if (showRowTotalWithVat) topRowspans.push([colTongCong, "TỔNG CỘNG\n(+VAT)"]);
 
       topRowspans.forEach(([c, label]) => {
         ws.mergeCells(hRow1, c, hRow2, c);
@@ -470,9 +479,9 @@
       singleHeaders.push(
         [colGiaBan, "GIÁ BÁN\n(-VAT)"],
         [colSl, "SỐ\nLƯỢNG"],
-        [colThanhTien, "THÀNH TIỀN\n(-VAT)"],
-        [colTongCong, "TỔNG CỘNG\n(+VAT)"]
+        [colThanhTien, "THÀNH TIỀN\n(-VAT)"]
       );
+      if (showRowTotalWithVat) singleHeaders.push([colTongCong, "TỔNG CỘNG\n(+VAT)"]);
       singleHeaders.forEach(([c, label]) => styleHeaderCell(ws.getCell(hRow, c), label, NAVY_HEX));
       firstItemRow = 18;
     }
@@ -596,17 +605,21 @@
         const cTt = ws.getCell(r, colThanhTien);
         cTt.value = { formula: `${lEffectiveUnit}${r}*${lSl}${r}`, result: row.thanhTien };
         cTt.numFmt = '#,##0;-#,##0;"-"';
-        cTt.font = { name: FONT_NAME, size: 8.5 };
+        cTt.font = showRowTotalWithVat
+          ? { name: FONT_NAME, size: 8.5 }
+          : { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
         cTt.alignment = { horizontal: "right", vertical: "middle" };
 
-        const cTc = ws.getCell(r, colTongCong);
-        cTc.value = {
-          formula: `ROUND(${lThanhTien}${r}*(1+${totals.vatRate}/100),0)`,
-          result: row.tongCongCoVat
-        };
-        cTc.numFmt = '#,##0;-#,##0;"-"';
-        cTc.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
-        cTc.alignment = { horizontal: "right", vertical: "middle" };
+        if (showRowTotalWithVat) {
+          const cTc = ws.getCell(r, colTongCong);
+          cTc.value = {
+            formula: `ROUND(${lThanhTien}${r}*(1+${totals.vatRate}/100),0)`,
+            result: row.tongCongCoVat
+          };
+          cTc.numFmt = '#,##0;-#,##0;"-"';
+          cTc.font = { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } };
+          cTc.alignment = { horizontal: "right", vertical: "middle" };
+        }
 
         for (let c = 1; c <= totalCols; c++) applyCellBorder(ws.getCell(r, c));
       });

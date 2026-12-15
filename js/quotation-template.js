@@ -609,6 +609,7 @@
 
     const showDiscount = !quote.hideDiscount;
     const showRetailPrice = !quote.hideRetailPrice;
+    const showRowTotalWithVat = Boolean(quote.b2bOptionsMode);
     const showGiaIn = totals.showGiaIn;
     const showGiaHop = totals.showGiaHop;
     const showGiaTui = totals.showGiaTui;
@@ -617,9 +618,10 @@
 
     // Price group columns: if extra fees exist -> [GIÁ SP] + active fees + [ĐƠN GIÁ]; otherwise single [GIÁ BÁN (-VAT)]
     const priceSubColCount = hasExtraFees ? extraFeeCount + 2 : 1;
-    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, [GIÁ BÁN LẺ (+VAT)], priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), TỔNG CỘNG (+VAT)
-    const totalCols = (showRetailPrice ? 5 : 4) + priceSubColCount + 3;
-    const summaryLabelColspan = totalCols - 2;
+    // STT, SẢN PHẨM, HÌNH ẢNH, ĐVT, [GIÁ BÁN LẺ (+VAT)], priceSubColCount, SỐ LƯỢNG, THÀNH TIỀN (-VAT), [TỔNG CỘNG (+VAT)]
+    const totalCols = (showRetailPrice ? 5 : 4) + priceSubColCount + (showRowTotalWithVat ? 3 : 2);
+    const summaryValColspan = showRowTotalWithVat ? 2 : 1;
+    const summaryLabelColspan = totalCols - summaryValColspan;
 
     // Dynamic geometry: keep HÌNH ẢNH large & prominent, flex smoothly for large numbers
     let baseImgColW = 178;
@@ -672,6 +674,9 @@
     const donGiaStrs = totals.rows.map((r) => (r.donGiaB2b > 0 ? fmtMoney(r.donGiaB2b) : "-"));
     const slStrs = totals.rows.map((r) => fmtInt(r.sl));
     const ttStrs = totals.rows.map((r) => (r.sl === 0 || r.thanhTien === 0 ? "-" : fmtMoney(r.thanhTien)));
+    if (!showRowTotalWithVat) {
+      ttStrs.push(fmtMoney(totals.subtotal), fmtMoney(totals.grandTotal));
+    }
     const tcStrs = totals.rows.map((r) => (r.sl === 0 || r.tongCongCoVat === 0 ? "-" : fmtMoney(r.tongCongCoVat)));
     const giaBanCkStrs = showDiscount
       ? totals.rows.filter((r) => r.ck > 0).map((r) => `(-${fmtPercent(r.ck)})`)
@@ -711,8 +716,14 @@
       const cGiaTui = showGiaTui ? calcAdaptiveNumColPx(giaTuiStrs, fPt, minFee, regPadPx, false) : 0;
       const cDonGia = hasExtraFees ? calcAdaptiveNumColPx(donGiaStrs, fPt, minNum, boldPadPx, true) : 0;
       const cSl = calcAdaptiveNumColPx(slStrs, fPt, baseSlColW, boldPadPx, true);
-      const cTt = calcAdaptiveNumColPx(ttStrs, fPt, baseTtColW, midPadPx, false);
-      const cTc = calcAdaptiveNumColPx(tcStrs, fPt, baseTcColW, boldPadPx, true);
+      const cTt = calcAdaptiveNumColPx(
+        ttStrs,
+        fPt,
+        showRowTotalWithVat ? baseTtColW : Math.max(baseTtColW, baseTcColW),
+        showRowTotalWithVat ? midPadPx : boldPadPx,
+        !showRowTotalWithVat
+      );
+      const cTc = showRowTotalWithVat ? calcAdaptiveNumColPx(tcStrs, fPt, baseTcColW, boldPadPx, true) : 0;
 
       const nonImgFixed =
         sttColW +
@@ -786,8 +797,7 @@
             : ""
         }
         <col style="width:${slColW}px;">
-        <col style="width:${ttColW}px;">
-        <col style="width:${tcColW}px;">
+        <col style="width:${ttColW}px;">${showRowTotalWithVat ? `\n        <col style="width:${tcColW}px;">` : ""}
       </colgroup>`;
 
     const theadHtml = hasExtraFees
@@ -799,8 +809,7 @@
           <th rowspan="2">ĐVT</th>${showRetailPrice ? "\n          <th rowspan=\"2\">GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
           <th colspan="${priceSubColCount}">GIÁ BÁN (-VAT)</th>
           <th rowspan="2">SỐ<br>LƯỢNG</th>
-          <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>
-          <th rowspan="2">TỔNG CỘNG<br>(+VAT)</th>
+          <th rowspan="2">THÀNH TIỀN<br>(-VAT)</th>${showRowTotalWithVat ? "\n          <th rowspan=\"2\">TỔNG CỘNG<br>(+VAT)</th>" : ""}
         </tr>
         <tr class="sub-head">
           <th>GIÁ SP</th>${showGiaIn ? "\n          <th>PHÍ IN</th>" : ""}${
@@ -817,8 +826,7 @@
           <th>ĐVT</th>${showRetailPrice ? "\n          <th>GIÁ BÁN LẺ<br>(+VAT)</th>" : ""}
           <th>GIÁ BÁN<br>(-VAT)</th>
           <th>SỐ<br>LƯỢNG</th>
-          <th>THÀNH TIỀN<br>(-VAT)</th>
-          <th>TỔNG CỘNG<br>(+VAT)</th>
+          <th>THÀNH TIỀN<br>(-VAT)</th>${showRowTotalWithVat ? "\n          <th>TỔNG CỘNG<br>(+VAT)</th>" : ""}
         </tr>
       </thead>`;
 
@@ -864,8 +872,9 @@
             }</td>
             <td class="c-center">${escapeHtml(row.dvt)}</td>${giaLeCell}${priceCells}
             <td class="c-center c-strong c-sl">${fmtInt(row.sl)}</td>
-            <td class="c-num">${thanhTienCell}</td>
-            <td class="c-num c-grand-cell">${tongCongCell}</td>
+            <td class="c-num${showRowTotalWithVat ? "" : " c-strong c-grand-cell"}">${thanhTienCell}</td>${
+              showRowTotalWithVat ? `\n            <td class="c-num c-grand-cell">${tongCongCell}</td>` : ""
+            }
           </tr>`;
           })
           .join("\n")
@@ -880,7 +889,7 @@
         summaryRowsHtml = `
         <tr class="summary-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
         </tr>`;
       }
     } else {
@@ -888,26 +897,26 @@
         ? `
         <tr class="summary-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">TIỀN HÀNG (CHƯA VAT)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.itemsSubtotal)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.itemsSubtotal)}</td>
         </tr>
         <tr class="summary-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">PHÍ VẬN CHUYỂN (CHƯA VAT)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.shippingFee)}</td>
         </tr>`
         : "";
 
       summaryRowsHtml = `${shippingRows}
         <tr class="summary-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">THÀNH TIỀN (CHƯA VAT)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.subtotal)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.subtotal)}</td>
         </tr>
         <tr class="summary-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">THUẾ GTGT (VAT ${totals.vatRate}%)</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.vatAmount)}</td>
         </tr>
         <tr class="grand-row">
           <td colspan="${summaryLabelColspan}" class="summary-label">TỔNG GIÁ TRỊ THANH TOÁN</td>
-          <td colspan="2" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
+          <td colspan="${summaryValColspan}" class="summary-val">${fmtMoney(totals.grandTotal)}</td>
         </tr>`;
     }
 
