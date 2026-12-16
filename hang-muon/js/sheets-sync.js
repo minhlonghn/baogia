@@ -362,17 +362,63 @@
     }
   }
 
+  async function fitLoanWithinSheetLimit(loanInput, maxChars = 45000) {
+    const clean = JSON.parse(JSON.stringify(loanInput || {}));
+    if (Array.isArray(clean.returnPhotos) && clean.returnPhotos.length > 0) {
+      delete clean.returnPhotoThumb;
+    }
+    const importer = window.LoanPhotoImporter;
+    let serializedLen = JSON.stringify(clean).length;
+    if (serializedLen <= maxChars) return clean;
+
+    const baseCopy = Object.assign({}, clean, { photoThumb: "", returnPhotos: [], returnPhotoThumb: "" });
+    const baseLen = JSON.stringify(baseCopy).length;
+    const availForImgs = Math.max(8000, maxChars - baseLen - 200);
+    const hasRet = Array.isArray(clean.returnPhotos) && clean.returnPhotos.length > 0;
+    const hasOrig = Boolean(clean.photoThumb);
+    const slotCount = (hasRet ? clean.returnPhotos.length : 0) + (hasOrig ? 1 : 0);
+
+    if (importer && typeof importer.recompressDataUrl === "function" && slotCount > 0) {
+      const perSlot = Math.max(7000, Math.floor(availForImgs / slotCount));
+      if (hasRet) {
+        for (let i = 0; i < clean.returnPhotos.length; i++) {
+          if (clean.returnPhotos[i]) {
+            clean.returnPhotos[i] = await importer.recompressDataUrl(clean.returnPhotos[i], perSlot);
+          }
+        }
+      }
+      if (hasOrig && clean.photoThumb.length > perSlot) {
+        clean.photoThumb = await importer.recompressDataUrl(clean.photoThumb, perSlot);
+      }
+      serializedLen = JSON.stringify(clean).length;
+    }
+
+    if (serializedLen > maxChars && clean.photoThumb && hasRet) {
+      clean.photoThumb = "";
+      serializedLen = JSON.stringify(clean).length;
+    }
+    while (serializedLen > maxChars && Array.isArray(clean.returnPhotos) && clean.returnPhotos.length > 1) {
+      clean.returnPhotos.pop();
+      serializedLen = JSON.stringify(clean).length;
+    }
+    return clean;
+  }
+
   async function saveLoanRemote(loan, allLoansAfter) {
     assertAdminAuthorized();
-    await writeLocalState({ loans: allLoansAfter, updatedAt: new Date().toISOString() });
+    const fittedLoan = await fitLoanWithinSheetLimit(loan, 45000);
+    const updatedList = Array.isArray(allLoansAfter)
+      ? allLoansAfter.map((x) => (x && x.id === fittedLoan.id ? fittedLoan : x))
+      : allLoansAfter;
+    await writeLocalState({ loans: updatedList, updatedAt: new Date().toISOString() });
     const url = getAppsScriptUrl();
-    if (!url) return { syncedRemote: false, loan };
+    if (!url) return { syncedRemote: false, loan: fittedLoan };
     const res = await fetchPost(url, {
       action: "saveLoan",
-      loan,
+      loan: fittedLoan,
       password: getAdminSessionPassword()
     });
-    return { syncedRemote: true, loan: res.loan || loan };
+    return { syncedRemote: true, loan: res.loan || fittedLoan };
   }
 
   async function deleteLoanRemote(id, allLoansAfter) {

@@ -1237,15 +1237,24 @@
       return;
     }
     const loan = state.loans.find((l) => l.id === state.returningLoanId);
+    const existingBase = loan ? Object.assign({}, loan, { photoThumb: "", returnPhotos: [], returnPhotoThumb: "" }) : {};
+    const baseLen = JSON.stringify(existingBase).length;
     const existingThumbLen = loan && loan.photoThumb ? String(loan.photoThumb).length : 0;
-    const totalBudget = Math.max(15000, 40000 - existingThumbLen);
+    const totalBudget = Math.max(12000, 42000 - baseLen - existingThumbLen);
     const targetCount = Math.min(3, state.returningPhotos.length + Math.min(slotsLeft, files.length));
-    const perPhotoBudget = Math.max(10000, Math.floor(totalBudget / Math.max(1, targetCount)));
+    const perPhotoBudget = Math.max(8000, Math.floor(totalBudget / Math.max(1, targetCount)));
 
     const picked = files.slice(0, slotsLeft);
     const meta = $("retPhotoMeta");
     if (meta) meta.textContent = "Đang nén ảnh để lưu đồng bộ lên Google Sheet...";
     try {
+      if (typeof importer.recompressDataUrl === "function") {
+        for (let i = 0; i < state.returningPhotos.length; i++) {
+          if (state.returningPhotos[i] && state.returningPhotos[i].length > perPhotoBudget) {
+            state.returningPhotos[i] = await importer.recompressDataUrl(state.returningPhotos[i], perPhotoBudget);
+          }
+        }
+      }
       for (let i = 0; i < picked.length; i++) {
         const compressed = await importer.compressProofPhoto(picked[i], perPhotoBudget);
         if (compressed) state.returningPhotos.push(compressed);
@@ -1319,7 +1328,7 @@
     const updated = JSON.parse(JSON.stringify(loan));
     updated.ghiChu = retNote;
     updated.returnPhotos = (state.returningPhotos || []).slice(0, 3);
-    updated.returnPhotoThumb = updated.returnPhotos[0] || "";
+    delete updated.returnPhotoThumb;
     if (!String(updated.nguoiYeuCau || "").trim()) {
       updated.nguoiYeuCau = getDefaultBorrower();
     }

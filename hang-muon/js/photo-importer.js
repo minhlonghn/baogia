@@ -7,14 +7,18 @@
   function loadImageFromFile(file) {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => {
-        const img = new Image();
-        img.onload = () => resolve(img);
-        img.onerror = () => reject(new Error("Không đọc được file ảnh"));
-        img.src = reader.result;
-      };
+      reader.onload = () => loadImageFromDataUrl(reader.result).then(resolve, reject);
       reader.onerror = () => reject(new Error("Lỗi mở file ảnh"));
       reader.readAsDataURL(file);
+    });
+  }
+
+  function loadImageFromDataUrl(dataUrl) {
+    return new Promise((resolve, reject) => {
+      const img = new Image();
+      img.onload = () => resolve(img);
+      img.onerror = () => reject(new Error("Không đọc được file ảnh"));
+      img.src = dataUrl;
     });
   }
 
@@ -81,15 +85,16 @@
     };
   }
 
-  async function compressProofPhoto(file, maxChars = 22000) {
-    const img = await loadImageFromFile(file);
+  function compressImageToBudget(img, maxChars = 22000) {
     const presets = [
       [800, 0.72],
       [720, 0.62],
       [600, 0.52],
       [480, 0.44],
       [380, 0.36],
-      [320, 0.30]
+      [320, 0.30],
+      [260, 0.26],
+      [220, 0.22]
     ];
     let smallest = "";
     for (let i = 0; i < presets.length; i++) {
@@ -104,6 +109,23 @@
       }
     }
     return smallest;
+  }
+
+  async function compressProofPhoto(file, maxChars = 22000) {
+    const img = await loadImageFromFile(file);
+    return compressImageToBudget(img, maxChars);
+  }
+
+  async function recompressDataUrl(dataUrl, maxChars = 18000) {
+    const str = String(dataUrl || "");
+    if (!str || str.length <= maxChars) return str;
+    try {
+      const img = await loadImageFromDataUrl(str);
+      const compressed = compressImageToBudget(img, maxChars);
+      return compressed && compressed.length < str.length ? compressed : str;
+    } catch {
+      return str;
+    }
   }
 
   function toIsoDate(raw) {
@@ -373,6 +395,7 @@
   window.LoanPhotoImporter = {
     preparePhotoAssets,
     compressProofPhoto,
+    recompressDataUrl,
     extractLoanFromAssets,
     normalizeParsedResult,
     toIsoDate,
