@@ -1453,3 +1453,20 @@ body {
     transition-duration: 0.01ms !important;
   }
 }
+
+.app-footer {
+  max-width: 1440px;
+  margin: 0 auto;
+  padding: 16px 20px 26px;
+  text-align: center;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
+}
+
+@media print {
+  .app-footer {
+    display: none !important;
+  }
+}

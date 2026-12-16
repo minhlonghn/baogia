@@ -2259,3 +2259,20 @@ details.terms-details[open] .terms-summary {
     transition-duration: 0.01ms !important;
   }
 }
+
+.app-footer {
+  max-width: 1520px;
+  margin: 0 auto;
+  padding: 16px 20px 26px;
+  text-align: center;
+  font-size: var(--text-xs, 0.75rem);
+  font-weight: 500;
+  color: var(--label-secondary, #64748b);
+  border-top: 1px solid var(--separator, #e2e8f0);
+}
+
+@media print {
+  .app-footer {
+    display: none !important;
+  }
+}
