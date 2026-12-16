@@ -239,6 +239,12 @@
 
   function buildLetterheadHtml(headerUnit) {
     const preset = getHeaderPreset(headerUnit);
+    if (preset.key === "qrc" && window.QRC_HEADER_DATA_URI) {
+      return `
+    <header class="letterhead-banner">
+      <img src="${window.QRC_HEADER_DATA_URI}" alt="${escapeHtml(preset.vnName)}">
+    </header>`;
+    }
     const logoSrc = window.MINHLONG_LOGO_DATA_URI || "";
     const bannerFallback = window.MINHLONG_HEADER_DATA_URI || "";
     const longNameClass = String(preset.vnName || "").length > 34 ? " is-long" : "";
@@ -292,6 +298,14 @@
       gap: 16px;
       padding-bottom: 8px;
       margin-bottom: 8px;
+    }
+    .letterhead-banner {
+      margin-bottom: 8px;
+    }
+    .letterhead-banner img {
+      width: 100%;
+      height: auto;
+      display: block;
     }
     .lh-logo {
       width: 72px;

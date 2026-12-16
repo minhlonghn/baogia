@@ -157,6 +157,30 @@
 
   function writeCorporateLetterhead(wb, ws, totalCols, headerUnit) {
     const preset = getHeaderPreset(headerUnit);
+    if (preset.key === "qrc") {
+      const qrcParsed = parseDataUri(window.QRC_HEADER_DATA_URI);
+      if (qrcParsed) {
+        const approxSheetPx = (ws.columns || []).reduce(
+          (sum, c) => sum + ((c && c.width) || 10) * 7.1,
+          0
+        );
+        const imgW = Math.round(Math.max(660, Math.min(approxSheetPx - 10, 860)));
+        const imgH = Math.round(imgW * (174 / 954));
+        const rowH = Math.max(22, Math.ceil((imgH * 0.75 + 6) / 4));
+        for (let r = 1; r <= 4; r++) {
+          ws.getRow(r).height = rowH;
+        }
+        const qrcId = wb.addImage({
+          base64: qrcParsed.base64,
+          extension: qrcParsed.extension
+        });
+        ws.addImage(qrcId, {
+          tl: { col: 0.05, row: 0.05 },
+          ext: { width: imgW, height: imgH }
+        });
+        return;
+      }
+    }
     const lastColLetter = colLetter(totalCols);
     const logoParsed = parseDataUri(window.MINHLONG_LOGO_DATA_URI);
     const bannerParsed = parseDataUri(window.MINHLONG_HEADER_DATA_URI);

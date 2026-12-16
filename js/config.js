@@ -104,10 +104,10 @@ window.APP_CONFIG = {
       key: "qrc",
       label: "QRC Việt Nam",
       vnName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
-      subTitle: "QRC VIỆT NAM – NHÀ PHÂN PHỐI MINH LONG I",
+      subTitle: "HỆ THỐNG PHÂN PHỐI GỐM SỨ CAO CẤP MINH LONG",
       tagline: "",
-      addr1: "Địa chỉ: 16 Nguyễn Chánh, Yên Hòa, Hà Nội",
-      addr2: "Điện thoại: 1900 1896 | 0983 287 777 • Email: Eshop@gomsuminhlong.vn"
+      addr1: "SR 1: 16 Nguyễn Chánh, Yên Hòa, Hà Nội • SR 2: 31H Láng Hạ • SR 3: 106 Nguyễn Thái Học • SR 4: 311 Kim Mã • SR 5: 160 Hoàng Văn Thụ, Bắc Ninh",
+      addr2: "Điện thoại: 19001896 • Email: sales@gomsuminhlong.vn • Website: http://gomsuminhlong.vn"
     }
   ],
   BANK_PRESETS: [
