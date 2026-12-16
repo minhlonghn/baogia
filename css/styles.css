@@ -1035,6 +1035,16 @@ details.terms-details[open] .terms-summary {
   gap: 8px 12px;
 }
 
+.bank-sync-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #153866;
+  background: #EEF4FB;
+  border: 1px solid #D5E3F3;
+  border-radius: 999px;
+  padding: 3px 9px;
+}
+
 .terms-fields {
   display: flex;
   flex-direction: column;

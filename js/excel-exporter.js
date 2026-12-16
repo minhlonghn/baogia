@@ -250,6 +250,145 @@
     }
   }
 
+  function writePaymentLinesExcel(ws, startRow, totalCols, ptttTitle, paymentInfo, writeMergedLine) {
+    let r = startRow;
+    writeMergedLine(r++, {
+      richText: [
+        { text: "PHƯƠNG THỨC THANH TOÁN: ", font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } },
+        { text: String(ptttTitle || ""), font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } }
+      ]
+    });
+
+    [paymentInfo && paymentInfo.line1, paymentInfo && paymentInfo.line2].forEach((line) => {
+      if (!line || !line.text) return;
+      if (line.amount > 0 && line.token) {
+        writeMergedLine(r++, {
+          richText: [
+            { text: `   ${line.before}`, font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } },
+            { text: `${line.token} (= ${tpl.fmtMoney(line.amount)} VNĐ)`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } },
+            { text: String(line.after || ""), font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } }
+          ]
+        });
+        if (line.words) {
+          writeMergedLine(r++, `      Bằng chữ: ${line.words}.`, {
+            height: 16,
+            font: { name: FONT_NAME, size: 8.2, italic: true, color: { argb: "FF475569" } }
+          });
+        }
+      } else {
+        writeMergedLine(r++, `   ${line.text}`);
+      }
+    });
+
+    return r;
+  }
+
+  function writeBankCalloutExcel(wb, ws, startRow, totalCols, quote, tkTen, tkSo, paymentInfo) {
+    if (!tkTen && !tkSo) return startRow;
+
+    let r = startRow + 1;
+    const vqr = window.VietQR;
+    const bankInfo = vqr && typeof vqr.resolveBankInfo === "function"
+      ? vqr.resolveBankInfo(quote && quote.headerUnit, tkTen, tkSo)
+      : null;
+
+    const depAmt = paymentInfo && paymentInfo.depositAmount > 0 ? paymentInfo.depositAmount : 0;
+    const depPct = (paymentInfo && paymentInfo.depositPercent) || 100;
+    const depLabel = depPct < 100 ? `Số tiền tạm ứng (${depPct}%)` : `Số tiền thanh toán (${depPct}%)`;
+
+    let memoText = "";
+    let qrImg = null;
+    if (bankInfo && vqr && typeof vqr.buildVietQrPayload === "function") {
+      memoText = vqr.buildTransferMemo(quote, depPct);
+      const payload = vqr.buildVietQrPayload({
+        bankBin: bankInfo.bankBin,
+        accountNo: bankInfo.accountNo,
+        amount: depAmt,
+        addInfo: memoText
+      });
+      if (payload && typeof vqr.renderQrImageForExcel === "function") {
+        qrImg = vqr.renderQrImageForExcel(payload);
+      }
+    }
+
+    const lines = [
+      { text: "THÔNG TIN CHUYỂN KHOẢN:", font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } }
+    ];
+    if (tkTen) lines.push({ text: `   • Đơn vị thụ hưởng: ${tkTen}`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } } });
+    if (tkSo) lines.push({ text: `   • Số tài khoản: ${tkSo}`, font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: "FF0F172A" } } });
+    if (qrImg && depAmt > 0) {
+      lines.push({
+        text: `   • ${depLabel}: ${tpl.fmtMoney(depAmt)} VNĐ`,
+        font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } }
+      });
+    }
+    if (qrImg && memoText) {
+      lines.push({
+        text: `   • Nội dung CK (QR): ${memoText}`,
+        font: { name: FONT_NAME, size: 8.2, color: { argb: "FF334155" } }
+      });
+    }
+
+    if (qrImg) {
+      while (lines.length < 5) {
+        lines.push({ text: "", font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } });
+      }
+    }
+
+    const qrCols = qrImg ? (totalCols >= 8 ? 2 : 1) : 0;
+    const textEndCol = totalCols - qrCols;
+    const firstRow = r;
+    const lastRow = r + lines.length - 1;
+
+    lines.forEach((item, idx) => {
+      const rowNum = firstRow + idx;
+      ws.mergeCells(rowNum, 1, rowNum, textEndCol);
+      ws.getRow(rowNum).height = qrImg ? 19 : 17;
+      const cell = ws.getCell(rowNum, 1);
+      cell.value = item.text;
+      cell.font = item.font;
+      cell.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
+
+      for (let c = 1; c <= textEndCol; c++) {
+        const sc = ws.getCell(rowNum, c);
+        sc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: INFO_BG_HEX } };
+        sc.border = {
+          left: c === 1 ? MED_NAVY : undefined,
+          right: !qrImg && c === textEndCol ? THIN_SLATE : undefined,
+          top: idx === 0 ? THIN_SLATE : undefined,
+          bottom: idx === lines.length - 1 ? THIN_SLATE : undefined
+        };
+      }
+    });
+
+    if (qrImg) {
+      const qrStartCol = textEndCol + 1;
+      ws.mergeCells(firstRow, qrStartCol, lastRow, totalCols);
+      for (let rr = firstRow; rr <= lastRow; rr++) {
+        for (let cc = qrStartCol; cc <= totalCols; cc++) {
+          const qc = ws.getCell(rr, cc);
+          qc.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFFFFFFF" } };
+          qc.border = {
+            left: cc === qrStartCol ? THIN_SLATE : undefined,
+            right: cc === totalCols ? THIN_SLATE : undefined,
+            top: rr === firstRow ? THIN_SLATE : undefined,
+            bottom: rr === lastRow ? THIN_SLATE : undefined
+          };
+        }
+      }
+      const qrImgId = wb.addImage({
+        base64: qrImg.base64,
+        extension: qrImg.extension
+      });
+      ws.addImage(qrImgId, {
+        tl: { col: qrStartCol - 1 + 0.15, row: firstRow - 1 + 0.12 },
+        ext: { width: 92, height: 92 }
+      });
+    }
+
+    return lastRow + 1;
+  }
+
   async function buildB2bWorkbookBuffer(ExcelJS, quote, s, totals, imagesMap, imageTemplate) {
     const wb = new ExcelJS.Workbook();
     wb.creator = "Minh Long I Quotation App";
@@ -773,23 +912,9 @@
       .forEach((line) => writeMergedLine(r++, `   ${line}`));
     r++;
 
-    writeMergedLine(r++, {
-      richText: [
-        { text: "PHƯƠNG THỨC THANH TOÁN: ", font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } },
-        { text: String(ptttTitle || ""), font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } }
-      ]
-    });
-    if (ptttLine1) writeMergedLine(r++, `   ${ptttLine1}`);
-    if (ptttLine2) writeMergedLine(r++, `   ${ptttLine2}`);
-
-    if (tkTen || tkSo) {
-      r++;
-      writeMergedLine(r++, "THÔNG TIN CHUYỂN KHOẢN:", {
-        font: { bold: true, color: { argb: NAVY_HEX } }
-      });
-      if (tkTen) writeMergedLine(r++, `   • Đơn vị thụ hưởng: ${tkTen}`, { font: { bold: true } });
-      if (tkSo) writeMergedLine(r++, `   • Số tài khoản: ${tkSo}`, { font: { bold: true } });
-    }
+    const paymentInfo = tpl.computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
+    r = writePaymentLinesExcel(ws, r, totalCols, ptttTitle, paymentInfo, writeMergedLine);
+    r = writeBankCalloutExcel(wb, ws, r, totalCols, quote, tkTen, tkSo, paymentInfo);
 
     if (diaDiemGiaoHang) {
       writeMergedLine(r++, {
@@ -1295,46 +1420,9 @@
       .forEach((line) => writeMergedLine(r++, `   ${line}`));
     r++;
 
-    writeMergedLine(r++, {
-      richText: [
-        { text: "PHƯƠNG THỨC THANH TOÁN: ", font: { name: FONT_NAME, size: 8.5, bold: true, color: { argb: NAVY_HEX } } },
-        { text: String(ptttTitle || ""), font: { name: FONT_NAME, size: 8.5, color: { argb: "FF1E293B" } } }
-      ]
-    });
-    if (ptttLine1) writeMergedLine(r++, `   ${ptttLine1}`);
-    if (ptttLine2) writeMergedLine(r++, `   ${ptttLine2}`);
-
-    if (tkTen || tkSo) {
-      r++;
-      const bankRows = [];
-      const bHead = r++;
-      writeMergedLine(bHead, "THÔNG TIN CHUYỂN KHOẢN:", {
-        font: { bold: true, color: { argb: NAVY_HEX } }
-      });
-      bankRows.push(bHead);
-      if (tkTen) {
-        const b1 = r++;
-        writeMergedLine(b1, `   • Đơn vị thụ hưởng: ${tkTen}`, { font: { bold: true } });
-        bankRows.push(b1);
-      }
-      if (tkSo) {
-        const b2 = r++;
-        writeMergedLine(b2, `   • Số tài khoản: ${tkSo}`, { font: { bold: true } });
-        bankRows.push(b2);
-      }
-      bankRows.forEach((br, bi) => {
-        for (let c = 1; c <= totalCols; c++) {
-          const cell = ws.getCell(br, c);
-          cell.fill = { type: "pattern", pattern: "solid", fgColor: { argb: INFO_BG_HEX } };
-          cell.border = {
-            left: c === 1 ? MED_NAVY : undefined,
-            right: c === totalCols ? THIN_SLATE : undefined,
-            top: bi === 0 ? THIN_SLATE : undefined,
-            bottom: bi === bankRows.length - 1 ? THIN_SLATE : undefined
-          };
-        }
-      });
-    }
+    const stdPaymentInfo = tpl.computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
+    r = writePaymentLinesExcel(ws, r, totalCols, ptttTitle, stdPaymentInfo, writeMergedLine);
+    r = writeBankCalloutExcel(wb, ws, r, totalCols, quote, tkTen, tkSo, stdPaymentInfo);
 
     if (diaDiemGiaoHang) {
       writeMergedLine(r++, {

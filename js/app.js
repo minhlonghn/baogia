@@ -201,12 +201,18 @@
     return `BG${clean}/ML-01`;
   }
 
+  function getBankPresetForHeader(headerUnit) {
+    const unitKey = String(headerUnit || "minhlong").trim().toLowerCase();
+    const list = Array.isArray(cfg.BANK_PRESETS) ? cfg.BANK_PRESETS : [];
+    return list.find((b) => b.key === unitKey) || list[0] || null;
+  }
+
   function createEmptyQuote(settings, quoteType = "standard", headerUnit = "minhlong") {
     const s = settings || state.settings;
     const isB2b = quoteType === "b2b";
     const unit = headerUnit || "minhlong";
     const b2bDef = cfg.B2B_DEFAULTS || {};
-    const bankMatch = (cfg.BANK_PRESETS || []).find((b) => b.key === unit);
+    const bankMatch = getBankPresetForHeader(unit);
     const today = isoToday();
     const ck = Number(s.chiet_khau_mac_dinh != null ? s.chiet_khau_mac_dinh : 10);
     const vat = Number(s.vat_percent != null ? s.vat_percent : 8);
@@ -239,8 +245,8 @@
       ptttTitle: isB2b ? (b2bDef.pttt_title != null ? b2bDef.pttt_title : "") : (s.pttt_title || "Bằng tiền mặt hoặc chuyển khoản."),
       ptttLine1: isB2b ? (b2bDef.pttt_line1 || "") : (s.pttt_line1 || ""),
       ptttLine2: isB2b ? (b2bDef.pttt_line2 || "") : (s.pttt_line2 || ""),
-      tkTen: isB2b ? "" : ((bankMatch && bankMatch.tkTen) || s.tk_ten || ""),
-      tkSo: isB2b ? "" : ((bankMatch && bankMatch.tkSo) || s.tk_so || ""),
+      tkTen: (bankMatch && bankMatch.tkTen) || s.tk_ten || "",
+      tkSo: (bankMatch && bankMatch.tkSo) || s.tk_so || "",
       diaDiemGiaoHang: isB2b ? "" : (s.dia_diem_giao_hang || ""),
       items: []
     };
@@ -510,9 +516,12 @@
       if (q.diaDanhKy === "Tp.Hà Nội") {
         q.diaDanhKy = b2bDef.dia_danh_ky || "Hà Nội";
       }
-      if (q.tkTen === (s.tk_ten || "").trim() && q.tkSo === (s.tk_so || "").trim()) {
-        q.tkTen = "";
-        q.tkSo = "";
+      if (!q.tkTen && !q.tkSo) {
+        const bankMatch = getBankPresetForHeader(q.headerUnit);
+        if (bankMatch) {
+          q.tkTen = bankMatch.tkTen || "";
+          q.tkSo = bankMatch.tkSo || "";
+        }
       }
       if (q.diaDiemGiaoHang === (s.dia_diem_giao_hang || "").trim()) {
         q.diaDiemGiaoHang = "";
@@ -536,8 +545,9 @@
         q.ptttLine2 = s.pttt_line2 || "";
       }
       if (!q.tkTen && !q.tkSo) {
-        q.tkTen = s.tk_ten || "";
-        q.tkSo = s.tk_so || "";
+        const bankMatch = getBankPresetForHeader(q.headerUnit);
+        q.tkTen = (bankMatch && bankMatch.tkTen) || s.tk_ten || "";
+        q.tkSo = (bankMatch && bankMatch.tkSo) || s.tk_so || "";
       }
       if (!q.diaDiemGiaoHang) {
         q.diaDiemGiaoHang = s.dia_diem_giao_hang || "";
@@ -555,14 +565,9 @@
     const target = String(nextUnit || "minhlong").trim();
     if ((q.headerUnit || "minhlong") === target) return;
 
-    const bankPresets = cfg.BANK_PRESETS || [];
-    const activeBank = bankPresets.find(
-      (b) => b.key !== "none" && b.tkTen.trim() === (q.tkTen || "").trim() && b.tkSo.trim() === (q.tkSo || "").trim()
-    );
-    const nextBank = bankPresets.find((b) => b.key === target);
-
+    const nextBank = getBankPresetForHeader(target);
     q.headerUnit = target;
-    if (activeBank && nextBank) {
+    if (nextBank) {
       q.tkTen = nextBank.tkTen;
       q.tkSo = nextBank.tkSo;
     }
@@ -570,7 +575,7 @@
     fillFormFromQuote();
     renderTotalsAndPreview(true);
     const preset = (cfg.HEADER_PRESETS || []).find((h) => h.key === target);
-    showToast(`Đã chuyển Header sang "${preset ? preset.label : target}"`);
+    showToast(`Đã chuyển Header sang "${preset ? preset.label : target}" & cập nhật STK`);
   }
 
   function fillFormFromQuote() {
@@ -723,20 +728,6 @@
         preset &&
         preset.line1.trim() === line1 &&
         (preset.line2 || "").trim() === line2
-      );
-      btn.classList.toggle("active", isMatch);
-    });
-
-    const tkTen = ($("fTkTen").value || "").trim();
-    const tkSo = ($("fTkSo").value || "").trim();
-    const bankList = Array.isArray(cfg.BANK_PRESETS) ? cfg.BANK_PRESETS : [];
-    document.querySelectorAll("[data-bank-preset]").forEach((btn) => {
-      const key = btn.dataset.bankPreset;
-      const preset = bankList.find((b) => b.key === key);
-      const isMatch = Boolean(
-        preset &&
-        preset.tkTen.trim() === tkTen &&
-        preset.tkSo.trim() === tkSo
       );
       btn.classList.toggle("active", isMatch);
     });
@@ -1632,6 +1623,13 @@
         draft = null;
       }
       state.quote = draft && Array.isArray(draft.items) ? draft : createEmptyQuote(state.settings);
+      if (state.quote && !String(state.quote.tkTen || "").trim() && !String(state.quote.tkSo || "").trim()) {
+        const draftBank = getBankPresetForHeader(state.quote.headerUnit);
+        if (draftBank) {
+          state.quote.tkTen = draftBank.tkTen || "";
+          state.quote.tkSo = draftBank.tkSo || "";
+        }
+      }
       const matchedExisting = state.quotes.find((x) => x.id === state.quote.id);
       if (matchedExisting) {
         state.lastSavedSignature = buildSignature(matchedExisting.payload || matchedExisting);
@@ -1882,21 +1880,6 @@
         $("fPtttTitle").value = preset.title;
         $("fPtttLine1").value = preset.line1;
         $("fPtttLine2").value = preset.line2 || "";
-        readFormIntoQuote();
-        syncPresetHighlights();
-        renderTotalsAndPreview(true);
-      });
-    }
-
-    const bankGroup = $("bankPresetGroup");
-    if (bankGroup) {
-      bankGroup.addEventListener("click", (e) => {
-        const btn = e.target.closest("button[data-bank-preset]");
-        if (!btn) return;
-        const preset = (cfg.BANK_PRESETS || []).find((b) => b.key === btn.dataset.bankPreset);
-        if (!preset) return;
-        $("fTkTen").value = preset.tkTen;
-        $("fTkSo").value = preset.tkSo;
         readFormIntoQuote();
         syncPresetHighlights();
         renderTotalsAndPreview(true);

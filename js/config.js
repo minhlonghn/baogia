@@ -113,27 +113,33 @@ window.APP_CONFIG = {
   BANK_PRESETS: [
     {
       key: "minhlong",
-      label: "Minh Long I (Mặc định)",
+      label: "Minh Long I",
+      bankBin: "970436",
+      bankCode: "VCB",
+      bankShortName: "Vietcombank",
+      accountNo: "0281000000426",
       tkTen: "CÔNG TY TNHH MINH LONG I",
       tkSo: "0281000000426 tại ngân hàng TMCP Ngoại thương Việt Nam"
     },
     {
       key: "maingocanh",
       label: "Mai Ngọc Anh",
+      bankBin: "970418",
+      bankCode: "BIDV",
+      bankShortName: "BIDV",
+      accountNo: "2120555382",
       tkTen: "Công ty TNHH thương mại và dịch vụ Mai Ngọc Anh",
       tkSo: "2120555382 tại Ngân hàng TMCP đầu tư và phát triển Việt Nam – Chi nhánh Tây Hồ"
     },
     {
       key: "qrc",
       label: "QRC",
+      bankBin: "970432",
+      bankCode: "VPB",
+      bankShortName: "VPBank",
+      accountNo: "27105227",
       tkTen: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
       tkSo: "27105227 tại Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
-    },
-    {
-      key: "none",
-      label: "Ẩn STK",
-      tkTen: "",
-      tkSo: ""
     }
   ]
 };

@@ -221,6 +221,198 @@
       .join("\n          ");
   }
 
+  const VI_NUM_DIGITS = ["không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín"];
+  const VI_NUM_SCALES = ["", "nghìn", "triệu", "tỷ", "nghìn tỷ", "triệu tỷ"];
+
+  function readThreeDigitGroupVi(num, isTopGroup) {
+    const h = Math.floor(num / 100);
+    const t = Math.floor((num % 100) / 10);
+    const u = num % 10;
+    const parts = [];
+
+    if (!isTopGroup || h > 0) {
+      parts.push(VI_NUM_DIGITS[h], "trăm");
+    }
+
+    if (t === 0 && u > 0) {
+      if (!isTopGroup || h > 0) parts.push("linh");
+      parts.push(VI_NUM_DIGITS[u]);
+    } else if (t === 1) {
+      parts.push("mười");
+      if (u === 5) parts.push("lăm");
+      else if (u > 0) parts.push(VI_NUM_DIGITS[u]);
+    } else if (t >= 2) {
+      parts.push(VI_NUM_DIGITS[t], "mươi");
+      if (u === 1) parts.push("mốt");
+      else if (u === 5) parts.push("lăm");
+      else if (u > 0) parts.push(VI_NUM_DIGITS[u]);
+    }
+
+    return parts.join(" ");
+  }
+
+  function numberToVietnameseWords(amount) {
+    const n = Math.round(Math.abs(Number(amount) || 0));
+    if (n === 0) return "Không đồng";
+
+    const groups = [];
+    let rem = n;
+    while (rem > 0) {
+      groups.push(rem % 1000);
+      rem = Math.floor(rem / 1000);
+    }
+
+    const parts = [];
+    for (let i = groups.length - 1; i >= 0; i--) {
+      const val = groups[i];
+      if (val === 0) continue;
+      const isTopGroup = i === groups.length - 1;
+      const groupWords = readThreeDigitGroupVi(val, isTopGroup);
+      const scale = VI_NUM_SCALES[i] || "";
+      parts.push(scale ? `${groupWords} ${scale}` : groupWords);
+    }
+
+    const joined = parts.join(" ").replace(/\s+/g, " ").trim();
+    const capitalized = joined.charAt(0).toUpperCase() + joined.slice(1);
+    return (Number(amount) < 0 ? `Âm ${capitalized.charAt(0).toLowerCase()}${capitalized.slice(1)}` : capitalized) + " đồng";
+  }
+
+  function extractPercentFromLine(lineText) {
+    const text = String(lineText || "").trim();
+    if (!text) return { text: "", pct: 0, token: "", index: -1, matchLen: 0 };
+    const m = /(\d+(?:[.,]\d+)?)\s*%/.exec(text);
+    if (!m) return { text, pct: 0, token: "", index: -1, matchLen: 0 };
+    const pct = parseFloat(m[1].replace(",", "."));
+    if (!Number.isFinite(pct) || pct <= 0 || pct > 100) {
+      return { text, pct: 0, token: "", index: -1, matchLen: 0 };
+    }
+    return {
+      text,
+      pct,
+      token: m[0],
+      index: m.index,
+      matchLen: m[0].length
+    };
+  }
+
+  function computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2) {
+    const grandTotal = Math.max(0, Math.round(Number(totals && totals.grandTotal) || 0));
+    const hasGrandTotal = Boolean(!(quote && quote.b2bOptionsMode) && grandTotal > 0);
+    const l1 = extractPercentFromLine(ptttLine1);
+    const l2 = extractPercentFromLine(ptttLine2);
+
+    let amt1 = 0;
+    let amt2 = 0;
+    if (hasGrandTotal) {
+      if (l1.pct > 0) {
+        amt1 = Math.round((grandTotal * l1.pct) / 100);
+      }
+      if (l2.pct > 0) {
+        if (l1.pct > 0 && Math.abs(l1.pct + l2.pct - 100) < 0.01) {
+          amt2 = Math.max(0, grandTotal - amt1);
+        } else {
+          amt2 = Math.round((grandTotal * l2.pct) / 100);
+        }
+      }
+    }
+
+    const enrichLine = (parsed, amount) => {
+      const before = parsed.index >= 0 ? parsed.text.slice(0, parsed.index) : parsed.text;
+      const after = parsed.index >= 0 ? parsed.text.slice(parsed.index + parsed.matchLen) : "";
+      return {
+        text: parsed.text,
+        pct: parsed.pct,
+        token: parsed.token,
+        before,
+        after,
+        amount,
+        words: amount > 0 ? numberToVietnameseWords(amount) : ""
+      };
+    };
+
+    const depositPercent = l1.pct > 0 ? l1.pct : 100;
+    const depositAmount = hasGrandTotal ? (amt1 > 0 ? amt1 : grandTotal) : 0;
+
+    return {
+      grandTotal,
+      hasGrandTotal,
+      depositPercent,
+      depositAmount,
+      line1: enrichLine(l1, amt1),
+      line2: enrichLine(l2, amt2)
+    };
+  }
+
+  function renderPaymentLineHtml(lineInfo) {
+    if (!lineInfo || !lineInfo.text) return "";
+    if (lineInfo.amount > 0 && lineInfo.token) {
+      return `
+          <div class="term-line payment-line">
+            <div class="payment-main">${escapeHtml(lineInfo.before)}<strong class="payment-pct">${escapeHtml(lineInfo.token)}</strong> <span class="payment-amt-badge">(= ${fmtMoney(lineInfo.amount)} VNĐ)</span>${escapeHtml(lineInfo.after)}</div>
+            <div class="payment-words">Bằng chữ: <em>${escapeHtml(lineInfo.words)}.</em></div>
+          </div>`;
+    }
+    return `<div class="term-line">${escapeHtml(lineInfo.text)}</div>`;
+  }
+
+  function buildBankCalloutHtml(quote, tkTen, tkSo, paymentInfo) {
+    if (!tkTen && !tkSo) return "";
+
+    const vqr = window.VietQR;
+    const bankInfo = vqr && typeof vqr.resolveBankInfo === "function"
+      ? vqr.resolveBankInfo(quote && quote.headerUnit, tkTen, tkSo)
+      : null;
+
+    let qrSvgUri = "";
+    let memoText = "";
+    const depAmt = paymentInfo && paymentInfo.depositAmount > 0 ? paymentInfo.depositAmount : 0;
+    const depPct = (paymentInfo && paymentInfo.depositPercent) || 100;
+
+    if (bankInfo && vqr && typeof vqr.buildVietQrPayload === "function") {
+      memoText = vqr.buildTransferMemo(quote, depPct);
+      const payload = vqr.buildVietQrPayload({
+        bankBin: bankInfo.bankBin,
+        accountNo: bankInfo.accountNo,
+        amount: depAmt,
+        addInfo: memoText
+      });
+      if (payload && typeof vqr.renderQrSvgDataUri === "function") {
+        qrSvgUri = vqr.renderQrSvgDataUri(payload);
+      }
+    }
+
+    const depLabel = depPct < 100 ? `Số tiền tạm ứng (${fmtPercent(depPct)})` : `Số tiền thanh toán (${fmtPercent(depPct)})`;
+    const qrCap = depAmt > 0
+      ? (depPct < 100 ? `Tạm ứng ${fmtPercent(depPct)}: ${fmtMoney(depAmt)}đ` : `${fmtMoney(depAmt)} VNĐ`)
+      : "Quét để chuyển khoản";
+
+    if (qrSvgUri) {
+      return `<div class="bank-callout has-qr">
+          <div class="bank-info-col">
+            <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
+            ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+            ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
+            ${depAmt > 0 ? `<div class="bank-deposit-amt">&bull; ${escapeHtml(depLabel)}: <strong>${fmtMoney(depAmt)} VNĐ</strong></div>` : ""}
+            ${memoText ? `<div class="bank-memo">&bull; Nội dung CK: <code>${escapeHtml(memoText)}</code></div>` : ""}
+          </div>
+          <div class="bank-qr-col">
+            <div class="bank-qr-card">
+              <div class="qr-brand-row">VietQR &middot; Napas 247</div>
+              <img src="${qrSvgUri}" alt="VietQR chuyển khoản" class="bank-qr-img">
+              ${bankInfo && bankInfo.bankShortName ? `<div class="qr-bank-name">${escapeHtml(bankInfo.bankShortName)}</div>` : ""}
+              <div class="qr-amt-cap">${escapeHtml(qrCap)}</div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    return `<div class="bank-callout">
+          <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
+          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
+          ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
+        </div>`;
+  }
+
   function getHeaderPreset(headerUnit) {
     const list = (window.APP_CONFIG && window.APP_CONFIG.HEADER_PRESETS) || [];
     const key = String(headerUnit || "minhlong").trim().toLowerCase();
@@ -549,6 +741,38 @@
       padding-left: 12px;
       color: #1E293B;
     }
+    .payment-line {
+      margin-bottom: 3px;
+    }
+    .payment-main {
+      color: #0F172A;
+    }
+    .payment-pct {
+      color: #153866;
+    }
+    .payment-amt-badge {
+      display: inline-block;
+      font-weight: 700;
+      color: #153866;
+      background: #EBF2FA;
+      border: 0.6pt solid #BFD3EC;
+      border-radius: 3px;
+      padding: 0 5px;
+      font-size: 8pt;
+      line-height: 1.35;
+      white-space: nowrap;
+    }
+    .payment-words {
+      margin-top: 1px;
+      padding-left: 10px;
+      font-size: 7.9pt;
+      color: #475569;
+      line-height: 1.35;
+    }
+    .payment-words em {
+      font-style: italic;
+      color: #334155;
+    }
     .bank-callout {
       margin: 4px 0;
       padding: 6px 10px;
@@ -556,6 +780,79 @@
       border: 0.75pt solid #CBD5E1;
       border-left: 2.5pt solid #153866;
       border-radius: 3px;
+    }
+    .bank-callout.has-qr {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+      padding: 8px 11px;
+    }
+    .bank-info-col {
+      flex: 1;
+      min-width: 0;
+      line-height: 1.55;
+    }
+    .bank-deposit-amt {
+      margin-top: 2px;
+      color: #153866;
+    }
+    .bank-deposit-amt strong {
+      color: #0F2D54;
+    }
+    .bank-memo {
+      font-size: 7.9pt;
+      color: #334155;
+    }
+    .bank-memo code {
+      font-family: "Consolas", "Courier New", monospace;
+      font-size: 7.8pt;
+      font-weight: 700;
+      color: #153866;
+      background: #EBF2FA;
+      padding: 0 4px;
+      border-radius: 2px;
+    }
+    .bank-qr-col {
+      flex-shrink: 0;
+    }
+    .bank-qr-card {
+      width: 108px;
+      padding: 5px 6px 5px;
+      background: #FFFFFF;
+      border: 0.75pt solid #CBD5E1;
+      border-radius: 4px;
+      text-align: center;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
+    }
+    .qr-brand-row {
+      font-size: 6.4pt;
+      font-weight: 700;
+      color: #153866;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+    .bank-qr-img {
+      width: 86px;
+      height: 86px;
+      display: block;
+      margin: 0 auto;
+    }
+    .qr-bank-name {
+      font-size: 6.8pt;
+      font-weight: 700;
+      color: #0F172A;
+      margin-top: 3px;
+      line-height: 1.15;
+    }
+    .qr-amt-cap {
+      font-size: 6.6pt;
+      font-weight: 600;
+      color: #1E4B85;
+      margin-top: 1px;
+      line-height: 1.2;
+      word-break: break-word;
     }
     .bank-callout .terms-section-title {
       margin-bottom: 2px;
@@ -945,6 +1242,7 @@
     const tkSo = quote.tkSo != null ? quote.tkSo : "";
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : "";
     const diaDanhKy = quote.diaDanhKy || b2bDef.dia_danh_ky || "Hà Nội";
+    const paymentInfo = computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
     const partnerLabel = quote.tenKhachHang
       ? `Quý khách hàng ${escapeHtml(quote.tenKhachHang)}`
       : "Quý khách hàng";
@@ -1098,19 +1396,11 @@
 
         <div>
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
-          ${ptttLine1 ? `<div class="term-line">${escapeHtml(ptttLine1)}</div>` : ""}
-          ${ptttLine2 ? `<div class="term-line">${escapeHtml(ptttLine2)}</div>` : ""}
+          ${renderPaymentLineHtml(paymentInfo.line1)}
+          ${renderPaymentLineHtml(paymentInfo.line2)}
         </div>
 
-        ${
-          tkTen || tkSo
-            ? `<div class="bank-callout">
-          <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
-          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
-          ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
-        </div>`
-            : ""
-        }
+        ${buildBankCalloutHtml(quote, tkTen, tkSo, paymentInfo)}
 
         ${
           diaDiemGiaoHang
@@ -1332,6 +1622,7 @@
     const tkSo = quote.tkSo != null ? quote.tkSo : s.tk_so;
     const diaDiemGiaoHang = quote.diaDiemGiaoHang != null ? quote.diaDiemGiaoHang : s.dia_diem_giao_hang;
     const diaDanhKy = quote.diaDanhKy != null ? quote.diaDanhKy : s.dia_danh_ky;
+    const paymentInfo = computePaymentBreakdown(quote, totals, ptttLine1, ptttLine2);
     const partnerLabel = quote.tenKhachHang
       ? `Quý khách hàng ${escapeHtml(quote.tenKhachHang)}`
       : "Quý khách hàng";
@@ -1493,19 +1784,11 @@
 
         <div>
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
-          ${ptttLine1 ? `<div class="term-line">${escapeHtml(ptttLine1)}</div>` : ""}
-          ${ptttLine2 ? `<div class="term-line">${escapeHtml(ptttLine2)}</div>` : ""}
+          ${renderPaymentLineHtml(paymentInfo.line1)}
+          ${renderPaymentLineHtml(paymentInfo.line2)}
         </div>
 
-        ${
-          tkTen || tkSo
-            ? `<div class="bank-callout">
-          <div class="terms-section-title">THÔNG TIN CHUYỂN KHOẢN:</div>
-          ${tkTen ? `<div>&bull; Đơn vị thụ hưởng: <strong>${escapeHtml(tkTen)}</strong></div>` : ""}
-          ${tkSo ? `<div>&bull; Số tài khoản: <strong>${escapeHtml(tkSo)}</strong></div>` : ""}
-        </div>`
-            : ""
-        }
+        ${buildBankCalloutHtml(quote, tkTen, tkSo, paymentInfo)}
 
         ${
           diaDiemGiaoHang
@@ -1541,6 +1824,8 @@
 
   window.QuotationTemplate = {
     computeTotals,
+    computePaymentBreakdown,
+    numberToVietnameseWords,
     composeB2bProductName,
     buildQuotationHTML,
     getImageUrl,
