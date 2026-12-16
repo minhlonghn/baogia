@@ -8,7 +8,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261215a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261216a">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -307,6 +307,7 @@
                   <th>#</th>
                   <th>Mã SP</th>
                   <th>Tên sản phẩm</th>
+                  <th class="num">Giá (+VAT)</th>
                   <th class="num">HN · Thực / Ảo</th>
                   <th class="num">Nhà máy · Thực / Ảo</th>
                   <th>Chi tiết kho NM (Thực / Ảo)</th>
@@ -315,7 +316,7 @@
               </thead>
               <tbody id="batchResultBody">
                 <tr>
-                  <td colspan="7" class="empty-cell">Chưa có danh sách mã. Hãy copy một cột mã sản phẩm từ Excel và dán vào ô bên trái.</td>
+                  <td colspan="8" class="empty-cell">Chưa có danh sách mã. Hãy copy một cột mã sản phẩm từ Excel và dán vào ô bên trái.</td>
                 </tr>
               </tbody>
             </table>
@@ -434,10 +435,11 @@
 
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
+  <script src="../js/products-data.js"></script>
   <script src="./js/config.js?v=20261215a"></script>
   <script src="./js/gas-code.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
-  <script src="./js/app.js?v=20261215c"></script>
+  <script src="./js/app.js?v=20261216a"></script>
 </body>
 </html>
