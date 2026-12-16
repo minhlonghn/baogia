@@ -196,9 +196,82 @@
     }
   }
 
+  function randInt(min, max) {
+    const lo = Math.ceil(min);
+    const hi = Math.floor(max);
+    return Math.floor(Math.random() * (hi - lo + 1)) + lo;
+  }
+
+  function loadSoBgSeqMap() {
+    try {
+      const key = cfg.STORAGE_KEYS.SO_BG_SEQ_LOCAL || "ml_so_bg_seq_v1";
+      const raw = localStorage.getItem(key);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  function saveSoBgSeqMap(map) {
+    try {
+      const key = cfg.STORAGE_KEYS.SO_BG_SEQ_LOCAL || "ml_so_bg_seq_v1";
+      const entries = Object.entries(map || {})
+        .filter(([k, v]) => /^\d{8}$/.test(k) && Number(v) > 0)
+        .sort((a, b) => b[0].localeCompare(a[0]))
+        .slice(0, 30);
+      localStorage.setItem(key, JSON.stringify(Object.fromEntries(entries)));
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  function parseSoBgMatch(soBg) {
+    const m = /^BG(\d{8})\/ML-(\d+)$/i.exec(String(soBg || "").trim());
+    if (!m) return null;
+    const seq = parseInt(m[2], 10);
+    if (!Number.isFinite(seq) || seq < 0) return null;
+    return { dateKey: m[1], seq };
+  }
+
+  function recordSoBgSequence(soBg) {
+    const parsed = parseSoBgMatch(soBg);
+    if (!parsed) return;
+    const map = loadSoBgSeqMap();
+    const prev = Number(map[parsed.dateKey]) || 0;
+    if (parsed.seq > prev) {
+      map[parsed.dateKey] = parsed.seq;
+      saveSoBgSeqMap(map);
+    }
+  }
+
+  function getMaxSeqForDate(cleanDate) {
+    const map = loadSoBgSeqMap();
+    let maxSeq = Number(map[cleanDate]) || 0;
+    const inspect = (candidate) => {
+      const parsed = parseSoBgMatch(candidate);
+      if (parsed && parsed.dateKey === cleanDate && parsed.seq > maxSeq) {
+        maxSeq = parsed.seq;
+      }
+    };
+    (state.quotes || []).forEach((q) => {
+      inspect(q && q.soBg);
+      inspect(q && q.payload && q.payload.soBg);
+    });
+    if (state.quote && state.quote.soBg) {
+      inspect(state.quote.soBg);
+    }
+    return maxSeq;
+  }
+
   function defaultSoBg(isoDate) {
-    const clean = String(isoDate || isoToday()).replace(/-/g, "");
-    return `BG${clean}/ML-01`;
+    const cleanDate = String(isoDate || isoToday()).replace(/-/g, "");
+    const prevMax = getMaxSeqForDate(cleanDate);
+    const step = prevMax === 0 ? randInt(2, 6) : randInt(2, 5);
+    const nextSeq = prevMax + step;
+    const soBg = `BG${cleanDate}/ML-${String(nextSeq).padStart(2, "0")}`;
+    recordSoBgSequence(soBg);
+    return soBg;
   }
 
   function getBankPresetForHeader(headerUnit) {
@@ -635,9 +708,9 @@
       errId: "errTelKh",
       validate(val) {
         const raw = String(val || "").trim();
-        if (!raw) return "Vui lòng nhập số điện thoại khách hàng (đúng 10 số)";
-        const clean = raw.replace(/\s+/g, "");
-        if (!/^\d{10}$/.test(clean)) return "Số điện thoại khách hàng phải đúng 10 chữ số";
+        if (!raw) return "Vui lòng nhập số điện thoại khách hàng (10 hoặc 11 số)";
+        const clean = raw.replace(/[\s.\-]+/g, "");
+        if (!/^\d{10,11}$/.test(clean)) return "Số điện thoại phải gồm 10 số (di động) hoặc 11 số (máy bàn)";
         return "";
       }
     },
@@ -672,7 +745,7 @@
     if (quoteOverride) {
       const hasMissing = CUSTOMER_FIELD_RULES.some((rule) => Boolean(rule.validate(quoteOverride[rule.key])));
       if (!hasMissing) {
-        quoteOverride.telKh = String(quoteOverride.telKh || "").replace(/\s+/g, "");
+        quoteOverride.telKh = String(quoteOverride.telKh || "").replace(/[\s.\-]+/g, "");
         return true;
       }
       state.quote = JSON.parse(JSON.stringify(quoteOverride));
@@ -682,7 +755,7 @@
       const editorBtn = document.querySelector('.tab-btn[data-tab="editor"]');
       if (editorBtn && !editorBtn.classList.contains("active")) editorBtn.click();
       validateCustomerForExport(null);
-      showToast("Báo giá chưa đủ thông tin khách (SĐT đúng 10 số). Vui lòng bổ sung trước khi xuất.", "error");
+      showToast("Báo giá chưa đủ thông tin khách (SĐT 10–11 số). Vui lòng bổ sung trước khi xuất.", "error");
       return false;
     }
 
@@ -694,7 +767,7 @@
       const errMsg = rule.validate(state.quote[rule.key]);
       setCustomerFieldError(rule, errMsg);
       if (!errMsg && rule.key === "telKh") {
-        const cleanTel = String(state.quote.telKh || "").replace(/\s+/g, "");
+        const cleanTel = String(state.quote.telKh || "").replace(/[\s.\-]+/g, "");
         state.quote.telKh = cleanTel;
         if ($("fTelKh")) $("fTelKh").value = cleanTel;
       }
@@ -1262,6 +1335,7 @@
 
     const versionCheck = prepareQuoteVersionForSave();
     saveDraftLocal();
+    recordSoBgSequence(state.quote.soBg);
 
     if (state.quote.tenNvkd && String(state.quote.tenNvkd).trim()) {
       upsertSavedRep({
@@ -1636,6 +1710,9 @@
       } else if (state.quote && (!state.quote.soBg || /^\d{2}\/\d{2}\/\d{4}$/.test(String(state.quote.soBg).trim()))) {
         state.quote.soBg = defaultSoBg(state.quote.ngayBg);
       }
+      if (state.quote && state.quote.soBg) {
+        recordSoBgSequence(state.quote.soBg);
+      }
       const rememberedRep = loadActiveRep();
       if (!state.quote.tenNvkd && rememberedRep && rememberedRep.ten) {
         state.quote.tenNvkd = rememberedRep.ten;
@@ -1732,7 +1809,9 @@
             const validDays = Number(state.settings.hieu_luc_ngay || 30);
             $("fHieuLucDen").value = addDaysIso($("fNgayBg").value, validDays);
           }
-          if (/^BG\d{8}\/ML-01$/i.test($("fSoBg").value.trim())) {
+          const parsedSo = parseSoBgMatch($("fSoBg").value.trim());
+          const targetDateKey = String($("fNgayBg").value || "").replace(/-/g, "");
+          if (parsedSo && targetDateKey && parsedSo.dateKey !== targetDateKey) {
             $("fSoBg").value = defaultSoBg($("fNgayBg").value);
           }
         }
@@ -1821,7 +1900,7 @@
         const err = telRule.validate(raw);
         setCustomerFieldError(telRule, err);
         if (!err) {
-          const clean = raw.replace(/\s+/g, "");
+          const clean = raw.replace(/[\s.\-]+/g, "");
           $("fTelKh").value = clean;
           state.quote.telKh = clean;
           saveDraftLocal();
@@ -2183,6 +2262,7 @@
         return;
       }
       saveDraftLocal();
+      recordSoBgSequence(state.quote.soBg);
       const btn = $("btnSaveQuote");
       btn.disabled = true;
       try {

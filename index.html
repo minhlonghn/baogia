@@ -5,6 +5,14 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <title>Tạo Báo Giá Minh Long I | Google Sheets</title>
+  <meta name="theme-color" content="#153866">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Báo Giá ML">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261216f">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261216f">
+  <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -161,7 +169,7 @@
                 <div class="party-col-head">
                   <div>
                     <h3 class="party-heading">Thông tin khách hàng</h3>
-                    <p class="party-sub">Bắt buộc nhập đủ 4 mục (SĐT đúng 10 chữ số) trước khi xuất báo giá.</p>
+                    <p class="party-sub">Bắt buộc nhập đủ 4 mục (SĐT 10–11 chữ số) trước khi xuất báo giá.</p>
                   </div>
                 </div>
                 <div class="party-fields">
@@ -177,7 +185,7 @@
                   </div>
                   <div class="field">
                     <label for="fTelKh">Số điện thoại khách hàng <span class="req-mark" aria-hidden="true">*</span></label>
-                    <input type="tel" id="fTelKh" class="input input-tabular" inputmode="numeric" maxlength="14" required placeholder="Đúng 10 số (VD: 0912345678)">
+                    <input type="tel" id="fTelKh" class="input input-tabular" inputmode="numeric" maxlength="16" required placeholder="10–11 số (VD: 0912345678 / 02438123456)">
                     <span id="errTelKh" class="field-error" aria-live="polite"></span>
                   </div>
                   <div class="field span-2">
@@ -735,7 +743,7 @@
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261216e"></script>
+  <script src="./js/config.js?v=20261216f"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
   <script src="./js/gas-code.js?v=20261212a"></script>
@@ -745,7 +753,7 @@
   <script src="./js/quotation-template.js?v=20261216e"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261216e"></script>
-  <script src="./js/app.js?v=20261216e"></script>
+  <script src="./js/app.js?v=20261216f"></script>
   <script src="./js/quote-stock-checker.js?v=20261211g"></script>
 </body>
 </html>
