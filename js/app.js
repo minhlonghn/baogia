@@ -1630,8 +1630,19 @@
         const privateNote = isPrivate ? `<span class="private-row-note">(Ẩn với NV)</span>` : "";
         const isItemB2b = (item.payload && item.payload.quoteType === "b2b") || item.quoteType === "b2b";
         const typeBadge = isItemB2b ? `<span class="quote-type-badge">B2B</span>` : "";
+        const hoSum =
+          state.isAdmin &&
+          window.ContractHandoverManager &&
+          typeof window.ContractHandoverManager.getQuoteHandoverSummary === "function"
+            ? window.ContractHandoverManager.getQuoteHandoverSummary(item)
+            : null;
+        const hoBadge = hoSum
+          ? `<span class="ho-history-pill ${hoSum.isComplete ? "is-done" : "is-partial"}" title="Đã lưu ${hoSum.batchCount} đợt bàn giao (${tpl.fmtInt(hoSum.deliveredQty)}/${tpl.fmtInt(hoSum.totalQuoteQty)} SP)">${hoSum.isComplete ? "Đã giao đủ" : `Giao ${tpl.fmtInt(hoSum.deliveredQty)}/${tpl.fmtInt(hoSum.totalQuoteQty)}`}</span>`
+          : "";
         const adminActions = state.isAdmin
-          ? `<button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
+          ? `<button type="button" class="btn btn-secondary btn-doc-action btn-sm" data-hact="contract" title="Tạo Hợp đồng theo mẫu công ty (Mai Ngọc Anh / QRC / Minh Long I)">Tạo HĐ</button>
+             <button type="button" class="btn btn-secondary btn-doc-action btn-sm" data-hact="handover" title="Tạo Biên bản bàn giao hàng hóa (chọn SL giao từng đợt hoặc giao cả)">Tạo BBBG</button>
+             <button type="button" class="btn btn-secondary btn-excel btn-sm" data-hact="excel">Excel</button>
              <button type="button" class="btn btn-danger-soft btn-sm" data-hact="del">Xóa</button>`
           : "";
         return `
@@ -1641,10 +1652,10 @@
         <td>${escapeHtml(item.tenKhachHang || "-")}</td>
         <td>${escapeHtml(item.nguoiLienHe || "-")}</td>
         <td>${escapeHtml(item.tenNvkd || "-")}${privateNote}</td>
-        <td class="cell-num">${tpl.fmtInt(item.tongSl)}</td>
+        <td class="cell-num">${tpl.fmtInt(item.tongSl)}${hoBadge}</td>
         <td class="cell-total">${tpl.fmtMoney(item.tongThanhToan)}</td>
         <td class="cell-actions">
-          <div class="row-actions-group">
+          <div class="row-actions-group history-actions-group">
             <button type="button" class="btn btn-secondary btn-sm" data-hact="load">Mở sửa</button>
             <button type="button" class="btn btn-secondary btn-sm" data-hact="dup">Nhân bản</button>
             <button type="button" class="btn btn-primary btn-pdf btn-sm" data-hact="pdf">Xuất PDF</button>
@@ -2593,7 +2604,7 @@
       if (!record) return;
       const act = btn.dataset.hact;
 
-      if ((act === "excel" || act === "del") && !state.isAdmin) {
+      if ((act === "excel" || act === "del" || act === "contract" || act === "handover") && !state.isAdmin) {
         showToast("Chức năng này chỉ dành cho Admin", "error");
         return;
       }
@@ -2619,6 +2630,14 @@
         showToast("Đã nhân bản sang báo giá mới", "success");
       } else if (act === "pdf") {
         printQuotePdf(record.payload || record);
+      } else if (act === "contract") {
+        if (window.ContractHandoverManager) {
+          window.ContractHandoverManager.openContractModal(record);
+        }
+      } else if (act === "handover") {
+        if (window.ContractHandoverManager) {
+          window.ContractHandoverManager.openHandoverModal(record);
+        }
       } else if (act === "html") {
         exportHtmlFile(record.payload || record);
       } else if (act === "excel") {
@@ -2638,6 +2657,7 @@
   }
 
   window.getCurrentQuoteForStockCheck = () => state.quote;
+  window.onHandoverBatchesUpdated = () => renderHistoryTable();
 
   document.addEventListener("DOMContentLoaded", () => {
     bindEvents();

@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261217a">
+  <link rel="stylesheet" href="./css/styles.css?v=20261217e">
 </head>
 <body>
   <header class="app-header">
@@ -647,7 +647,7 @@
         </button>
       </div>
       <p class="modal-prose">
-        Đăng nhập Admin để mở chức năng xuất file Excel, cấu hình Google Sheets và xem toàn bộ lịch sử báo giá.
+        Đăng nhập Admin để mở chức năng tạo Hợp đồng, Biên bản bàn giao, xuất file Excel, cấu hình Google Sheets và xem toàn bộ lịch sử báo giá.
       </p>
       <form id="adminModalForm" class="modal-form">
         <div class="field">
@@ -746,10 +746,432 @@
     </div>
   </div>
 
+  <!-- MODAL: CREATE CONTRACT (HỢP ĐỒNG MUA BÁN / KINH TẾ THEO MẪU TỪNG CÔNG TY) -->
+  <div id="contractModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="contractModalTitle">
+    <div class="modal modal-doc-xxl">
+      <div class="modal-header">
+        <div>
+          <h2 id="contractModalTitle">Tạo Hợp đồng từ báo giá</h2>
+          <p id="contractModalMeta" class="stock-modal-sub">Chuẩn mẫu hợp đồng theo từng công ty phát hành</p>
+        </div>
+        <div class="doc-modal-top-controls">
+          <div class="doc-company-picker">
+            <span class="doc-picker-label">Mẫu công ty:</span>
+            <div id="contractCompanySwitch" class="segmented-control" role="radiogroup" aria-label="Chọn mẫu hợp đồng công ty">
+              <button type="button" class="type-switch-btn active" data-doc-company="maingocanh" role="radio" aria-checked="true">Mai Ngọc Anh</button>
+              <button type="button" class="type-switch-btn" data-doc-company="qrc" role="radio" aria-checked="false">QRC Việt Nam</button>
+              <button type="button" class="type-switch-btn" data-doc-company="minhlong" role="radio" aria-checked="false">Minh Long I</button>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" data-close-modal="contractModal" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="doc-workspace-grid">
+        <div class="doc-form-pane">
+          <div class="doc-group-box">
+            <h3 class="doc-group-title">Thông tin chung hợp đồng</h3>
+            <div class="doc-fields-grid cols-3">
+              <div class="field span-2">
+                <label for="fContractNo">Số hợp đồng</label>
+                <div class="input-group">
+                  <input type="text" id="fContractNo" class="input input-tabular">
+                  <button type="button" id="btnContractResetNo" class="btn btn-secondary btn-sm" title="Tạo lại số hợp đồng chuẩn theo mẫu công ty">Tự động</button>
+                </div>
+              </div>
+              <div class="field">
+                <label for="fContractDate">Ngày ký</label>
+                <input type="date" id="fContractDate" class="input input-tabular">
+              </div>
+              <div class="field">
+                <label for="fContractLocation">Địa danh ký</label>
+                <input type="text" id="fContractLocation" class="input" placeholder="Hà Nội">
+              </div>
+              <div class="field" id="wrapContractGoodsDesc" style="display:none;">
+                <label for="fContractGoodsDesc">Tên nhóm hàng hóa (Điều 1.3 QRC)</label>
+                <input type="text" id="fContractGoodsDesc" class="input" placeholder="VD: bộ trà gốm sứ / sản phẩm gốm sứ">
+              </div>
+            </div>
+          </div>
+
+          <div class="doc-group-box">
+            <h3 class="doc-group-title">Bên Mua (Bên A – Khách hàng)</h3>
+            <div class="doc-fields-grid cols-2">
+              <div class="field span-2">
+                <label for="fContractBuyerName">Tên công ty / đơn vị Bên A</label>
+                <input type="text" id="fContractBuyerName" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractBuyerMst">Mã số thuế Bên A</label>
+                <input type="text" id="fContractBuyerMst" class="input input-tabular" placeholder="Nhập MST khách hàng (tự ghi nhớ)">
+              </div>
+              <div class="field">
+                <label for="fContractBuyerBank">Số tài khoản Bên A (tùy chọn)</label>
+                <input type="text" id="fContractBuyerBank" class="input" placeholder="STK &amp; Ngân hàng Bên A (nếu có)">
+              </div>
+              <div class="field span-2">
+                <label for="fContractBuyerAddress">Địa chỉ trụ sở Bên A</label>
+                <input type="text" id="fContractBuyerAddress" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractBuyerRep">Người đại diện Bên A</label>
+                <input type="text" id="fContractBuyerRep" class="input" placeholder="VD: Ông Bùi Việt Dũng">
+              </div>
+              <div class="field">
+                <label for="fContractBuyerPos">Chức vụ</label>
+                <input type="text" id="fContractBuyerPos" class="input" placeholder="VD: Giám Đốc / Tổng Giám Đốc">
+              </div>
+            </div>
+          </div>
+
+          <div class="doc-group-box">
+            <div class="doc-group-head-row">
+              <h3 class="doc-group-title">Thanh toán &amp; Giao nhận</h3>
+              <div class="preset-pills" role="group" aria-label="Chọn nhanh đợt thanh toán">
+                <button type="button" class="preset-pill" data-contract-pay-preset="50-50">50% - 50%</button>
+                <button type="button" class="preset-pill" data-contract-pay-preset="30-70">30% - 70%</button>
+                <button type="button" class="preset-pill" data-contract-pay-preset="70-30">70% - 30%</button>
+                <button type="button" class="preset-pill" data-contract-pay-preset="100-after">100% sau giao</button>
+                <button type="button" class="preset-pill" data-contract-pay-preset="100-before">100% sau ký</button>
+              </div>
+            </div>
+            <div class="doc-fields-grid cols-2">
+              <div class="field">
+                <label for="fContractPayMode">Hình thức đợt thanh toán</label>
+                <select id="fContractPayMode" class="select">
+                  <option value="split">Chia 02 đợt (Tạm ứng + Thanh toán sau bàn giao)</option>
+                  <option value="100-after">01 đợt (100% sau khi bàn giao đủ hàng &amp; chứng từ)</option>
+                  <option value="100-before">01 đợt (100% ngay sau khi ký hợp đồng)</option>
+                </select>
+              </div>
+              <div class="field" id="wrapContractPct1">
+                <label for="fContractPct1">Tỷ lệ tạm ứng Đợt 1 (%)</label>
+                <input type="number" id="fContractPct1" class="input input-tabular" min="1" max="99" step="5" value="50">
+              </div>
+              <div class="field">
+                <label id="lblContractDeliveryTime" for="fContractDeliveryTime">Số ngày giao hàng sau ký HĐ</label>
+                <input type="text" id="fContractDeliveryTime" class="input" placeholder="VD: 10 - 15">
+              </div>
+              <div class="field">
+                <label for="fContractDeliveryPlace">Địa điểm giao hàng</label>
+                <input type="text" id="fContractDeliveryPlace" class="input" placeholder="Tại kho của bên A">
+              </div>
+            </div>
+
+            <div class="doc-toggles-row">
+              <label id="wrapContractSplitB2b" class="doc-check-label" style="display:none;">
+                <input type="checkbox" id="fContractSplitB2b" checked>
+                <span>Tách riêng dòng phí In ấn / Hộp / Túi trong bảng HĐ B2B</span>
+              </label>
+              <label id="wrapContractLogoClause" class="doc-check-label" style="display:none;">
+                <input type="checkbox" id="fContractLogoClause" checked>
+                <span>Kèm Điều 6.2 đặc thù kỹ thuật màu nung logo trên sứ</span>
+              </label>
+              <label id="wrapContractPaymentReq" class="doc-check-label">
+                <input type="checkbox" id="fContractPaymentReq">
+                <span>Kèm trang Giấy đề nghị thanh toán ở cuối hợp đồng</span>
+              </label>
+            </div>
+          </div>
+
+          <details class="doc-group-details">
+            <summary>Thông tin pháp lý &amp; tài khoản Bên Bán (Bên B – Tự động theo mẫu công ty)</summary>
+            <div class="doc-fields-grid cols-2" style="margin-top: 10px;">
+              <div class="field span-2" style="display:none;">
+                <label for="fContractBankPreset">Chọn nhanh tài khoản ngân hàng Bên B</label>
+                <select id="fContractBankPreset" class="select"></select>
+              </div>
+              <div class="field span-2">
+                <label for="fContractSellerName">Tên công ty Bên B</label>
+                <input type="text" id="fContractSellerName" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractSellerMst">Mã số thuế Bên B</label>
+                <input type="text" id="fContractSellerMst" class="input input-tabular">
+              </div>
+              <div class="field">
+                <label for="fContractSellerPhone">Điện thoại Bên B</label>
+                <input type="text" id="fContractSellerPhone" class="input input-tabular">
+              </div>
+              <div class="field span-2">
+                <label for="fContractSellerAddress">Địa chỉ Bên B</label>
+                <input type="text" id="fContractSellerAddress" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractSellerRep">Người đại diện Bên B</label>
+                <input type="text" id="fContractSellerRep" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractSellerPos">Chức vụ</label>
+                <input type="text" id="fContractSellerPos" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractSellerBankNameHolder">Chủ tài khoản Bên B</label>
+                <input type="text" id="fContractSellerBankNameHolder" class="input">
+              </div>
+              <div class="field">
+                <label for="fContractSellerBankNo">Số tài khoản Bên B</label>
+                <input type="text" id="fContractSellerBankNo" class="input input-tabular">
+              </div>
+              <div class="field span-2">
+                <label for="fContractSellerBankBranch">Tại Ngân hàng / Chi nhánh</label>
+                <input type="text" id="fContractSellerBankBranch" class="input">
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="doc-preview-pane">
+          <div class="doc-preview-head">
+            <span>Xem trước trực tiếp mẫu Hợp đồng A4</span>
+          </div>
+          <iframe id="contractPreviewFrame" class="doc-preview-iframe" title="Xem trước hợp đồng"></iframe>
+        </div>
+      </div>
+
+      <div class="modal-actions doc-modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="contractModal">Đóng</button>
+        <button type="button" id="btnContractExportWord" class="btn btn-secondary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <polyline points="9 15 12 18 15 15"></polyline>
+          </svg>
+          <span>Tải file Word (.doc)</span>
+        </button>
+        <button type="button" id="btnContractPrintPdf" class="btn btn-primary btn-pdf">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          <span>In / Xuất PDF Hợp đồng</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: CREATE HANDOVER NOTE (BIÊN BẢN BÀN GIAO - CHỌN SL GIAO CẢ ĐƠN HOẶC TỪNG ĐỢT) -->
+  <div id="handoverModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="handoverModalTitle">
+    <div class="modal modal-doc-xxl">
+      <div class="modal-header">
+        <div>
+          <div class="ho-title-row">
+            <h2 id="handoverModalTitle">Tạo Biên bản bàn giao hàng hóa</h2>
+            <span id="handoverEditingBadge" class="ho-editing-badge" style="display:none;"></span>
+          </div>
+          <p id="handoverModalMeta" class="stock-modal-sub">Hỗ trợ bàn giao cả đơn hoặc tách số lượng giao từng đợt</p>
+        </div>
+        <div class="doc-modal-top-controls">
+          <div class="doc-company-picker">
+            <span class="doc-picker-label">Mẫu công ty:</span>
+            <div id="handoverCompanySwitch" class="segmented-control" role="radiogroup" aria-label="Chọn mẫu BBBG công ty">
+              <button type="button" class="type-switch-btn active" data-ho-company="maingocanh" role="radio" aria-checked="true">Mai Ngọc Anh</button>
+              <button type="button" class="type-switch-btn" data-ho-company="qrc" role="radio" aria-checked="false">QRC Việt Nam</button>
+              <button type="button" class="type-switch-btn" data-ho-company="minhlong" role="radio" aria-checked="false">Minh Long I</button>
+            </div>
+          </div>
+          <button type="button" class="btn-close-modal" data-close-modal="handoverModal" aria-label="Đóng">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Saved batches strip (appears automatically when batches were saved for this quote) -->
+      <div id="handoverSavedBatchesBar" class="ho-batches-bar" style="display:none;">
+        <span class="ho-batches-title">Các đợt giao đã lưu:</span>
+        <div id="handoverSavedBatchesList" class="ho-batches-list"></div>
+      </div>
+
+      <div class="doc-workspace-grid ho-workspace-grid">
+        <div class="doc-form-pane">
+          <!-- Delivery Mode & Quantity Table -->
+          <div class="doc-group-box">
+            <div class="doc-group-head-row">
+              <div>
+                <h3 class="doc-group-title">1. Chọn hình thức &amp; số lượng hàng bàn giao</h3>
+              </div>
+              <div class="ho-head-controls">
+                <label class="switch-control ho-hide-price-switch" for="fHoHidePrice" title="Bật để ẩn cột Đơn giá, Thành tiền và dòng Tổng tiền / VAT trên Biên bản bàn giao">
+                  <input type="checkbox" id="fHoHidePrice">
+                  <span class="switch-track" aria-hidden="true"></span>
+                  <span class="ho-switch-text">Ẩn đơn giá</span>
+                </label>
+                <div id="handoverModeSwitch" class="segmented-control" role="radiogroup" aria-label="Chọn giao cả đơn hay giao từng đợt">
+                  <button type="button" class="type-switch-btn active" data-ho-mode="full" role="radio" aria-checked="true">Giao cả đơn (100%)</button>
+                  <button type="button" class="type-switch-btn" data-ho-mode="batch" role="radio" aria-checked="false">Giao từng đợt (Chọn SL)</button>
+                </div>
+              </div>
+            </div>
+
+            <div id="handoverBatchQuickTools" class="ho-quick-tools" style="display:none;">
+              <span class="ho-quick-hint">Điền nhanh SL giao đợt này:</span>
+              <button type="button" id="btnHoFillRemaining" class="btn btn-secondary btn-sm">Điền SL còn lại chưa giao</button>
+              <button type="button" id="btnHoFillAllQuote" class="btn btn-secondary btn-sm">Điền 100% SL báo giá</button>
+              <button type="button" id="btnHoClearZero" class="btn btn-secondary btn-sm">Đặt tất cả về 0</button>
+            </div>
+
+            <div class="table-scroll ho-items-table-wrap">
+              <table class="ho-items-table">
+                <thead>
+                  <tr>
+                    <th class="text-center" style="width: 30px;">
+                      <input type="checkbox" id="chkHandoverAll" checked title="Chọn / bỏ chọn tất cả dòng" aria-label="Chọn tất cả sản phẩm">
+                    </th>
+                    <th class="text-center" style="width: 32px;">#</th>
+                    <th style="width: 82px;">Mã hàng</th>
+                    <th>Tên sản phẩm trên BBBG</th>
+                    <th class="text-center" style="width: 46px;">ĐVT</th>
+                    <th class="text-right" style="width: 54px;">SL BG</th>
+                    <th class="text-right" style="width: 56px;">Đã giao</th>
+                    <th class="text-right" style="width: 54px;">Còn lại</th>
+                    <th style="width: 148px;">SL giao đợt này</th>
+                  </tr>
+                </thead>
+                <tbody id="handoverItemsTbody"></tbody>
+              </table>
+            </div>
+
+            <div class="ho-summary-footer">
+              <div id="handoverQtySummary" class="ho-summary-text"></div>
+            </div>
+          </div>
+
+          <!-- Delivery Info & Parties -->
+          <div class="doc-group-box">
+            <h3 class="doc-group-title">2. Thông tin đợt giao, địa điểm &amp; người giao nhận</h3>
+            <div class="doc-fields-grid cols-3">
+              <div class="field">
+                <label for="fHoDate">Ngày bàn giao</label>
+                <input type="date" id="fHoDate" class="input input-tabular">
+              </div>
+              <div class="field">
+                <label for="fHoLocation">Địa danh</label>
+                <input type="text" id="fHoLocation" class="input" placeholder="Hà Nội">
+              </div>
+              <div class="field">
+                <label for="fHoBatchLabel">Nhãn đợt giao (tùy chọn)</label>
+                <input type="text" id="fHoBatchLabel" class="input" placeholder="Để trống hoặc ghi: Giao hàng đợt 1">
+              </div>
+              <div class="field span-2">
+                <label for="fHoBuyerName">Đơn vị nhận hàng (Bên Nhận / Bên A)</label>
+                <input type="text" id="fHoBuyerName" class="input">
+              </div>
+              <div class="field">
+                <label for="fHoBuyerMst">MST Bên Nhận (nếu có)</label>
+                <input type="text" id="fHoBuyerMst" class="input input-tabular">
+              </div>
+              <div class="field span-3">
+                <label for="fHoDeliveryAddress">Địa chỉ giao nhận hàng thực tế của đợt này</label>
+                <input type="text" id="fHoDeliveryAddress" class="input" placeholder="Địa chỉ kho / chi nhánh nhận hàng của đợt này">
+              </div>
+              <div class="field">
+                <label for="fHoReceiverPerson">Người nhận hàng</label>
+                <input type="text" id="fHoReceiverPerson" class="input" placeholder="VD: Ms Ngọc Anh">
+              </div>
+              <div class="field">
+                <label for="fHoReceiverPhone">SĐT người nhận</label>
+                <input type="text" id="fHoReceiverPhone" class="input input-tabular" placeholder="VD: 0963460955">
+              </div>
+              <div class="field">
+                <label for="fHoReceiverPos">Chức vụ người nhận</label>
+                <input type="text" id="fHoReceiverPos" class="input" placeholder="Nhân viên">
+              </div>
+              <div class="field">
+                <label for="fHoDelivererPerson">Người giao hàng (Bên B)</label>
+                <input type="text" id="fHoDelivererPerson" class="input" placeholder="Tên người giao hàng">
+              </div>
+              <div class="field">
+                <label for="fHoDelivererPhone">SĐT người giao (tùy chọn)</label>
+                <input type="text" id="fHoDelivererPhone" class="input input-tabular">
+              </div>
+              <div class="field">
+                <label for="fHoDelivererPos">Chức vụ người giao</label>
+                <input type="text" id="fHoDelivererPos" class="input" placeholder="Nhân viên">
+              </div>
+            </div>
+
+            <details class="doc-group-details" style="margin-top: 10px;">
+              <summary>Thông tin pháp lý đơn vị giao hàng (Tự động theo mẫu công ty)</summary>
+              <div class="doc-fields-grid cols-2" style="margin-top: 8px;">
+                <div class="field">
+                  <label for="fHoSellerName">Tên công ty giao hàng</label>
+                  <input type="text" id="fHoSellerName" class="input">
+                </div>
+                <div class="field">
+                  <label for="fHoSellerMst">Mã số thuế</label>
+                  <input type="text" id="fHoSellerMst" class="input input-tabular">
+                </div>
+                <div class="field span-2">
+                  <label for="fHoSellerAddress">Địa chỉ công ty giao hàng</label>
+                  <input type="text" id="fHoSellerAddress" class="input">
+                </div>
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <div class="doc-preview-pane">
+          <div class="doc-preview-head">
+            <span>Xem trước trực tiếp mẫu BBBG A4</span>
+          </div>
+          <iframe id="handoverPreviewFrame" class="doc-preview-iframe" title="Xem trước biên bản bàn giao"></iframe>
+        </div>
+      </div>
+
+      <div class="modal-actions doc-modal-footer">
+        <button type="button" class="btn btn-secondary" data-close-modal="handoverModal">Đóng</button>
+        <button type="button" id="btnHoSaveBatch" class="btn btn-secondary" title="Lưu lại đợt bàn giao này để theo dõi số lượng đã giao và còn lại cho đợt sau">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+            <polyline points="17 21 17 13 7 13 7 21"></polyline>
+            <polyline points="7 3 7 8 15 8"></polyline>
+          </svg>
+          <span>Lưu đợt giao</span>
+        </button>
+        <button type="button" id="btnHoExportExcel" class="btn btn-secondary btn-excel">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="16" y2="17"></line>
+          </svg>
+          <span>Tải Excel (.xlsx)</span>
+        </button>
+        <button type="button" id="btnHoExportWord" class="btn btn-secondary">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="12" y1="18" x2="12" y2="12"></line>
+            <polyline points="9 15 12 18 15 15"></polyline>
+          </svg>
+          <span>Tải Word (.doc)</span>
+        </button>
+        <button type="button" id="btnHoPrintPdf" class="btn btn-primary btn-pdf">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="6 9 6 2 18 2 18 9"></polyline>
+            <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+            <rect x="6" y="14" width="12" height="8"></rect>
+          </svg>
+          <span>In / Xuất PDF BBBG</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
   <input type="file" id="rowImageFileInput" accept="image/*" hidden aria-hidden="true">
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script src="./js/config.js?v=20261216f"></script>
+  <script src="./js/config.js?v=20261217b"></script>
   <script src="./js/header-asset.js?v=20261216d"></script>
   <script src="./js/products-data.js"></script>
   <script src="./js/gas-code.js?v=20261212a"></script>
@@ -759,7 +1181,8 @@
   <script src="./js/quotation-template.js?v=20261217a"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/app.js?v=20261217a"></script>
+  <script src="./js/contract-handover.js?v=20261217e"></script>
+  <script src="./js/app.js?v=20261217e"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

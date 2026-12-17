@@ -19,7 +19,10 @@ window.APP_CONFIG = {
     ADMIN_SESSION_KEY: "ml_admin_session_v1",
     SAVED_REPS_LOCAL: "ml_saved_reps_v1",
     ACTIVE_REP_LOCAL: "ml_active_rep_v1",
-    SO_BG_SEQ_LOCAL: "ml_so_bg_seq_v1"
+    SO_BG_SEQ_LOCAL: "ml_so_bg_seq_v1",
+    CONTRACT_DRAFTS_LOCAL: "ml_contract_drafts_v1",
+    HANDOVER_BATCHES_LOCAL: "ml_handover_batches_v1",
+    CUSTOMER_PROFILES_LOCAL: "ml_customer_profiles_v1"
   },
   DEFAULT_SETTINGS: {
     ten_nvkd: "",
@@ -142,5 +145,85 @@ window.APP_CONFIG = {
       tkTen: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
       tkSo: "27105227 tại Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
     }
-  ]
+  ],
+  COMPANY_LEGAL_PROFILES: {
+    maingocanh: {
+      key: "maingocanh",
+      label: "Mai Ngọc Anh",
+      shortCode: "MNA",
+      companyName: "CÔNG TY TNHH THƯƠNG MẠI VÀ DỊCH VỤ MAI NGỌC ANH",
+      mst: "0108263815",
+      address: "Căn nhà Biệt thự số 18, khu nhà ở Hoàng Văn Thụ, phường Tương Mai, Hà Nội.",
+      handoverAddress: "Căn nhà Biệt thự số 18, Khu nhà ở Hoàng Văn Thụ, phường Hoàng Văn Thụ, quận Hoàng Mai, Hà Nội",
+      phone: "096 254 2845",
+      representative: "Bà Nguyễn Thị Mai Anh",
+      position: "Giám Đốc",
+      bankAccountName: "Công ty TNHH thương mại và dịch vụ Mai Ngọc Anh",
+      bankAccountNo: "2120555382",
+      bankName: "Ngân hàng TMCP đầu tư và phát triển Việt Nam – Chi nhánh Tây Hồ",
+      defaultHandoverShowPrice: true,
+      bankAccounts: [
+        {
+          label: "BIDV – CN Tây Hồ (2120555382)",
+          accountName: "Công ty TNHH thương mại và dịch vụ Mai Ngọc Anh",
+          accountNo: "2120555382",
+          bankName: "Ngân hàng TMCP đầu tư và phát triển Việt Nam – Chi nhánh Tây Hồ"
+        }
+      ]
+    },
+    qrc: {
+      key: "qrc",
+      label: "QRC Việt Nam",
+      shortCode: "QRC",
+      companyName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+      mst: "0105163756",
+      address: "Số 16 Nguyễn Chánh, P.Yên Hoà, Tp. Hà Nội",
+      handoverAddress: "Số 16 Phố Nguyễn Chánh, Phường Yên Hòa, Thành phố Hà Nội",
+      phone: "024.37833355",
+      representative: "Ông Nguyễn Đăng Hùng",
+      position: "Giám đốc",
+      bankAccountName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+      bankAccountNo: "936656666",
+      bankName: "Ngân hàng TMCP Kỹ Thương Việt Nam ( Techcombank) – CN Hà Nội.",
+      defaultHandoverShowPrice: false,
+      bankAccounts: [
+        {
+          label: "Techcombank – CN Hà Nội (936656666 • Mẫu HĐ)",
+          accountName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+          accountNo: "936656666",
+          bankName: "Ngân hàng TMCP Kỹ Thương Việt Nam ( Techcombank) – CN Hà Nội."
+        },
+        {
+          label: "VPBank – CN Ngô Quyền (27105227 • Mẫu BG)",
+          accountName: "CÔNG TY CỔ PHẦN QRC VIỆT NAM",
+          accountNo: "27105227",
+          bankName: "Ngân hàng TMCP Việt Nam Thịnh Vượng - Chi nhánh Ngô Quyền."
+        }
+      ]
+    },
+    minhlong: {
+      key: "minhlong",
+      label: "Minh Long I",
+      shortCode: "ML",
+      companyName: "CÔNG TY TNHH MINH LONG I",
+      mst: "3700147378",
+      address: "333 Hưng Định, P. Hưng Định, TP. Thuận An, Tỉnh Bình Dương",
+      handoverAddress: "333 Hưng Định, P. Hưng Định, TP. Thuận An, Tỉnh Bình Dương",
+      phone: "(0274) 366 8899",
+      representative: "",
+      position: "Giám Đốc",
+      bankAccountName: "CÔNG TY TNHH MINH LONG I",
+      bankAccountNo: "0281000000426",
+      bankName: "Ngân hàng TMCP Ngoại thương Việt Nam",
+      defaultHandoverShowPrice: true,
+      bankAccounts: [
+        {
+          label: "Vietcombank (0281000000426)",
+          accountName: "CÔNG TY TNHH MINH LONG I",
+          accountNo: "0281000000426",
+          bankName: "Ngân hàng TMCP Ngoại thương Việt Nam"
+        }
+      ]
+    }
+  }
 };
