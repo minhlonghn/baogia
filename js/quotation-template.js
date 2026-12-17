@@ -1146,7 +1146,7 @@
           .map((row) => {
             const imgSrc = row.hideImage
               ? ""
-              : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
+              : (row.customImage || (!row.isExternal && row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
             const thanhTienCell = row.sl === 0 || row.thanhTien === 0 ? "-" : fmtMoney(row.thanhTien);
             const tongCongCell = row.sl === 0 || row.tongCongCoVat === 0 ? "-" : fmtMoney(row.tongCongCoVat);
             const ckInline = showDiscount && row.ck > 0
@@ -1582,7 +1582,7 @@
           .map((row) => {
             const imgSrc = row.hideImage
               ? ""
-              : (row.customImage || (row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
+              : (row.customImage || (!row.isExternal && row.msp ? getImageUrl(row.msp, imageTemplate) : ""));
             const giaLeCell = showRetailPrice
               ? `\n            <td class="col-num">${row.giaLe > 0 ? fmtMoney(row.giaLe) : "-"}</td>`
               : "";
@@ -1593,8 +1593,8 @@
             return `
           <tr class="item-row">
             <td class="col-stt">${row.stt}</td>
-            <td class="col-msp">${escapeHtml(row.msp)}</td>
-            <td class="col-ten">${escapeHtml(row.ten)}</td>
+            <td class="col-msp">${escapeHtml(row.msp || (row.isExternal ? "-" : ""))}</td>
+            <td class="col-ten">${escapeHtml(row.ten || row.tenB2bDisplay || "")}</td>
             <td class="col-bo">${escapeHtml(row.bo)}</td>
             <td class="col-hv">${escapeHtml(row.hoaVan)}</td>
             <td class="col-dvt">${escapeHtml(row.dvt)}</td>

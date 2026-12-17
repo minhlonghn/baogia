@@ -275,7 +275,7 @@
       ? window.getCurrentQuoteForStockCheck()
       : null;
     const items = (quote && Array.isArray(quote.items) ? quote.items : []).filter(
-      (it) => String(it.msp || "").trim() || String(it.ten || "").trim()
+      (it) => String(it.msp || "").trim() || String(it.ten || "").trim() || String(it.tenB2b || "").trim()
     );
 
     if (!cachedIndex) {
@@ -309,6 +309,7 @@
     const totalReqByKey = new Map();
     const countLinesByKey = new Map();
     items.forEach((it) => {
+      if (it.isExternal) return;
       const found = resolveStockItem(cachedIndex, it.msp);
       const k = found ? found.key : String(it.msp || "").trim().toUpperCase();
       if (!k) return;
@@ -319,19 +320,49 @@
     let okHn = 0;
     let needNm = 0;
     let shortOrMissing = 0;
+    let externalCount = 0;
     const evalRows = [];
 
     const htmlRows = items.map((it, idx) => {
       const mspRaw = String(it.msp || "").trim();
+      const itemName = String(it.ten || it.tenB2b || "-").trim() || "-";
       const qty = Number(it.sl) || 0;
-      const found = resolveStockItem(cachedIndex, mspRaw);
+      const found = it.isExternal ? null : resolveStockItem(cachedIndex, mspRaw);
+
+      if (it.isExternal && !found) {
+        externalCount++;
+        evalRows.push({
+          stt: idx + 1,
+          msp: mspRaw || "-",
+          ten: itemName,
+          qty,
+          hnTT: 0,
+          hnTA: 0,
+          nmTT: 0,
+          nmTA: 0,
+          nmDetail: "",
+          status: "SP ngoài ML (không kiểm kho)"
+        });
+        return (
+          "<tr>" +
+          `<td class="text-right">${idx + 1}</td>` +
+          `<td class="stock-code-cell">${escapeHtml(mspRaw || "-")}</td>` +
+          `<td>${escapeHtml(itemName)}</td>` +
+          `<td class="text-right"><strong>${fmtNum(qty)}</strong></td>` +
+          '<td class="text-right stock-num-zero">-</td>' +
+          '<td class="text-right stock-num-zero">-</td>' +
+          '<td class="stock-wh-detail">-</td>' +
+          '<td><span class="stock-badge stock-badge-neutral">SP ngoài ML (không kiểm kho)</span></td>' +
+          "</tr>"
+        );
+      }
 
       if (!found) {
         shortOrMissing++;
         evalRows.push({
           stt: idx + 1,
           msp: mspRaw || "-",
-          ten: it.ten || "-",
+          ten: itemName,
           qty,
           hnTT: 0,
           hnTA: 0,
@@ -344,7 +375,7 @@
           "<tr>" +
           `<td class="text-right">${idx + 1}</td>` +
           `<td class="stock-code-cell">${escapeHtml(mspRaw || "-")}</td>` +
-          `<td>${escapeHtml(it.ten || "-")}</td>` +
+          `<td>${escapeHtml(itemName)}</td>` +
           `<td class="text-right"><strong>${fmtNum(qty)}</strong></td>` +
           '<td class="text-right stock-num-zero">0 / 0</td>' +
           '<td class="text-right stock-num-zero">0 / 0</td>' +
@@ -397,7 +428,8 @@
 
     lastEvalRows = evalRows;
     summaryEl.textContent =
-      `Đang kiểm ${fmtNum(items.length)} dòng (căn cứ theo Tồn ảo) · Đủ tại HN: ${fmtNum(okHn)} · Điều thêm NM: ${fmtNum(needNm)} · Thiếu tồn ảo / Chưa có mã: ${fmtNum(shortOrMissing)}`;
+      `Đang kiểm ${fmtNum(items.length)} dòng (căn cứ theo Tồn ảo) · Đủ tại HN: ${fmtNum(okHn)} · Điều thêm NM: ${fmtNum(needNm)} · Thiếu tồn ảo / Chưa có mã: ${fmtNum(shortOrMissing)}` +
+      (externalCount > 0 ? ` · SP ngoài ML: ${fmtNum(externalCount)}` : "");
     tbody.innerHTML = htmlRows.join("");
   }
 

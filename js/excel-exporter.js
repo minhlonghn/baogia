@@ -80,7 +80,7 @@
     const uniqueMsps = Array.from(
       new Set(
         rows
-          .filter((r) => !r.hideImage && !r.customImage)
+          .filter((r) => !r.hideImage && !r.customImage && !r.isExternal)
           .map((r) => String(r.msp || "").trim())
           .filter(Boolean)
       )
@@ -687,7 +687,7 @@
         const mspKey = String(row.msp || "").trim();
         if (!row.hideImage) {
           const customImg = row.customImage ? parseDataUri(row.customImage) : null;
-          const imgData = customImg || (mspKey ? imagesMap.get(mspKey) : null);
+          const imgData = customImg || (!row.isExternal && mspKey ? imagesMap.get(mspKey) : null);
           if (imgData) {
             const imgId = wb.addImage({
               base64: imgData.base64,
@@ -698,7 +698,7 @@
               ext: { width: 136, height: 106 }
             });
             embeddedImages++;
-          } else if (mspKey) {
+          } else if (!row.isExternal && mspKey) {
             const url = tpl.getImageUrl(mspKey, imageTemplate);
             cImg.value = { text: "Xem ảnh", hyperlink: url };
             cImg.font = { name: FONT_NAME, size: 8, color: { argb: "FF0A4A8A" }, underline: true };
@@ -966,7 +966,7 @@
     return {
       buffer,
       embeddedImages,
-      totalImages: totals.rows.filter((x) => !x.hideImage && (x.customImage || x.msp)).length
+      totalImages: totals.rows.filter((x) => !x.hideImage && (x.customImage || (!x.isExternal && x.msp))).length
     };
   }
 
@@ -1203,13 +1203,13 @@
         cStt.alignment = { horizontal: "center", vertical: "middle" };
 
         const cMsp = ws.getCell(r, 2);
-        cMsp.value = String(row.msp || "");
+        cMsp.value = String(row.msp || (row.isExternal ? "-" : ""));
         cMsp.numFmt = "@";
         cMsp.font = { name: FONT_NAME, size: 8, bold: true, color: { argb: "FF334155" } };
         cMsp.alignment = { horizontal: "center", vertical: "middle" };
 
         const cTen = ws.getCell(r, 3);
-        cTen.value = String(row.ten || "");
+        cTen.value = String(row.ten || row.tenB2bDisplay || "");
         cTen.font = { name: FONT_NAME, size: 8.5, bold: true };
         cTen.alignment = { horizontal: "left", vertical: "middle", wrapText: true };
 
@@ -1238,7 +1238,7 @@
         const mspKey = String(row.msp || "").trim();
         if (!row.hideImage) {
           const customImg = row.customImage ? parseDataUri(row.customImage) : null;
-          const imgData = customImg || (mspKey ? imagesMap.get(mspKey) : null);
+          const imgData = customImg || (!row.isExternal && mspKey ? imagesMap.get(mspKey) : null);
           if (imgData) {
             const imgId = wb.addImage({
               base64: imgData.base64,
@@ -1249,7 +1249,7 @@
               ext: { width: 102, height: 88 }
             });
             embeddedImages++;
-          } else if (mspKey) {
+          } else if (!row.isExternal && mspKey) {
             const url = tpl.getImageUrl(mspKey, imageTemplate);
             cImg.value = { text: "Xem ảnh", hyperlink: url };
             cImg.font = { name: FONT_NAME, size: 8, color: { argb: "FF0A4A8A" }, underline: true };
@@ -1473,7 +1473,7 @@
     cDept.alignment = { horizontal: "center", vertical: "middle" };
 
     const buffer = await wb.xlsx.writeBuffer();
-    return { buffer, embeddedImages, totalImages: totals.rows.filter((x) => !x.hideImage && (x.customImage || x.msp)).length };
+    return { buffer, embeddedImages, totalImages: totals.rows.filter((x) => !x.hideImage && (x.customImage || (!x.isExternal && x.msp))).length };
   }
 
   function makeSafeFilename(quote) {

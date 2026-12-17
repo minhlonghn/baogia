@@ -898,7 +898,7 @@
       tbody.innerHTML = `
         <tr>
           <td colspan="${colSpanEmpty}" class="empty-state-cell">
-            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>01503801403</code>) ở ô phía trên hoặc bấm <b>Nhập nhanh nhiều mã…</b>.
+            Chưa có sản phẩm nào. Hãy nhập mã sản phẩm (vd: <code>01503801403</code>) ở ô phía trên, bấm <b>Nhập nhanh nhiều mã…</b> hoặc bấm <b>+ Thêm SP ngoài ML</b> để nhập hàng ngoài.
           </td>
         </tr>`;
       renderTotalsAndPreview();
@@ -907,12 +907,15 @@
 
     tbody.innerHTML = items
       .map((item, idx) => {
+        const isExt = Boolean(item.isExternal);
         const hasCustom = Boolean(item.customImage);
         const isHidden = Boolean(item.hideImage);
         const imgUrl = isHidden
           ? ""
-          : (hasCustom ? item.customImage : (item.msp ? tpl.getImageUrl(item.msp, imgTpl) : ""));
-        const unknownClass = item.msp && item.matched === false ? " msp-unknown" : "";
+          : (hasCustom ? item.customImage : (!isExt && item.msp ? tpl.getImageUrl(item.msp, imgTpl) : ""));
+        const unknownClass = !isExt && item.msp && item.matched === false ? " msp-unknown" : "";
+        const extRowClass = isExt ? ' class="row-external"' : "";
+        const extBadgeHtml = isExt ? '<br><span class="ext-row-badge" title="Sản phẩm ngoài danh mục Minh Long">Ngoài ML</span>' : "";
         const thumbClasses = [
           "thumb-box",
           hasCustom ? "has-custom" : "",
@@ -932,24 +935,24 @@
           const thanhTienB2b = Math.round((Number(item.sl) || 0) * donGiaB2b);
           const tongCongB2b = Math.round(thanhTienB2b * (1 + vatRate / 100));
           const ctaClass = !hasCustom ? " is-missing-cta" : "";
-          const uploadLbl = hasCustom ? "Đổi MQT" : "Tải MQT";
+          const uploadLbl = hasCustom ? (isExt ? "Đổi ảnh" : "Đổi MQT") : (isExt ? "Tải ảnh" : "Tải MQT");
 
           return `
-          <tr data-idx="${idx}">
-            <td class="cell-stt">${idx + 1}</td>
+          <tr data-idx="${idx}"${extRowClass}>
+            <td class="cell-stt">${idx + 1}${extBadgeHtml}</td>
             <td>
-              <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="Mã SP" title="Nhập mã SP rồi Enter để tự điền">
+              <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="${isExt ? "Mã (tùy chọn)" : "Mã SP"}" title="${isExt ? "Mã SP tự đặt (tùy chọn) hoặc nhập mã Minh Long + Enter để tra" : "Nhập mã SP rồi Enter để tự điền"}">
             </td>
             <td>
-              <input type="text" class="cell-input" data-field="tenB2b" value="${escapeHtml(b2bTitle)}" placeholder="VD: Bộ trà 0.5 L - Camellia - Chỉ vàng">
+              <input type="text" class="cell-input" data-field="tenB2b" value="${escapeHtml(b2bTitle)}" placeholder="${isExt ? "Nhập tên SP ngoài Minh Long..." : "VD: Bộ trà 0.5 L - Camellia - Chỉ vàng"}">
             </td>
             <td>
               <div class="thumb-cell">
-                <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh maket đã tải lên, bấm để thay ảnh khác" : "Bấm để tải ảnh maket (MQT) có in ấn"}" aria-label="Tải ảnh maket dòng ${idx + 1}">
+                <button type="button" class="${thumbClasses}" data-action="upload-img" title="${hasCustom ? "Ảnh đã tải lên, bấm để thay ảnh khác" : (isExt ? "Bấm để tải ảnh sản phẩm từ máy" : "Bấm để tải ảnh maket (MQT) có in ấn")}" aria-label="Tải ảnh dòng ${idx + 1}">
                   ${
                     imgUrl
-                      ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(b2bTitle || item.msp || "Ảnh MQT")}" data-thumb-img>`
-                      : `<span class="thumb-empty">Chưa có MQT</span>`
+                      ? `<img src="${escapeHtml(imgUrl)}" referrerpolicy="no-referrer" alt="${escapeHtml(b2bTitle || item.msp || "Ảnh SP")}" data-thumb-img>`
+                      : `<span class="thumb-empty">${isExt ? "Chưa có ảnh" : "Chưa có MQT"}</span>`
                   }
                 </button>
                 <div class="thumb-controls">
@@ -1023,13 +1026,13 @@
 
         const lineTotal = Math.round((Number(item.sl) || 0) * (Number(item.giaBan) || 0));
         return `
-        <tr data-idx="${idx}">
-          <td class="cell-stt">${idx + 1}</td>
+        <tr data-idx="${idx}"${extRowClass}>
+          <td class="cell-stt">${idx + 1}${extBadgeHtml}</td>
           <td>
-            <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="Mã SP" title="Nhập mã SP rồi Enter để tự điền">
+            <input type="text" class="cell-input${unknownClass}" data-field="msp" value="${escapeHtml(item.msp)}" placeholder="${isExt ? "Mã (tùy chọn)" : "Mã SP"}" title="${isExt ? "Mã SP tự đặt (tùy chọn) hoặc nhập mã Minh Long + Enter để tra" : "Nhập mã SP rồi Enter để tự điền"}">
           </td>
           <td>
-            <input type="text" class="cell-input" data-field="ten" value="${escapeHtml(item.ten)}" placeholder="Tên hàng">
+            <input type="text" class="cell-input" data-field="ten" value="${escapeHtml(item.ten)}" placeholder="${isExt ? "Nhập tên SP ngoài Minh Long..." : "Tên hàng"}">
           </td>
           <td>
             <input type="text" class="cell-input center" data-field="bo" value="${escapeHtml(item.bo)}">
@@ -1108,8 +1111,6 @@
     if (!item) return;
     const code = String(mspValue || "").trim();
     item.msp = code;
-    item.customImage = "";
-    item.hideImage = false;
     const found = findProductByCode(code);
     if (found) {
       item.msp = found.msp;
@@ -1120,9 +1121,15 @@
       item.dvt = found.dvt || "Cái";
       item.giaLe = found.gia;
       item.giaBan = calcGiaBan(found.gia, item.ck);
+      item.customImage = "";
+      item.hideImage = false;
+      item.isExternal = false;
       item.matched = true;
       renderItemsTable();
       showToast(`Đã tự động điền thông số mã ${found.msp}`, "success");
+    } else if (item.isExternal) {
+      item.matched = true;
+      renderTotalsAndPreview();
     } else {
       item.matched = false;
       renderItemsTable();
@@ -1287,7 +1294,8 @@
         giaHop: Number(it.giaHop || 0),
         giaTui: Number(it.giaTui || 0),
         customImage: String(it.customImage || ""),
-        hideImage: Boolean(it.hideImage)
+        hideImage: Boolean(it.hideImage),
+        isExternal: Boolean(it.isExternal)
       }))
     });
   }
@@ -1968,12 +1976,16 @@
     $("btnApplyAllDiscount").addEventListener("click", () => {
       const ck = Number($("fGlobalDiscount").value) || 0;
       state.quote.chietKhauMacDinh = ck;
+      let appliedCount = 0;
       state.quote.items.forEach((it) => {
-        it.ck = ck;
-        it.giaBan = calcGiaBan(it.giaLe, ck);
+        if (Number(it.giaLe) > 0) {
+          it.ck = ck;
+          it.giaBan = calcGiaBan(it.giaLe, ck);
+          appliedCount++;
+        }
       });
       renderItemsTable();
-      showToast(`Đã áp dụng chiết khấu ${ck}% cho toàn bộ dòng`, "success");
+      showToast(`Đã áp dụng chiết khấu ${ck}% cho ${appliedCount} dòng có giá lẻ`, "success");
     });
 
     // Quick add autocomplete
@@ -2034,8 +2046,7 @@
 
     $("btnQuickAdd").addEventListener("click", () => addProductFromQuickBar(null));
 
-    $("btnAddBlankRow").addEventListener("click", () => {
-      const fees = getDefaultB2bFeesFromInputs();
+    const addExternalProductRow = () => {
       state.quote.items.push({
         msp: "",
         ten: "",
@@ -2045,17 +2056,33 @@
         dvt: "Cái",
         sl: 1,
         giaLe: 0,
-        ck: Number(state.quote.chietKhauMacDinh || 0),
+        ck: 0,
         giaBan: 0,
-        giaIn: fees.giaIn,
-        giaHop: fees.giaHop,
-        giaTui: fees.giaTui,
+        giaIn: 0,
+        giaHop: 0,
+        giaTui: 0,
         customImage: "",
         hideImage: false,
+        isExternal: true,
         matched: true
       });
       renderItemsTable();
-    });
+      const newIdx = state.quote.items.length - 1;
+      const newRow = document.querySelector(`#itemsTbody tr[data-idx="${newIdx}"]`);
+      if (newRow) {
+        newRow.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        const nameField = newRow.querySelector(
+          state.quote.quoteType === "b2b" ? '[data-field="tenB2b"]' : '[data-field="ten"]'
+        );
+        if (nameField) nameField.focus();
+      }
+    };
+
+    $("btnAddBlankRow").addEventListener("click", addExternalProductRow);
+    const btnAddExtBottom = $("btnAddExternalRowBottom");
+    if (btnAddExtBottom) {
+      btnAddExtBottom.addEventListener("click", addExternalProductRow);
+    }
 
     $("btnClearItems").addEventListener("click", () => {
       if (!state.quote.items.length) return;
@@ -2093,6 +2120,11 @@
         }
       } else if (field === "giaIn" || field === "giaHop" || field === "giaTui") {
         item[field] = Math.max(0, Math.round(Number(e.target.value) || 0));
+      } else if (field === "tenB2b") {
+        item.tenB2b = e.target.value;
+        if (item.isExternal || !String(item.ten || "").trim()) {
+          item.ten = e.target.value;
+        }
       } else if (field === "ten" || field === "bo" || field === "hoaVan") {
         item[field] = e.target.value;
         item.tenB2b = tpl.composeB2bProductName(Object.assign({}, item, { tenB2b: "" }));

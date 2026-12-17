@@ -17,7 +17,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261216e">
+  <link rel="stylesheet" href="./css/styles.css?v=20261217a">
 </head>
 <body>
   <header class="app-header">
@@ -332,7 +332,7 @@
                   <span>Kiểm tồn kho</span>
                 </button>
                 <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhanh nhiều mã…</button>
-                <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm">+ Thêm dòng trống</button>
+                <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm" title="Thêm dòng sản phẩm ngoài danh mục Minh Long (hộp quà, túi giấy, bình giữ nhiệt, dịch vụ…)">+ Thêm SP ngoài ML</button>
                 <button type="button" id="btnClearItems" class="btn btn-danger-soft btn-sm">Xóa hết dòng</button>
               </div>
             </div>
@@ -419,6 +419,12 @@
                 </thead>
                 <tbody id="itemsTbody"></tbody>
               </table>
+            </div>
+
+            <div class="table-add-row-bar">
+              <button type="button" id="btnAddExternalRowBottom" class="btn btn-secondary btn-sm table-add-ext-btn" title="Thêm một dòng sản phẩm ngoài danh mục Minh Long">
+                + Thêm dòng sản phẩm ngoài Minh Long (nhập tay tên, đơn giá, ảnh…)
+              </button>
             </div>
 
             <div class="totals-band">
@@ -750,10 +756,10 @@
   <script src="./js/sheets-api.js?v=20261215c"></script>
   <script src="./js/vendor/qrcode.min.js"></script>
   <script src="./js/vietqr.js?v=20261216e"></script>
-  <script src="./js/quotation-template.js?v=20261216e"></script>
+  <script src="./js/quotation-template.js?v=20261217a"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
-  <script src="./js/excel-exporter.js?v=20261216e"></script>
-  <script src="./js/app.js?v=20261216f"></script>
-  <script src="./js/quote-stock-checker.js?v=20261211g"></script>
+  <script src="./js/excel-exporter.js?v=20261217a"></script>
+  <script src="./js/app.js?v=20261217a"></script>
+  <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>
