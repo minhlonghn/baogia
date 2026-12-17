@@ -311,7 +311,7 @@
       emailNvkd: (rememberedRep && rememberedRep.email) || s.email_nvkd || "",
       chietKhauMacDinh: ck,
       vatPercent: vat,
-      diaDanhKy: isB2b ? (b2bDef.dia_danh_ky || "Hà Nội") : (s.dia_danh_ky || "Tp.Hà Nội"),
+      diaDanhKy: isB2b ? (b2bDef.dia_danh_ky || "Hà Nội") : (s.dia_danh_ky || "Hà Nội"),
       ghiChu: isB2b
         ? (b2bDef.ghi_chu || `- Báo giá trên đã bao gồm chi phí in ấn & VAT (${vat}%).`)
         : (s.ghi_chu || `Giá trên đã bao gồm VAT (${vat}%).`),
@@ -1688,6 +1688,9 @@
       const res = await api.bootstrap();
       buildProductIndex(res.products);
       state.settings = res.settings;
+      if (state.settings && /^tp\.?\s*hà nội$/i.test(String(state.settings.dia_danh_ky || "").trim())) {
+        state.settings.dia_danh_ky = "Hà Nội";
+      }
       state.quotes = Array.isArray(res.quotes) ? res.quotes : [];
       state.isAdmin = api.isAdminLoggedIn();
       updateStatusPill(res.mode, res.message);
@@ -1716,6 +1719,9 @@
         draft = null;
       }
       state.quote = draft && Array.isArray(draft.items) ? draft : createEmptyQuote(state.settings);
+      if (state.quote && /^tp\.?\s*hà nội$/i.test(String(state.quote.diaDanhKy || "").trim())) {
+        state.quote.diaDanhKy = "Hà Nội";
+      }
       if (state.quote && !String(state.quote.tkTen || "").trim() && !String(state.quote.tkSo || "").trim()) {
         const draftBank = getBankPresetForHeader(state.quote.headerUnit);
         if (draftBank) {

@@ -38,7 +38,7 @@ window.APP_CONFIG = {
     tk_ten: "CÔNG TY TNHH MINH LONG I",
     tk_so: "0281000000426 tại ngân hàng TMCP Ngoại thương Việt Nam",
     dia_diem_giao_hang: "Tại Kho của Khách hàng tại nội thành Hà nội.",
-    dia_danh_ky: "Tp.Hà Nội",
+    dia_danh_ky: "Hà Nội",
     image_url_template: "https://product.minhlong.com/product/{MSP}/avatar.png"
   },
   PAYMENT_PRESETS: [
