@@ -680,6 +680,11 @@
       background: #FFFFFF !important;
       text-align: center;
     }
+    .summary-row,
+    .grand-row {
+      page-break-inside: avoid;
+      break-inside: avoid;
+    }
     .summary-row td {
       background: #F8FAFC;
       border-top: 0.8pt solid #94A3B8;
@@ -720,17 +725,26 @@
       background: transparent !important;
     }
     .terms-block {
-      margin-top: 13px;
-      font-size: 8.3pt;
+      margin-top: 9px;
+      font-size: 8.2pt;
       color: #1E293B;
-      line-height: 1.5;
-      page-break-inside: avoid;
-      break-inside: avoid;
+      line-height: 1.44;
     }
     .terms-grid {
-      display: grid;
-      grid-template-columns: 1fr;
-      gap: 7px;
+      display: block;
+    }
+    .terms-grid > * {
+      margin-bottom: 5.5px;
+    }
+    .terms-grid > *:last-child {
+      margin-bottom: 0;
+    }
+    .terms-section,
+    .meta-inline,
+    .bank-callout,
+    .closing-sign-wrap {
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     .terms-section-title {
       font-weight: 700;
@@ -785,13 +799,13 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 14px;
-      padding: 8px 11px;
+      gap: 12px;
+      padding: 6px 10px;
     }
     .bank-info-col {
       flex: 1;
       min-width: 0;
-      line-height: 1.55;
+      line-height: 1.46;
     }
     .bank-deposit-amt {
       margin-top: 2px;
@@ -817,8 +831,8 @@
       flex-shrink: 0;
     }
     .bank-qr-card {
-      width: 108px;
-      padding: 5px 6px 5px;
+      width: 118px;
+      padding: 4px 6px;
       background: #FFFFFF;
       border: 0.75pt solid #CBD5E1;
       border-radius: 4px;
@@ -826,16 +840,17 @@
       box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06);
     }
     .qr-brand-row {
-      font-size: 6.4pt;
+      font-size: 6pt;
       font-weight: 700;
       color: #153866;
-      letter-spacing: 0.04em;
+      letter-spacing: 0.02em;
       text-transform: uppercase;
-      margin-bottom: 3px;
+      white-space: nowrap;
+      margin-bottom: 2px;
     }
     .bank-qr-img {
-      width: 86px;
-      height: 86px;
+      width: 76px;
+      height: 76px;
       display: block;
       margin: 0 auto;
     }
@@ -866,19 +881,19 @@
       color: #153866;
     }
     .closing-line {
-      margin: 8px 0 6px 0;
+      margin: 6px 0 4px 0;
       color: #1E293B;
     }
     .sign-table {
       width: 100%;
       border-collapse: collapse;
-      margin-top: 8px;
+      margin-top: 5px;
       font-size: 8.4pt;
     }
     .sign-table td {
       border: none;
       vertical-align: top;
-      padding: 0 0 38px 0;
+      padding: 0 0 22px 0;
     }
     .sign-dept {
       font-weight: 700;
@@ -1389,12 +1404,12 @@
 
     <div class="terms-block">
       <div class="terms-grid">
-        <div>
+        <div class="terms-section">
           <div class="terms-section-title">GHI CHÚ:</div>
           ${renderMultilineNotesHtml(ghiChuText)}
         </div>
 
-        <div>
+        <div class="terms-section">
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
           ${renderPaymentLineHtml(paymentInfo.line1)}
           ${renderPaymentLineHtml(paymentInfo.line2)}
@@ -1413,21 +1428,23 @@
         </div>
       </div>
 
-      <div class="closing-line">
-        Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
-      </div>
+      <div class="closing-sign-wrap">
+        <div class="closing-line">
+          Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
+        </div>
 
-      <table class="sign-table">
-        <tr>
-          <td style="width: 48%;">
-            <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
-          </td>
-          <td style="width: 52%; text-align: center;">
-            <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
-            <div class="sign-dept">Phòng Kinh Doanh</div>
-          </td>
-        </tr>
-      </table>
+        <table class="sign-table">
+          <tr>
+            <td style="width: 48%;">
+              <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
+            </td>
+            <td style="width: 52%; text-align: center;">
+              <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
+              <div class="sign-dept">Phòng Kinh Doanh</div>
+            </td>
+          </tr>
+        </table>
+      </div>
     </div>
   </div>
 </body>
@@ -1777,12 +1794,12 @@
 
     <div class="terms-block">
       <div class="terms-grid">
-        <div>
+        <div class="terms-section">
           <div class="terms-section-title">GHI CHÚ:</div>
           ${renderMultilineNotesHtml(ghiChuText)}
         </div>
 
-        <div>
+        <div class="terms-section">
           <div class="terms-section-title">PHƯƠNG THỨC THANH TOÁN:${ptttTitle ? ` <span style="font-weight:500;color:#1E293B;">${escapeHtml(ptttTitle)}</span>` : ""}</div>
           ${renderPaymentLineHtml(paymentInfo.line1)}
           ${renderPaymentLineHtml(paymentInfo.line2)}
@@ -1801,21 +1818,23 @@
         </div>
       </div>
 
-      <div class="closing-line">
-        Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
-      </div>
+      <div class="closing-sign-wrap">
+        <div class="closing-line">
+          Rất mong nhận được sự hợp tác của ${partnerLabel}. Mọi thông tin chi tiết vui lòng liên hệ nhân viên phụ trách.
+        </div>
 
-      <table class="sign-table">
-        <tr>
-          <td style="width: 48%;">
-            <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
-          </td>
-          <td style="width: 52%; text-align: center;">
-            <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
-            <div class="sign-dept">Phòng Kinh Doanh</div>
-          </td>
-        </tr>
-      </table>
+        <table class="sign-table">
+          <tr>
+            <td style="width: 48%;">
+              <div style="font-weight: 700; color: #153866;">Trân trọng,</div>
+            </td>
+            <td style="width: 52%; text-align: center;">
+              <div style="font-style: italic; color: #334155;">${escapeHtml(diaDanhKy)}, ngày ${escapeHtml(dateParts.dd)} tháng ${escapeHtml(dateParts.mm)} năm ${escapeHtml(dateParts.yyyy)}</div>
+              <div class="sign-dept">Phòng Kinh Doanh</div>
+            </td>
+          </tr>
+        </table>
+      </div>
     </div>
   </div>
 </body>
