@@ -14,8 +14,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218d">
-  <link rel="stylesheet" href="../css/mobile.css?v=20261218d">
+  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218e">
+  <link rel="stylesheet" href="../css/mobile.css?v=20261218e">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
@@ -121,7 +121,7 @@
                 <circle cx="11" cy="11" r="7"></circle>
                 <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
               </svg>
-              <input id="mLoanSearch" type="search" placeholder="Tìm số phiếu, người mượn, MSP, tên SP..." autocomplete="off">
+              <input id="mLoanSearch" type="search" placeholder="Tìm ghi chú, ngày mượn, MSP, tên SP, bộ..." autocomplete="off">
             </div>
           </div>
 
@@ -176,8 +176,8 @@
               <input id="fLoanMucDich" type="text" class="kv-input" placeholder="Mượn mẫu">
             </div>
             <div class="kv-row">
-              <label class="kv-label" for="fLoanGhiChu">Ghi chú</label>
-              <input id="fLoanGhiChu" type="text" class="kv-input" placeholder="Khách xem mẫu...">
+              <label class="kv-label" for="fLoanGhiChu">Ghi chú (Mượn cho ai)</label>
+              <input id="fLoanGhiChu" type="text" class="kv-input" placeholder="VD: Gửi khách VietinBank xem mẫu...">
             </div>
           </div>
 
@@ -357,6 +357,14 @@
           <input id="mLoanExtMsp" type="text" class="kv-input tabular" placeholder="Tùy chọn">
         </div>
         <div class="kv-row">
+          <label class="kv-label" for="mLoanExtBo">Bộ sản phẩm</label>
+          <input id="mLoanExtBo" type="text" class="kv-input" placeholder="Tùy chọn (VD: Camellia)">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mLoanExtHv">Hoa văn</label>
+          <input id="mLoanExtHv" type="text" class="kv-input" placeholder="Tùy chọn (VD: Trắng / Chỉ vàng)">
+        </div>
+        <div class="kv-row">
           <label class="kv-label" for="mLoanExtSl">Số lượng mượn</label>
           <input id="mLoanExtSl" type="number" min="1" step="1" inputmode="numeric" class="kv-input tabular" value="1">
         </div>
@@ -376,6 +384,6 @@
   <script src="./js/sheets-sync.js?v=20261216b"></script>
   <script src="./js/photo-importer.js?v=20261216b"></script>
   <script src="./js/print-template.js?v=20261215a"></script>
-  <script src="./js/mobile-hang-muon.js?v=20261218d"></script>
+  <script src="./js/mobile-hang-muon.js?v=20261218e"></script>
 </body>
 </html>

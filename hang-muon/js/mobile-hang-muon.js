@@ -67,6 +67,40 @@
     return printTpl && printTpl.fmtDmy ? printTpl.fmtDmy(iso) : String(iso || "");
   }
 
+  function resolveLoanNote(loan) {
+    if (!loan) return "";
+    const topNote = String(loan.ghiChu || "").trim();
+    if (topNote) return topNote;
+    const itemNotes = [];
+    for (const it of loan.items || []) {
+      const n = String((it && it.ghiChu) || "").trim();
+      if (n && !itemNotes.includes(n)) itemNotes.push(n);
+    }
+    return itemNotes.join(" · ");
+  }
+
+  function resolveItemSpecs(it) {
+    if (!it) return { msp: "", bo: "", hoaVan: "" };
+    const msp = String(it.msp || "").trim();
+    const cat = msp && matcher && typeof matcher.getByMsp === "function" ? matcher.getByMsp(msp) : null;
+    const bo = String(it.bo || (cat && cat.bo) || "").trim();
+    const hoaVan = String(it.hoaVan || (cat && cat.hoaVan) || "").trim();
+    return { msp, bo, hoaVan };
+  }
+
+  function renderFullSpecsLineHtml(it, parentNote) {
+    const { msp, bo, hoaVan } = resolveItemSpecs(it);
+    const parts = [];
+    if (msp) parts.push(`<span class="tabular">${esc(msp)}</span>`);
+    parts.push(`Bộ: <span class="loan-attr-val">${esc(bo || "—")}</span>`);
+    parts.push(`Hoa văn: <span class="loan-attr-val">${esc(hoaVan || "—")}</span>`);
+    const rowNote = String((it && it.ghiChu) || "").trim();
+    if (rowNote && rowNote !== String(parentNote || "").trim()) {
+      parts.push(`GC: <span class="loan-attr-val">${esc(rowNote)}</span>`);
+    }
+    return parts.join(" · ");
+  }
+
   function showToast(msg) {
     const el = $("mToast");
     if (!el) return;
@@ -262,8 +296,13 @@
       if (state.statusFilter === "overdue" && !ev.isOverdue) return false;
       if (state.statusFilter === "returned" && ev.statusKey !== "da_tra") return false;
       if (!qFold) return true;
-      const itemText = (loan.items || []).map((it) => `${it.msp || ""} ${it.ten || ""}`).join(" ");
-      const blob = foldVi(`${loan.soPhieu} ${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.ghiChu} ${itemText}`);
+      const itemText = (loan.items || [])
+        .map((it) => {
+          const sp = resolveItemSpecs(it);
+          return `${sp.msp} ${it.ten || ""} ${sp.bo} ${sp.hoaVan} ${it.ghiChu || ""}`;
+        })
+        .join(" ");
+      const blob = foldVi(`${loan.soPhieu} ${fmtDmy(loan.ngayMuon)} ${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.ghiChu} ${itemText}`);
       return blob.includes(qFold);
     });
 
@@ -286,24 +325,65 @@
             badgeTxt = `Còn ${ev.remaining} SP`;
           }
         }
-        const firstItems = (loan.items || [])
-          .slice(0, 2)
-          .map((it) => `${it.ten || it.msp} (×${it.sl})`)
-          .join(", ");
-        const extra = (loan.items || []).length > 2 ? ` +${loan.items.length - 2} mã` : "";
+
+        const noteText = resolveLoanNote(loan);
+        const noteHtml = noteText
+          ? `<div class="loan-note-title">${esc(noteText)}</div>`
+          : `<div class="loan-note-title is-empty">Chưa có ghi chú</div>`;
+
+        const muonDmy = fmtDmy(loan.ngayMuon) || "--";
+        const hanDmy = fmtDmy(loan.ngayDuKienTra) || "--";
+        const soPhieuClean = String(loan.soPhieu || "").trim();
+        const datePartsHtml = [
+          `Mượn: <strong class="loan-date-strong tabular">${esc(muonDmy)}</strong>`,
+          `Hạn: <span class="tabular">${esc(hanDmy)}</span>`
+        ];
+        if (soPhieuClean && soPhieuClean !== muonDmy) {
+          datePartsHtml.push(`Phiếu: <span class="tabular">${esc(soPhieuClean)}</span>`);
+        }
+        if (loan.ngayTraThucTe) {
+          datePartsHtml.push(`Trả: <span class="tabular" style="color:var(--status-positive); font-weight:500;">${esc(fmtDmy(loan.ngayTraThucTe))}</span>`);
+        }
+
+        const items = Array.isArray(loan.items) ? loan.items : [];
+        const itemsListHtml = items.length
+          ? `<div class="loan-items-list">${items
+              .map((it) => {
+                const sl = Math.max(0, Number(it.sl) || 0);
+                const tra = Math.max(0, Math.min(sl, Number(it.slDaTra) || 0));
+                let retSubHtml = "";
+                if (sl > 0 && tra >= sl) {
+                  retSubHtml = `<span class="loan-line-ret">✓ Đã trả</span>`;
+                } else if (tra > 0) {
+                  retSubHtml = `<span class="loan-line-ret">Trả ${fmtNum(tra)}/${fmtNum(sl)}</span>`;
+                }
+                return `
+                  <div class="loan-line-item">
+                    <div class="loan-line-main">
+                      <div class="loan-line-name">${esc(it.ten || it.msp || "Sản phẩm")}</div>
+                      <div class="loan-line-attrs">${renderFullSpecsLineHtml(it, noteText)}</div>
+                    </div>
+                    <div class="loan-line-qty tabular">
+                      ×${fmtNum(sl)}${retSubHtml}
+                    </div>
+                  </div>`;
+              })
+              .join("")}</div>`
+          : `<div class="loan-items-list"><div class="loan-line-attrs">Chưa có sản phẩm trong phiếu</div></div>`;
+
         return `
           <div class="item-row" data-open-loan="${esc(loan.id)}" style="cursor:pointer;">
-            <div class="item-row-top">
-              <div class="row-main">
-                <div class="row-name">${esc(loan.nguoiYeuCau || loan.nguoiNhan || "Chưa rõ người mượn")}</div>
-                <div class="row-sub tabular">Phiếu ${esc(loan.soPhieu)} · Mượn ${fmtDmy(loan.ngayMuon)} · Hạn ${fmtDmy(loan.ngayDuKienTra)}</div>
-                <div class="row-sub" style="margin-top:3px; color:var(--ink-primary);">${esc(firstItems + extra || "Chưa có dòng hàng")}</div>
+            <div class="loan-slip-head">
+              <div style="flex:1; min-width:0;">
+                ${noteHtml}
+                <div class="loan-slip-dates">${datePartsHtml.join(" · ")}</div>
               </div>
               <div class="row-right tabular">
                 <span class="${badgeCls}">${badgeTxt}</span>
-                <div class="row-sub" style="margin-top:4px;">Trả ${ev.totalReturned}/${ev.totalLoan}</div>
+                <div class="row-sub" style="margin-top:4px;">Trả ${fmtNum(ev.totalReturned)}/${fmtNum(ev.totalLoan)}</div>
               </div>
             </div>
+            ${itemsListHtml}
           </div>`;
       })
       .join("");
@@ -337,8 +417,8 @@
             <div class="item-row-top">
               <img class="prod-thumb" src="${esc(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
               <div class="row-main">
-                <div class="row-name">${esc(it.ten || it.msp || "Sản phẩm mượn")}</div>
-                <div class="row-sub tabular">${esc(it.msp || "Ngoài ML")}${it.bo ? " · " + esc(it.bo) : ""}</div>
+                <div class="row-name" style="display:block; -webkit-line-clamp:unset;">${esc(it.ten || it.msp || "Sản phẩm mượn")}</div>
+                <div class="loan-line-attrs">${renderFullSpecsLineHtml(it, d.ghiChu)}</div>
               </div>
               <div class="qty-stepper tabular">
                 <button type="button" class="qty-btn" data-draft-step="${idx}" data-delta="-1">−</button>
@@ -356,19 +436,22 @@
     for (const loan of state.loans) {
       const ev = evaluateLoan(loan);
       if (ev.statusKey === "da_tra") continue;
+      const holderLabel = resolveLoanNote(loan) || fmtDmy(loan.ngayMuon) || loan.soPhieu;
       for (const it of loan.items || []) {
         const rem = Math.max(0, (Number(it.sl) || 0) - (Number(it.slDaTra) || 0));
         if (rem <= 0) continue;
-        const key = (it.msp || it.ten || "KHAC").toUpperCase();
+        const specs = resolveItemSpecs(it);
+        const key = (specs.msp || it.ten || "KHAC").toUpperCase();
         const prev = skuMap.get(key) || {
-          msp: it.msp || "Ngoài ML",
-          ten: it.ten || it.msp || "Sản phẩm",
-          bo: it.bo || "",
+          msp: specs.msp || "",
+          ten: it.ten || specs.msp || "Sản phẩm",
+          bo: specs.bo,
+          hoaVan: specs.hoaVan,
           remaining: 0,
           holders: []
         };
         prev.remaining += rem;
-        prev.holders.push(`${loan.nguoiYeuCau || loan.soPhieu} (${rem})`);
+        prev.holders.push(`${holderLabel} (×${rem})`);
         skuMap.set(key, prev);
       }
     }
@@ -384,11 +467,11 @@
       .map(
         (s) => `
         <div class="item-row">
-          <div class="item-row-top">
+          <div class="item-row-top" style="align-items:flex-start;">
             <div class="row-main">
-              <div class="row-name">${esc(s.ten)}</div>
-              <div class="row-sub tabular">${esc(s.msp)}${s.bo ? " · " + esc(s.bo) : ""}</div>
-              <div class="row-sub" style="margin-top:3px; color:var(--ink-primary);">Giữ bởi: ${esc(s.holders.join(", "))}</div>
+              <div class="row-name" style="display:block; -webkit-line-clamp:unset;">${esc(s.ten)}</div>
+              <div class="loan-line-attrs">${renderFullSpecsLineHtml(s, "")}</div>
+              <div class="loan-line-attrs" style="margin-top:4px; color:var(--ink-primary);">Phiếu giữ: ${esc(s.holders.join(" · "))}</div>
             </div>
             <span class="status-tag-warn tabular">${fmtNum(s.remaining)} SP</span>
           </div>
@@ -418,8 +501,9 @@
     state.returnDraftItems = (loan.items || []).map((it) => Object.assign({}, it, { slDaTra: Number(it.slDaTra) || 0 }));
     state.returnPhotos = Array.isArray(loan.returnPhotos) ? loan.returnPhotos.slice() : [];
 
-    $("loanReturnTitle").textContent = `Phiếu ${loan.soPhieu} · ${loan.nguoiYeuCau || ""}`;
-    $("loanReturnMeta").textContent = `Mượn ${fmtDmy(loan.ngayMuon)} · Hạn trả ${fmtDmy(loan.ngayDuKienTra)} · ${loan.mucDichMuon || "Mượn mẫu"}`;
+    const noteTitle = resolveLoanNote(loan) || `Phiếu ${loan.soPhieu}`;
+    $("loanReturnTitle").textContent = noteTitle;
+    $("loanReturnMeta").innerHTML = `Mượn: <strong class="loan-date-strong">${esc(fmtDmy(loan.ngayMuon))}</strong> · Hạn trả: ${esc(fmtDmy(loan.ngayDuKienTra))} · ${esc(loan.mucDichMuon || "Mượn mẫu")}${loan.nguoiYeuCau ? " · YC: " + esc(loan.nguoiYeuCau) : ""}`;
     $("mRetDate").value = loan.ngayTraThucTe || isoToday();
     $("mRetNote").value = loan.ghiChu || "";
 
@@ -429,14 +513,17 @@
   }
 
   function renderReturnSheetItems() {
+    const activeLoan = state.loans.find((x) => x.id === state.activeLoanId);
+    const parentNote = resolveLoanNote(activeLoan);
     $("loanReturnItemsPanel").innerHTML = state.returnDraftItems
       .map(
         (it, idx) => `
         <div class="item-row">
-          <div class="item-row-top">
+          <div class="item-row-top" style="align-items:flex-start;">
             <div class="row-main">
-              <div class="row-name">${esc(it.ten || it.msp)}</div>
-              <div class="row-sub tabular">${esc(it.msp || "Ngoài ML")} · Mượn: <strong>${it.sl}</strong></div>
+              <div class="row-name" style="display:block; -webkit-line-clamp:unset;">${esc(it.ten || it.msp)}</div>
+              <div class="loan-line-attrs">${renderFullSpecsLineHtml(it, parentNote)}</div>
+              <div class="loan-line-attrs tabular" style="margin-top:3px;">SL mượn: <strong class="loan-date-strong">${it.sl}</strong></div>
             </div>
             <div class="qty-stepper tabular">
               <button type="button" class="qty-btn" data-ret-step="${idx}" data-delta="-1">−</button>
@@ -618,8 +705,8 @@
           <div class="item-row" data-pick-loan-msp="${esc(p.msp)}" style="cursor:pointer;">
             <div class="item-row-top">
               <div class="row-main">
-                <div class="row-name">${esc(p.ten)}</div>
-                <div class="row-sub tabular">${esc(p.msp)}${p.bo ? " · " + esc(p.bo) : ""}${p.hoaVan ? " · " + esc(p.hoaVan) : ""}</div>
+                <div class="row-name" style="display:block; -webkit-line-clamp:unset;">${esc(p.ten)}</div>
+                <div class="loan-line-attrs">${renderFullSpecsLineHtml(p, "")}</div>
               </div>
               <span class="catalog-add-btn">+ Thêm</span>
             </div>
@@ -632,6 +719,8 @@
     $("btnLoanAddCustomItem").addEventListener("click", () => {
       $("mLoanExtTen").value = "";
       $("mLoanExtMsp").value = "";
+      $("mLoanExtBo").value = "";
+      $("mLoanExtHv").value = "";
       $("mLoanExtSl").value = 1;
       $("loanCustomItemBackdrop").classList.add("open");
     });
@@ -645,8 +734,8 @@
       state.draft.items.push({
         msp: ($("mLoanExtMsp").value || "").trim(),
         ten,
-        bo: "",
-        hoaVan: "",
+        bo: ($("mLoanExtBo").value || "").trim(),
+        hoaVan: ($("mLoanExtHv").value || "").trim(),
         cl: "L1",
         sl: Math.max(1, Number($("mLoanExtSl").value) || 1),
         slDaTra: 0
