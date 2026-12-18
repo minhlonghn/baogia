@@ -499,6 +499,134 @@
     </div>
   </div>
 
+    <!-- BOTTOM SHEET 5: TẠO HỢP ĐỒNG (FORM THÔNG TIN PHÁP LÝ CÔNG TY BÊN A) -->
+  <div id="mContractSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="mContractSheetTitle">
+    <div class="m-sheet">
+      <div class="m-sheet-handle"></div>
+      <h3 id="mContractSheetTitle" class="m-sheet-title">Thông tin Công ty ký Hợp đồng (Bên A)</h3>
+      <div id="mContractQuoteRef" class="row-sub" style="white-space:normal; margin:-6px 0 12px;"></div>
+
+      <div id="mWrapSavedCompanies" class="grouped-panel" style="margin:0 0 12px; display:none;">
+        <div class="kv-row">
+          <span class="kv-label">Công ty đã lưu</span>
+          <select id="mContractSavedSelect" class="kv-input" style="max-width:210px;"></select>
+        </div>
+      </div>
+
+      <div class="grouped-panel" style="margin:0 0 12px;">
+        <div class="kv-row">
+          <span class="kv-label">Mẫu Hợp đồng</span>
+          <select id="mCtCompanyKey" class="kv-input" style="max-width:190px;">
+            <option value="maingocanh">Mai Ngọc Anh</option>
+            <option value="qrc">QRC Việt Nam</option>
+            <option value="minhlong">Minh Long I</option>
+          </select>
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerName">Tên công ty ĐKKD *</label>
+          <input id="mCtBuyerName" type="text" class="kv-input" placeholder="CÔNG TY TNHH ...">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerMst">Mã số thuế *</label>
+          <input id="mCtBuyerMst" type="text" class="kv-input tabular" placeholder="010xxxxxxx">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerPhone">Điện thoại Cty</label>
+          <input id="mCtBuyerPhone" type="tel" class="kv-input tabular" placeholder="Tùy chọn">
+        </div>
+        <div class="kv-row" style="flex-wrap:wrap; gap:6px;">
+          <div style="display:flex; align-items:center; justify-content:space-between; width:100%;">
+            <label class="kv-label" for="mCtBuyerAddr">Địa chỉ trụ sở ĐKKD *</label>
+            <button type="button" id="btnMCopyQuoteAddr" class="m-section-action" style="height:25px; min-height:25px; padding:0 8px; font-size:11.5px;">Lấy ĐC báo giá</button>
+          </div>
+          <input id="mCtBuyerAddr" type="text" class="kv-input" style="width:100%; text-align:left; padding-top:2px;" placeholder="Nhập địa chỉ pháp lý trên ĐKKD">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerRep">Người đại diện *</label>
+          <input id="mCtBuyerRep" type="text" class="kv-input" placeholder="VD: Ông Nguyễn Văn A">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerPos">Chức vụ</label>
+          <input id="mCtBuyerPos" type="text" class="kv-input" value="Giám Đốc">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mCtBuyerBank">STK &amp; Ngân hàng</label>
+          <input id="mCtBuyerBank" type="text" class="kv-input" placeholder="Tùy chọn">
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">Đợt thanh toán</span>
+          <select id="mCtPayPreset" class="kv-input" style="max-width:190px;">
+            <option value="50-50">2 đợt: 50% - 50%</option>
+            <option value="30-70">2 đợt: 30% - 70%</option>
+            <option value="70-30">2 đợt: 70% - 30%</option>
+            <option value="100-after">100% sau bàn giao</option>
+            <option value="100-before">100% sau ký HĐ</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="secondary-pill-cta" style="padding:0 14px;" data-close-sheet="mContractSheetBackdrop">Đóng</button>
+        <button type="button" id="btnMCtWord" class="secondary-pill-cta" style="padding:0 14px;">Word (.doc)</button>
+        <button type="button" id="btnMCtPdf" class="primary-pill-cta">Xem / In PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 6: TẠO BIÊN BẢN GIAO NHẬN HÀNG HÓA (BBGH) -->
+  <div id="mHandoverSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="mHandoverSheetTitle">
+    <div class="m-sheet">
+      <div class="m-sheet-handle"></div>
+      <h3 id="mHandoverSheetTitle" class="m-sheet-title">Tạo Biên bản giao nhận (BBGH)</h3>
+
+      <div class="grouped-panel" style="margin:0 0 12px;">
+        <div class="kv-row">
+          <span class="kv-label">Mẫu công ty</span>
+          <select id="mHoCompanyKey" class="kv-input" style="max-width:190px;">
+            <option value="maingocanh">Mai Ngọc Anh</option>
+            <option value="qrc">QRC Việt Nam</option>
+            <option value="minhlong">Minh Long I</option>
+          </select>
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoDate">Ngày bàn giao</label>
+          <input id="mHoDate" type="date" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoBuyerName">Đơn vị nhận</label>
+          <input id="mHoBuyerName" type="text" class="kv-input">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoBuyerMst">Mã số thuế</label>
+          <input id="mHoBuyerMst" type="text" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoBuyerAddr">ĐC công ty khách</label>
+          <input id="mHoBuyerAddr" type="text" class="kv-input" placeholder="Địa chỉ công ty Bên Nhận">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoDeliveryAddr">Tại địa chỉ (giao)</label>
+          <input id="mHoDeliveryAddr" type="text" class="kv-input" placeholder="Mặc định theo ĐC công ty khách">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoReceiver">Người nhận hàng</label>
+          <input id="mHoReceiver" type="text" class="kv-input">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mHoReceiverPhone">SĐT người nhận</label>
+          <input id="mHoReceiverPhone" type="tel" class="kv-input tabular">
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button type="button" class="secondary-pill-cta" style="padding:0 12px;" data-close-sheet="mHandoverSheetBackdrop">Đóng</button>
+        <button type="button" id="btnMHoExcel" class="secondary-pill-cta" style="padding:0 13px;">Excel</button>
+        <button type="button" id="btnMHoWord" class="secondary-pill-cta" style="padding:0 13px;">Word</button>
+        <button type="button" id="btnMHoPdf" class="primary-pill-cta">Xem / In</button>
+      </div>
+    </div>
+  </div>
+
   <div id="mToast" class="m-toast" role="status" aria-live="polite"></div>
 
   <!-- Shared Core Business Modules -->
@@ -511,6 +639,7 @@
   <script src="./js/quotation-template.js?v=20261217b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/mobile-app.js?v=20261218d"></script>
+  <script src="./js/contract-handover.js?v=20261218h"></script>
+  <script src="./js/mobile-app.js?v=20261218h"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@
   const api = window.SheetsAPI;
   const vqr = window.VietQR;
   const xlsxExp = window.ExcelExporter;
+  const chm = window.ContractHandoverManager;
 
   const FALLBACK_SVG_LIGHT =
     "data:image/svg+xml;utf8," +
@@ -33,7 +34,12 @@
     boFilter: "",
     editingIdx: -1,
     isCreatingExternal: false,
-    editingCustomImage: ""
+    editingCustomImage: "",
+    activeDocQuote: null,
+    activeDocQuoteId: "",
+    mobileContractData: null,
+    mobileHandoverData: null,
+    mobileHoDeliveryEdited: false
   };
 
   const $ = (id) => document.getElementById(id);
@@ -792,8 +798,12 @@
         const dateStr = tpl.formatDmy(item.ngayBg || p.ngayBg || "");
         const nvkd = item.tenNvkd || p.tenNvkd || "";
         const itemCount = Array.isArray(p.items) ? p.items.length : Number(item.tongSl) || 0;
-        const delBtnHtml = state.isAdmin
-          ? `<button type="button" class="m-section-action" data-del-quote-id="${escapeHtml(item.id)}" style="height:26px; min-height:26px; padding:0 8px; font-size:11.5px; color:var(--status-warn); margin-top:5px;">Xóa</button>`
+        const adminActionsHtml = state.isAdmin
+          ? `<div style="display:flex; gap:5px; justify-content:flex-end; flex-wrap:wrap; margin-top:6px;">
+              <button type="button" class="m-section-action" data-m-contract-id="${escapeHtml(item.id)}" style="height:26px; min-height:26px; padding:0 8px; font-size:11.5px; color:var(--accent-trace-ink);">Tạo HĐ</button>
+              <button type="button" class="m-section-action" data-m-handover-id="${escapeHtml(item.id)}" style="height:26px; min-height:26px; padding:0 8px; font-size:11.5px;">BBGH</button>
+              <button type="button" class="m-section-action" data-del-quote-id="${escapeHtml(item.id)}" style="height:26px; min-height:26px; padding:0 8px; font-size:11.5px; color:var(--status-warn);">Xóa</button>
+            </div>`
           : "";
         return `
           <div class="item-row" data-load-quote-id="${escapeHtml(item.id)}" style="cursor:pointer;">
@@ -805,7 +815,7 @@
               </div>
               <div class="row-right tabular">
                 <div class="line-total-num" style="font-size:17px;">${tpl.fmtMoney(total)} ₫</div>
-                ${delBtnHtml || '<div class="row-sub">Chạm để mở</div>'}
+                ${adminActionsHtml || '<div class="row-sub">Chạm để mở</div>'}
               </div>
             </div>
           </div>`;
@@ -843,6 +853,225 @@
   function closeSheet(id) {
     const el = $(id);
     if (el) el.classList.remove("open");
+  }
+
+  function sanitizeDocFileName(str) {
+    return String(str || "TaiLieu")
+      .replace(/[\\/:*?"<>|]+/g, "_")
+      .replace(/\s+/g, "_")
+      .slice(0, 90);
+  }
+
+  function previewOrPrintLegalHtml(html, baseFileName) {
+    const win = window.open("", "_blank");
+    if (win) {
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+      try {
+        win.document.title = baseFileName;
+      } catch {
+        // ignore
+      }
+      setTimeout(() => {
+        try {
+          win.focus();
+          win.print();
+        } catch {
+          // ignore
+        }
+      }, 450);
+      return;
+    }
+    if (chm && typeof chm.printLegalDocumentPdf === "function") {
+      chm.printLegalDocumentPdf(html, baseFileName);
+    }
+  }
+
+  function openMobileContractSheet(qId) {
+    if (!chm) {
+      showToast("Chưa tải được mô-đun Hợp đồng");
+      return;
+    }
+    const chosen = (state.quotes || []).find((x) => String(x.id) === String(qId));
+    if (!chosen) return;
+    const q = JSON.parse(JSON.stringify(chosen.payload && typeof chosen.payload === "object" ? chosen.payload : chosen));
+    const resolvedId = String(chosen.id || q.id || q.soBg || "");
+
+    state.activeDocQuote = q;
+    state.activeDocQuoteId = resolvedId;
+    const d = chm.createDefaultContractData(q, resolvedId);
+    state.mobileContractData = d;
+
+    const contactText = [q.nguoiLienHe, q.telKh ? `(${q.telKh})` : ""].filter(Boolean).join(" ") || "Chưa ghi";
+    const refEl = $("mContractQuoteRef");
+    if (refEl) {
+      refEl.textContent = `BG ${q.soBg || "--"} · Người liên hệ: ${contactText}${q.diaChi ? " · ĐC BG: " + q.diaChi : ""}`;
+    }
+
+    const savedList = typeof chm.listSavedCustomerProfiles === "function" ? chm.listSavedCustomerProfiles() : [];
+    const savedWrap = $("mWrapSavedCompanies");
+    const savedSel = $("mContractSavedSelect");
+    if (savedWrap && savedSel) {
+      if (savedList.length) {
+        savedWrap.style.display = "block";
+        savedSel.innerHTML =
+          `<option value="">-- Chọn công ty đã lưu (${savedList.length}) --</option>` +
+          savedList
+            .map(
+              (p, idx) =>
+                `<option value="${idx}">${escapeHtml(p.companyName)}${p.mst ? " · MST " + escapeHtml(p.mst) : ""}</option>`
+            )
+            .join("");
+        savedSel._profiles = savedList;
+      } else {
+        savedWrap.style.display = "none";
+        savedSel.innerHTML = "";
+        savedSel._profiles = [];
+      }
+    }
+
+    $("mCtCompanyKey").value = d.companyKey || "maingocanh";
+    $("mCtBuyerName").value = d.buyerName || "";
+    $("mCtBuyerMst").value = d.buyerMst || "";
+    $("mCtBuyerPhone").value = d.buyerPhone || "";
+    $("mCtBuyerAddr").value = d.buyerAddress || "";
+    $("mCtBuyerRep").value = d.buyerRep || "";
+    $("mCtBuyerPos").value = d.buyerPosition || "Giám Đốc";
+    $("mCtBuyerBank").value = d.buyerBank || "";
+
+    let payKey = "50-50";
+    if (d.paymentMode === "100-after") payKey = "100-after";
+    else if (d.paymentMode === "100-before") payKey = "100-before";
+    else if (Number(d.pct1) === 30) payKey = "30-70";
+    else if (Number(d.pct1) === 70) payKey = "70-30";
+    $("mCtPayPreset").value = payKey;
+
+    openSheet("mContractSheetBackdrop");
+    setTimeout(() => {
+      if (!$("mCtBuyerMst").value) $("mCtBuyerMst").focus();
+      else if (!$("mCtBuyerRep").value) $("mCtBuyerRep").focus();
+    }, 150);
+  }
+
+  function collectMobileContractForm() {
+    const d = state.mobileContractData;
+    const q = state.activeDocQuote;
+    if (!d || !q || !chm) return null;
+
+    const companyName = ($("mCtBuyerName").value || "").trim();
+    const mst = ($("mCtBuyerMst").value || "").trim();
+    const addr = ($("mCtBuyerAddr").value || "").trim();
+    const rep = ($("mCtBuyerRep").value || "").trim();
+
+    if (!companyName) {
+      showToast("Vui lòng nhập Tên công ty ĐKKD");
+      $("mCtBuyerName").focus();
+      return null;
+    }
+    if (!mst) {
+      showToast("Vui lòng nhập Mã số thuế công ty");
+      $("mCtBuyerMst").focus();
+      return null;
+    }
+    if (!addr) {
+      showToast("Vui lòng nhập Địa chỉ trụ sở ĐKKD");
+      $("mCtBuyerAddr").focus();
+      return null;
+    }
+    if (!rep) {
+      showToast("Vui lòng nhập Người đại diện pháp luật");
+      $("mCtBuyerRep").focus();
+      return null;
+    }
+
+    d.buyerName = companyName;
+    d.buyerMst = mst;
+    d.buyerPhone = ($("mCtBuyerPhone").value || "").trim();
+    d.buyerAddress = addr;
+    d.buyerRep = rep;
+    d.buyerPosition = ($("mCtBuyerPos").value || "").trim() || "Giám Đốc";
+    d.buyerBank = ($("mCtBuyerBank").value || "").trim();
+
+    const payVal = $("mCtPayPreset").value;
+    if (payVal === "100-after") {
+      d.paymentMode = "100-after";
+      d.pct1 = 100;
+    } else if (payVal === "100-before") {
+      d.paymentMode = "100-before";
+      d.pct1 = 100;
+    } else if (payVal === "30-70") {
+      d.paymentMode = "split";
+      d.pct1 = 30;
+    } else if (payVal === "70-30") {
+      d.paymentMode = "split";
+      d.pct1 = 70;
+    } else {
+      d.paymentMode = "split";
+      d.pct1 = 50;
+    }
+
+    chm.applyCompanyOption(d, q, $("mCtCompanyKey").value || "maingocanh");
+
+    const profilePayload = {
+      companyName: d.buyerName,
+      mst: d.buyerMst,
+      address: d.buyerAddress,
+      phone: d.buyerPhone,
+      bank: d.buyerBank,
+      rep: d.buyerRep,
+      position: d.buyerPosition
+    };
+    chm.saveCustomerProfile(d.buyerName, profilePayload);
+    if (q.tenKhachHang && q.tenKhachHang !== d.buyerName) {
+      chm.saveCustomerProfile(q.tenKhachHang, profilePayload);
+    }
+    chm.saveContractDraftForQuote(state.activeDocQuoteId, d);
+    return d;
+  }
+
+  function openMobileHandoverSheet(qId) {
+    if (!chm) {
+      showToast("Chưa tải được mô-đun BBGH");
+      return;
+    }
+    const chosen = (state.quotes || []).find((x) => String(x.id) === String(qId));
+    if (!chosen) return;
+    const q = JSON.parse(JSON.stringify(chosen.payload && typeof chosen.payload === "object" ? chosen.payload : chosen));
+    const resolvedId = String(chosen.id || q.id || q.soBg || "");
+
+    state.activeDocQuote = q;
+    state.activeDocQuoteId = resolvedId;
+    const ho = chm.createFreshHandoverData(q, resolvedId);
+    state.mobileHandoverData = ho;
+    state.mobileHoDeliveryEdited = Boolean(
+      ho.deliveryAddress && ho.buyerAddress && ho.deliveryAddress.trim() !== ho.buyerAddress.trim()
+    );
+
+    $("mHoCompanyKey").value = ho.companyKey || "maingocanh";
+    $("mHoDate").value = ho.handoverDate || isoToday();
+    $("mHoBuyerName").value = ho.buyerName || "";
+    $("mHoBuyerMst").value = ho.buyerMst || "";
+    $("mHoBuyerAddr").value = ho.buyerAddress || "";
+    $("mHoDeliveryAddr").value = ho.deliveryAddress || ho.buyerAddress || "";
+    $("mHoReceiver").value = ho.receiverPerson || "";
+    $("mHoReceiverPhone").value = ho.receiverPhone || "";
+
+    openSheet("mHandoverSheetBackdrop");
+  }
+
+  function collectMobileHandoverForm() {
+    const ho = state.mobileHandoverData;
+    if (!ho || !chm) return null;
+    chm.applyHandoverCompanyOption(ho, $("mHoCompanyKey").value || "maingocanh");
+    ho.handoverDate = $("mHoDate").value || isoToday();
+    ho.buyerName = ($("mHoBuyerName").value || "").trim();
+    ho.buyerMst = ($("mHoBuyerMst").value || "").trim();
+    ho.buyerAddress = ($("mHoBuyerAddr").value || "").trim();
+    ho.deliveryAddress = ($("mHoDeliveryAddr").value || "").trim() || ho.buyerAddress;
+    ho.receiverPerson = ($("mHoReceiver").value || "").trim();
+    ho.receiverPhone = ($("mHoReceiverPhone").value || "").trim();
+    return ho;
   }
 
   async function autoSaveBeforeExport() {
@@ -1009,6 +1238,20 @@
       if (e.target.closest("[data-goto-catalog]")) {
         switchTab("catalog");
         setTimeout(() => $("mCatalogSearch").focus(), 120);
+        return;
+      }
+
+      const mContractBtn = e.target.closest("[data-m-contract-id]");
+      if (mContractBtn) {
+        e.stopPropagation();
+        openMobileContractSheet(mContractBtn.getAttribute("data-m-contract-id"));
+        return;
+      }
+
+      const mHandoverBtn = e.target.closest("[data-m-handover-id]");
+      if (mHandoverBtn) {
+        e.stopPropagation();
+        openMobileHandoverSheet(mHandoverBtn.getAttribute("data-m-handover-id"));
         return;
       }
 
@@ -1375,6 +1618,107 @@
         showToast("Không thể truy cập clipboard");
       }
     });
+
+    // Mobile Contract (Form thông tin pháp lý Công ty Bên A) & BBGH events
+    const savedSelect = $("mContractSavedSelect");
+    if (savedSelect) {
+      savedSelect.addEventListener("change", () => {
+        const list = savedSelect._profiles || [];
+        const p = list[Number(savedSelect.value)];
+        if (!p) return;
+        $("mCtBuyerName").value = p.companyName || "";
+        $("mCtBuyerMst").value = p.mst || "";
+        $("mCtBuyerPhone").value = p.phone || "";
+        $("mCtBuyerAddr").value = p.address || "";
+        $("mCtBuyerRep").value = p.rep || "";
+        $("mCtBuyerPos").value = p.position || "Giám Đốc";
+        $("mCtBuyerBank").value = p.bank || "";
+        showToast(`Đã điền pháp lý: ${p.companyName}`);
+      });
+    }
+
+    const btnMCopyAddr = $("btnMCopyQuoteAddr");
+    if (btnMCopyAddr) {
+      btnMCopyAddr.addEventListener("click", () => {
+        const q = state.activeDocQuote;
+        if (q && q.diaChi) {
+          $("mCtBuyerAddr").value = q.diaChi;
+          showToast("Đã lấy địa chỉ từ báo giá");
+        } else {
+          showToast("Báo giá này chưa ghi địa chỉ");
+        }
+      });
+    }
+
+    const btnMCtWord = $("btnMCtWord");
+    if (btnMCtWord) {
+      btnMCtWord.addEventListener("click", () => {
+        const d = collectMobileContractForm();
+        if (!d) return;
+        const html = chm.buildContractHTML(d, state.activeDocQuote);
+        const fname = sanitizeDocFileName(`HopDong_${d.contractNo || state.activeDocQuote.soBg}_${d.buyerName}`);
+        chm.downloadWordDoc(html, fname);
+        showToast(`Đã tải ${fname}.doc`);
+      });
+    }
+
+    const btnMCtPdf = $("btnMCtPdf");
+    if (btnMCtPdf) {
+      btnMCtPdf.addEventListener("click", () => {
+        const d = collectMobileContractForm();
+        if (!d) return;
+        const html = chm.buildContractHTML(d, state.activeDocQuote);
+        const fname = sanitizeDocFileName(`HopDong_${d.contractNo || state.activeDocQuote.soBg}_${d.buyerName}`);
+        previewOrPrintLegalHtml(html, fname);
+      });
+    }
+
+    const mHoBuyerAddr = $("mHoBuyerAddr");
+    const mHoDeliveryAddr = $("mHoDeliveryAddr");
+    if (mHoBuyerAddr && mHoDeliveryAddr) {
+      mHoBuyerAddr.addEventListener("input", () => {
+        if (!state.mobileHoDeliveryEdited) {
+          mHoDeliveryAddr.value = mHoBuyerAddr.value;
+        }
+      });
+      mHoDeliveryAddr.addEventListener("input", () => {
+        state.mobileHoDeliveryEdited = mHoDeliveryAddr.value.trim() !== mHoBuyerAddr.value.trim();
+      });
+    }
+
+    const btnMHoExcel = $("btnMHoExcel");
+    if (btnMHoExcel) {
+      btnMHoExcel.addEventListener("click", async () => {
+        const ho = collectMobileHandoverForm();
+        if (!ho) return;
+        const fname = sanitizeDocFileName(`BBGH_${(state.activeDocQuote && state.activeDocQuote.soBg) || ""}_${ho.buyerName}`);
+        await chm.downloadHandoverExcel(ho, fname);
+        showToast(`Đã tải ${fname}.xlsx`);
+      });
+    }
+
+    const btnMHoWord = $("btnMHoWord");
+    if (btnMHoWord) {
+      btnMHoWord.addEventListener("click", () => {
+        const ho = collectMobileHandoverForm();
+        if (!ho) return;
+        const html = chm.buildHandoverHTML(ho);
+        const fname = sanitizeDocFileName(`BBGH_${(state.activeDocQuote && state.activeDocQuote.soBg) || ""}_${ho.buyerName}`);
+        chm.downloadWordDoc(html, fname);
+        showToast(`Đã tải ${fname}.doc`);
+      });
+    }
+
+    const btnMHoPdf = $("btnMHoPdf");
+    if (btnMHoPdf) {
+      btnMHoPdf.addEventListener("click", () => {
+        const ho = collectMobileHandoverForm();
+        if (!ho) return;
+        const html = chm.buildHandoverHTML(ho);
+        const fname = sanitizeDocFileName(`BBGH_${(state.activeDocQuote && state.activeDocQuote.soBg) || ""}_${ho.buyerName}`);
+        previewOrPrintLegalHtml(html, fname);
+      });
+    }
   }
 
   async function init() {

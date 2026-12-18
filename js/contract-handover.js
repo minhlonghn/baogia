@@ -143,12 +143,36 @@
   }
 
   function saveCustomerProfile(customerName, data) {
-    const key = normalizeCustomerKey(customerName);
-    if (!key) return;
     const storageKey = cfg.STORAGE_KEYS.CUSTOMER_PROFILES_LOCAL || "ml_customer_profiles_v1";
-    const map = readJsonStorage(storageKey, {});
-    map[key] = Object.assign({}, map[key] || {}, data, { updatedAt: new Date().toISOString() });
+    const map = readJsonStorage(storageKey, {}) || {};
+    const nowIso = new Date().toISOString();
+    const record = Object.assign({}, data, {
+      companyName: String((data && data.companyName) || customerName || "").trim(),
+      updatedAt: nowIso
+    });
+    const k1 = normalizeCustomerKey(customerName);
+    const k2 = normalizeCustomerKey(record.companyName);
+    if (k1) map[k1] = Object.assign({}, map[k1] || {}, record);
+    if (k2) map[k2] = Object.assign({}, map[k2] || {}, record);
     writeJsonStorage(storageKey, map);
+  }
+
+  function listSavedCustomerProfiles() {
+    const storageKey = cfg.STORAGE_KEYS.CUSTOMER_PROFILES_LOCAL || "ml_customer_profiles_v1";
+    const map = readJsonStorage(storageKey, {}) || {};
+    const seen = new Set();
+    const list = [];
+    Object.values(map).forEach((entry) => {
+      if (!entry || typeof entry !== "object") return;
+      const name = String(entry.companyName || "").trim();
+      const mst = String(entry.mst || "").trim();
+      const dedupeKey = normalizeCustomerKey(name) + "|" + mst;
+      if (!name || seen.has(dedupeKey)) return;
+      seen.add(dedupeKey);
+      list.push(entry);
+    });
+    list.sort((a, b) => String(b.updatedAt || "").localeCompare(String(a.updatedAt || "")));
+    return list;
   }
 
   function loadContractDraftForQuote(quoteId) {
@@ -790,6 +814,11 @@
           <td style="width: 115px;">Địa chỉ</td>
           <td>: ${escapeHtml(data.buyerAddress)}</td>
         </tr>
+        ${
+          data.buyerPhone
+            ? `<tr><td>Điện thoại</td><td>: ${escapeHtml(data.buyerPhone)}</td></tr>`
+            : ""
+        }
         <tr>
           <td>Mã số thuế</td>
           <td>: ${escapeHtml(data.buyerMst || "................................................")}</td>
@@ -1086,6 +1115,11 @@
         <td>Địa chỉ</td>
         <td>: ${escapeHtml(data.buyerAddress)}</td>
       </tr>
+      ${
+        data.buyerPhone
+          ? `<tr><td>Điện thoại</td><td>: ${escapeHtml(data.buyerPhone)}</td></tr>`
+          : ""
+      }
       <tr>
         <td>Mã số thuế</td>
         <td>: ${escapeHtml(data.buyerMst || "................................................")}</td>
@@ -2055,14 +2089,12 @@ ${bodyInner}
       signDate,
       signLocation: (savedDraft && savedDraft.signLocation) || "Hà Nội",
 
-      buyerName: (savedDraft && savedDraft.buyerName) || quote.tenKhachHang || "",
-      buyerAddress: (savedDraft && savedDraft.buyerAddress) || quote.diaChi || "",
+      buyerName: (savedDraft && savedDraft.buyerName) || custMem.companyName || quote.tenKhachHang || "",
+      buyerAddress: (savedDraft && savedDraft.buyerAddress) || custMem.address || "",
+      buyerPhone: (savedDraft && savedDraft.buyerPhone) || custMem.phone || "",
       buyerMst: (savedDraft && savedDraft.buyerMst) || custMem.mst || "",
       buyerBank: (savedDraft && savedDraft.buyerBank) || custMem.bank || "",
-      buyerRep:
-        (savedDraft && savedDraft.buyerRep) ||
-        custMem.rep ||
-        (quote.nguoiLienHe ? `Ông/Bà ${quote.nguoiLienHe}` : ""),
+      buyerRep: (savedDraft && savedDraft.buyerRep) || custMem.rep || "",
       buyerPosition: (savedDraft && savedDraft.buyerPosition) || custMem.position || "Giám Đốc",
 
       sellerName: (savedDraft && savedDraft.sellerName) || profile.companyName,
@@ -2152,6 +2184,7 @@ ${bodyInner}
 
     $("fContractBuyerName").value = d.buyerName || "";
     $("fContractBuyerMst").value = d.buyerMst || "";
+    if ($("fContractBuyerPhone")) $("fContractBuyerPhone").value = d.buyerPhone || "";
     $("fContractBuyerAddress").value = d.buyerAddress || "";
     $("fContractBuyerRep").value = d.buyerRep || "";
     $("fContractBuyerPos").value = d.buyerPosition || "";
@@ -2203,6 +2236,7 @@ ${bodyInner}
 
     d.buyerName = $("fContractBuyerName").value.trim();
     d.buyerMst = $("fContractBuyerMst").value.trim();
+    if ($("fContractBuyerPhone")) d.buyerPhone = $("fContractBuyerPhone").value.trim();
     d.buyerAddress = $("fContractBuyerAddress").value.trim();
     d.buyerRep = $("fContractBuyerRep").value.trim();
     d.buyerPosition = $("fContractBuyerPos").value.trim();
@@ -2232,17 +2266,25 @@ ${bodyInner}
 
   function persistContractDraftAndCustomer() {
     const d = modalState.contractData;
+    const q = modalState.contractQuote;
     if (!d) return;
     if (modalState.contractQuoteId) {
       saveContractDraftForQuote(modalState.contractQuoteId, d);
     }
+    const profilePayload = {
+      companyName: d.buyerName,
+      mst: d.buyerMst,
+      address: d.buyerAddress,
+      phone: d.buyerPhone || "",
+      bank: d.buyerBank,
+      rep: d.buyerRep,
+      position: d.buyerPosition
+    };
     if (d.buyerName) {
-      saveCustomerProfile(d.buyerName, {
-        mst: d.buyerMst,
-        bank: d.buyerBank,
-        rep: d.buyerRep,
-        position: d.buyerPosition
-      });
+      saveCustomerProfile(d.buyerName, profilePayload);
+    }
+    if (q && q.tenKhachHang && q.tenKhachHang !== d.buyerName) {
+      saveCustomerProfile(q.tenKhachHang, profilePayload);
     }
   }
 
@@ -2273,6 +2315,71 @@ ${bodyInner}
     return `${dp.dd}${dp.mm}${dp.yyyy}_HOP_DONG_${compShort}_${custSlug || "KH"}`;
   }
 
+  function openCompanyIntakePopup() {
+    const d = modalState.contractData;
+    const q = modalState.contractQuote;
+    const intakeModal = $("companyIntakeModal");
+    if (!d || !q || !intakeModal) {
+      fillContractModalForm();
+      refreshContractPreview(true);
+      if ($("contractModal")) $("contractModal").classList.add("open");
+      return;
+    }
+
+    const refParts = [
+      q.soBg ? `BG ${q.soBg}` : "",
+      q.nguoiLienHe ? `Người liên hệ: ${q.nguoiLienHe}` : "",
+      q.telKh ? `SĐT: ${q.telKh}` : "",
+      q.diaChi ? `ĐC trên BG: ${q.diaChi}` : ""
+    ].filter(Boolean);
+    if ($("companyIntakeQuoteRef")) {
+      $("companyIntakeQuoteRef").textContent = refParts.length
+        ? `Thông tin liên hệ trên báo giá (${refParts.join(" • ")}) — hãy điền thông tin pháp nhân công ty bên dưới:`
+        : "Điền thông tin pháp nhân Công ty Bên A (MST, Địa chỉ ĐKKD, Người đại diện ký hợp đồng):";
+    }
+
+    const savedProfiles = listSavedCustomerProfiles();
+    const wrapSel = $("wrapIntakeSavedSelect");
+    const sel = $("fIntakeSavedSelect");
+    if (wrapSel && sel) {
+      if (savedProfiles.length > 0) {
+        wrapSel.style.display = "";
+        sel.innerHTML =
+          `<option value="">-- Chọn công ty đã lưu (${savedProfiles.length}) hoặc nhập mới bên dưới --</option>` +
+          savedProfiles
+            .map((p, idx) => {
+              const lbl = p.mst ? `${p.companyName} (MST: ${p.mst})` : p.companyName;
+              return `<option value="${idx}">${escapeHtml(lbl)}</option>`;
+            })
+            .join("");
+        sel.value = "";
+      } else {
+        wrapSel.style.display = "none";
+      }
+    }
+
+    $("fIntakeCompanyName").value = d.buyerName || "";
+    $("fIntakeMst").value = d.buyerMst || "";
+    $("fIntakePhone").value = d.buyerPhone || "";
+    $("fIntakeAddress").value = d.buyerAddress || "";
+    $("fIntakeRep").value = d.buyerRep || "";
+    $("fIntakePos").value = d.buyerPosition || "Giám Đốc";
+    $("fIntakeBank").value = d.buyerBank || "";
+
+    const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
+    if (copyAddrBtn) {
+      copyAddrBtn.style.display = q.diaChi ? "inline-flex" : "none";
+    }
+
+    intakeModal.classList.add("open");
+    setTimeout(() => {
+      if (!$("fIntakeCompanyName").value.trim()) $("fIntakeCompanyName").focus();
+      else if (!$("fIntakeMst").value.trim()) $("fIntakeMst").focus();
+      else if (!$("fIntakeAddress").value.trim()) $("fIntakeAddress").focus();
+      else if (!$("fIntakeRep").value.trim()) $("fIntakeRep").focus();
+    }, 80);
+  }
+
   function openContractModal(quoteRecord) {
     if (!ensureAdminAccess()) return;
     const q = JSON.parse(JSON.stringify((quoteRecord && quoteRecord.payload) || quoteRecord || {}));
@@ -2286,9 +2393,7 @@ ${bodyInner}
     modalState.contractNoManuallyEdited = Boolean(loadContractDraftForQuote(qId));
     modalState.contractData = createDefaultContractData(q, qId);
 
-    fillContractModalForm();
-    refreshContractPreview(true);
-    $("contractModal").classList.add("open");
+    openCompanyIntakePopup();
   }
 
   // ---------------- HANDOVER (BBBG) MODAL ----------------
@@ -2358,7 +2463,7 @@ ${bodyInner}
     const nextBatchNum = existingBatches.length + 1;
     const batchLabel = deliveryMode === "batch" ? `Giao hàng đợt ${nextBatchNum}` : "";
 
-    const resolvedCompanyAddr = (savedContract && savedContract.buyerAddress) || quote.diaChi || "";
+    const resolvedCompanyAddr = (savedContract && savedContract.buyerAddress) || custMem.address || quote.diaChi || "";
 
     return {
       companyKey,
@@ -2369,7 +2474,7 @@ ${bodyInner}
       showPrice: Boolean(profile.defaultHandoverShowPrice),
       vatPercent: Number(quote.vatPercent != null ? quote.vatPercent : 8),
 
-      buyerName: (savedContract && savedContract.buyerName) || quote.tenKhachHang || "",
+      buyerName: (savedContract && savedContract.buyerName) || custMem.companyName || quote.tenKhachHang || "",
       buyerAddress: resolvedCompanyAddr,
       deliveryAddress: resolvedCompanyAddr,
       buyerMst: (savedContract && savedContract.buyerMst) || custMem.mst || "",
@@ -2741,6 +2846,78 @@ ${bodyInner}
   // =========================================================================
 
   function bindContractAndHandoverEvents() {
+    const intakeModal = $("companyIntakeModal");
+    if (intakeModal) {
+      intakeModal.addEventListener("click", (e) => {
+        if (e.target === intakeModal) intakeModal.classList.remove("open");
+      });
+
+      const savedSel = $("fIntakeSavedSelect");
+      if (savedSel) {
+        savedSel.addEventListener("change", () => {
+          const profiles = listSavedCustomerProfiles();
+          const chosen = profiles[Number(savedSel.value)];
+          if (!chosen) return;
+          $("fIntakeCompanyName").value = chosen.companyName || "";
+          $("fIntakeMst").value = chosen.mst || "";
+          $("fIntakePhone").value = chosen.phone || "";
+          $("fIntakeAddress").value = chosen.address || "";
+          $("fIntakeRep").value = chosen.rep || "";
+          $("fIntakePos").value = chosen.position || "Giám Đốc";
+          $("fIntakeBank").value = chosen.bank || "";
+        });
+      }
+
+      const copyAddrBtn = $("btnCopyQuoteAddrToIntake");
+      if (copyAddrBtn) {
+        copyAddrBtn.addEventListener("click", () => {
+          const q = modalState.contractQuote;
+          if (q && q.diaChi) {
+            $("fIntakeAddress").value = q.diaChi;
+            $("fIntakeAddress").focus();
+          }
+        });
+      }
+
+      const reopenBtn = $("btnReopenCompanyIntake");
+      if (reopenBtn) {
+        reopenBtn.addEventListener("click", () => {
+          readContractModalForm();
+          if ($("contractModal")) $("contractModal").classList.remove("open");
+          openCompanyIntakePopup();
+        });
+      }
+
+      $("companyIntakeForm").addEventListener("submit", (e) => {
+        e.preventDefault();
+        const d = modalState.contractData;
+        if (!d) return;
+        const nextName = $("fIntakeCompanyName").value.trim();
+        if (!nextName) {
+          showToast("Vui lòng nhập Tên công ty / pháp nhân Bên A", "error");
+          $("fIntakeCompanyName").focus();
+          return;
+        }
+        d.buyerName = nextName;
+        d.buyerMst = $("fIntakeMst").value.trim();
+        d.buyerPhone = $("fIntakePhone").value.trim();
+        d.buyerAddress = $("fIntakeAddress").value.trim();
+        d.buyerRep = $("fIntakeRep").value.trim();
+        d.buyerPosition = $("fIntakePos").value.trim() || "Giám Đốc";
+        d.buyerBank = $("fIntakeBank").value.trim();
+
+        if (!modalState.contractNoManuallyEdited) {
+          d.contractNo = generateContractNo(d.companyKey, d.signDate, d.buyerName);
+        }
+
+        persistContractDraftAndCustomer();
+        intakeModal.classList.remove("open");
+        fillContractModalForm();
+        refreshContractPreview(true);
+        if ($("contractModal")) $("contractModal").classList.add("open");
+      });
+    }
+
     const contractModal = $("contractModal");
     if (contractModal) {
       $("contractCompanySwitch").addEventListener("click", (e) => {
@@ -3111,6 +3288,39 @@ ${bodyInner}
     openHandoverModal,
     getQuoteHandoverSummary,
     buildContractHTML,
-    buildHandoverHTML
+    buildHandoverHTML,
+    createDefaultContractData,
+    createFreshHandoverData,
+    applyCompanyOption: (contractData, quote, companyKey) => {
+      const profile = getCompanyProfile(companyKey);
+      contractData.companyKey = profile.key;
+      contractData.sellerName = profile.companyName;
+      contractData.sellerAddress = profile.address;
+      contractData.sellerPhone = profile.phone;
+      contractData.sellerMst = profile.mst;
+      contractData.sellerRep = profile.representative;
+      contractData.sellerPosition = profile.position;
+      contractData.sellerBankAccountName = profile.bankAccountName;
+      contractData.sellerBankNo = profile.bankAccountNo;
+      contractData.sellerBankName = profile.bankName;
+      contractData.contractNo = generateContractNo(profile.key, contractData.signDate, contractData.buyerName || (quote && quote.tenKhachHang) || "");
+      return contractData;
+    },
+    applyHandoverCompanyOption: (hoData, companyKey) => {
+      const profile = getCompanyProfile(companyKey);
+      hoData.companyKey = profile.key;
+      hoData.sellerName = profile.companyName;
+      hoData.sellerAddress = profile.handoverAddress || profile.address;
+      hoData.sellerMst = profile.mst;
+      hoData.showPrice = Boolean(profile.defaultHandoverShowPrice);
+      return hoData;
+    },
+    saveCustomerProfile,
+    loadSavedCustomerProfile,
+    listSavedCustomerProfiles,
+    saveContractDraftForQuote,
+    downloadWordDoc,
+    downloadHandoverExcel,
+    printLegalDocumentPdf
   };
 })();

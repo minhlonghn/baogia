@@ -771,6 +771,76 @@
     </div>
   </div>
 
+  <!-- MODAL STEP 1: COMPANY LEGAL INFO INTAKE BEFORE CONTRACT -->
+  <div id="companyIntakeModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="companyIntakeTitle">
+    <div class="modal" style="max-width: 620px;">
+      <div class="modal-header">
+        <div>
+          <h2 id="companyIntakeTitle">Thông tin pháp lý Công ty khách hàng (Bên A)</h2>
+          <p id="companyIntakeQuoteRef" class="stock-modal-sub" style="margin-top:3px;">Thông tin trên báo giá là người liên hệ — vui lòng điền thông tin pháp nhân ký hợp đồng.</p>
+        </div>
+        <button type="button" class="btn-close-modal" data-close-modal="companyIntakeModal" aria-label="Đóng">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <form id="companyIntakeForm" class="modal-form">
+        <div id="wrapIntakeSavedSelect" class="field" style="display:none;">
+          <label for="fIntakeSavedSelect">Chọn nhanh hồ sơ công ty đã lưu trước đây</label>
+          <select id="fIntakeSavedSelect" class="select"></select>
+        </div>
+
+        <div class="doc-fields-grid cols-2">
+          <div class="field span-2">
+            <label for="fIntakeCompanyName">Tên công ty / pháp nhân đầy đủ (trên ĐKKD) <span class="req-mark">*</span></label>
+            <input type="text" id="fIntakeCompanyName" class="input" required placeholder="VD: CÔNG TY CỔ PHẦN THƯƠNG MẠI ...">
+          </div>
+
+          <div class="field">
+            <label for="fIntakeMst">Mã số thuế (MST) <span class="req-mark">*</span></label>
+            <input type="text" id="fIntakeMst" class="input input-tabular" placeholder="VD: 010xxxxxxx">
+          </div>
+
+          <div class="field">
+            <label for="fIntakePhone">Điện thoại công ty (nếu có)</label>
+            <input type="text" id="fIntakePhone" class="input input-tabular" placeholder="SĐT cố định / văn phòng công ty">
+          </div>
+
+          <div class="field span-2">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:4px;">
+              <label for="fIntakeAddress" style="margin:0;">Địa chỉ trụ sở đăng ký kinh doanh <span class="req-mark">*</span></label>
+              <button type="button" id="btnCopyQuoteAddrToIntake" class="btn btn-secondary btn-sm" style="padding:2px 8px; font-size:11.5px;">Lấy từ ĐC trên báo giá</button>
+            </div>
+            <input type="text" id="fIntakeAddress" class="input" placeholder="Nhập địa chỉ pháp lý trên ĐKKD / hóa đơn VAT">
+          </div>
+
+          <div class="field">
+            <label for="fIntakeRep">Người đại diện pháp luật <span class="req-mark">*</span></label>
+            <input type="text" id="fIntakeRep" class="input" placeholder="VD: Ông Nguyễn Văn A">
+          </div>
+
+          <div class="field">
+            <label for="fIntakePos">Chức vụ người đại diện</label>
+            <input type="text" id="fIntakePos" class="input" placeholder="VD: Giám Đốc / Tổng Giám Đốc" value="Giám Đốc">
+          </div>
+
+          <div class="field span-2">
+            <label for="fIntakeBank">Số tài khoản &amp; Ngân hàng Bên A (tùy chọn)</label>
+            <input type="text" id="fIntakeBank" class="input" placeholder="VD: 1903xxxx tại Ngân hàng Techcombank - CN Hà Nội">
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-secondary" data-close-modal="companyIntakeModal">Hủy</button>
+          <button type="submit" id="btnConfirmCompanyIntake" class="btn btn-primary">Xác nhận &amp; Mở Hợp đồng &rarr;</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- MODAL: CREATE CONTRACT (HỢP ĐỒNG MUA BÁN / KINH TẾ THEO MẪU TỪNG CÔNG TY) -->
   <div id="contractModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="contractModalTitle">
     <div class="modal modal-doc-xxl">
@@ -825,7 +895,10 @@
           </div>
 
           <div class="doc-group-box">
-            <h3 class="doc-group-title">Bên Mua (Bên A – Khách hàng)</h3>
+            <div class="doc-group-head-row">
+              <h3 class="doc-group-title">Bên Mua (Bên A – Pháp nhân ký Hợp đồng)</h3>
+              <button type="button" id="btnReopenCompanyIntake" class="btn btn-secondary btn-sm">Form điền nhanh TT Công ty</button>
+            </div>
             <div class="doc-fields-grid cols-2">
               <div class="field span-2">
                 <label for="fContractBuyerName">Tên công ty / đơn vị Bên A</label>
@@ -836,8 +909,8 @@
                 <input type="text" id="fContractBuyerMst" class="input input-tabular" placeholder="Nhập MST khách hàng (tự ghi nhớ)">
               </div>
               <div class="field">
-                <label for="fContractBuyerBank">Số tài khoản Bên A (tùy chọn)</label>
-                <input type="text" id="fContractBuyerBank" class="input" placeholder="STK &amp; Ngân hàng Bên A (nếu có)">
+                <label for="fContractBuyerPhone">Điện thoại công ty Bên A (tùy chọn)</label>
+                <input type="text" id="fContractBuyerPhone" class="input input-tabular" placeholder="SĐT công ty Bên A (nếu có)">
               </div>
               <div class="field span-2">
                 <label for="fContractBuyerAddress">Địa chỉ trụ sở Bên A</label>
@@ -850,6 +923,10 @@
               <div class="field">
                 <label for="fContractBuyerPos">Chức vụ</label>
                 <input type="text" id="fContractBuyerPos" class="input" placeholder="VD: Giám Đốc / Tổng Giám Đốc">
+              </div>
+              <div class="field span-2">
+                <label for="fContractBuyerBank">Số tài khoản &amp; Ngân hàng Bên A (tùy chọn)</label>
+                <input id="fContractBuyerBank" type="text" class="input" placeholder="STK &amp; Ngân hàng Bên A (nếu có)">
               </div>
             </div>
           </div>
@@ -1210,7 +1287,7 @@
   <script src="./js/quotation-template.js?v=20261217b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/contract-handover.js?v=20261218g"></script>
+  <script src="./js/contract-handover.js?v=20261218h"></script>
   <script src="./js/app.js?v=20261217f"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
