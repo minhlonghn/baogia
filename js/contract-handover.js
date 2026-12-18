@@ -1399,7 +1399,7 @@
 
     <div style="margin-bottom: 10px;">
       <p><b>BÊN NHẬN HÀNG : ${escapeHtml(data.buyerName)}</b></p>
-      <p>Địa chỉ: ${escapeHtml(data.buyerAddress)}</p>
+      <p>Địa chỉ: ${escapeHtml(data.buyerAddress || data.deliveryAddress)}</p>
       <p>Mã số thuế: ${escapeHtml(data.buyerMst || "")}</p>
       <p>SĐT người nhận hàng : <b>${escapeHtml(receiverContact || "................................................")}</b></p>
     </div>
@@ -1846,7 +1846,7 @@ ${bodyInner}
     rowIdx++;
 
     addFullLine(`${isQrc ? "BÊN A" : "BÊN NHẬN HÀNG"} : ${data.buyerName}`, fontBold);
-    addFullLine(`Địa chỉ: ${data.deliveryAddress || data.buyerAddress}`);
+    addFullLine(`Địa chỉ: ${isQrc ? (data.deliveryAddress || data.buyerAddress) : (data.buyerAddress || data.deliveryAddress)}`);
     if (data.buyerMst) addFullLine(`Mã số thuế: ${data.buyerMst}`);
     addFullLine(`Người nhận hàng: ${receiverContact || "................................"} (${data.receiverPosition || "Nhân viên"})`);
     rowIdx++;
@@ -2003,6 +2003,7 @@ ${bodyInner}
     handoverData: null,
     editingBatchId: null,
     hoPriceManuallyToggled: false,
+    hoDeliveryManuallyEdited: false,
     handoverPreviewTimer: null
   };
 
@@ -2357,6 +2358,8 @@ ${bodyInner}
     const nextBatchNum = existingBatches.length + 1;
     const batchLabel = deliveryMode === "batch" ? `Giao hàng đợt ${nextBatchNum}` : "";
 
+    const resolvedCompanyAddr = (savedContract && savedContract.buyerAddress) || quote.diaChi || "";
+
     return {
       companyKey,
       deliveryMode,
@@ -2367,8 +2370,8 @@ ${bodyInner}
       vatPercent: Number(quote.vatPercent != null ? quote.vatPercent : 8),
 
       buyerName: (savedContract && savedContract.buyerName) || quote.tenKhachHang || "",
-      buyerAddress: (savedContract && savedContract.buyerAddress) || quote.diaChi || "",
-      deliveryAddress: quote.diaDiemGiaoHang || quote.diaChi || "",
+      buyerAddress: resolvedCompanyAddr,
+      deliveryAddress: resolvedCompanyAddr,
       buyerMst: (savedContract && savedContract.buyerMst) || custMem.mst || "",
       receiverPerson: quote.nguoiLienHe || "",
       receiverPhone: quote.telKh || "",
@@ -2413,6 +2416,9 @@ ${bodyInner}
     modalState.handoverData = Object.assign({}, batch, {
       items: baseItems
     });
+    modalState.hoDeliveryManuallyEdited = Boolean(
+      batch.deliveryAddress && batch.buyerAddress && batch.deliveryAddress !== batch.buyerAddress
+    );
   }
 
   function applyCompanyToHandoverData(nextKey) {
@@ -2572,7 +2578,8 @@ ${bodyInner}
 
     $("fHoBuyerName").value = d.buyerName || "";
     $("fHoBuyerMst").value = d.buyerMst || "";
-    $("fHoDeliveryAddress").value = d.deliveryAddress || "";
+    if ($("fHoBuyerAddress")) $("fHoBuyerAddress").value = d.buyerAddress || "";
+    $("fHoDeliveryAddress").value = d.deliveryAddress || d.buyerAddress || "";
     $("fHoReceiverPerson").value = d.receiverPerson || "";
     $("fHoReceiverPhone").value = d.receiverPhone || "";
     $("fHoReceiverPos").value = d.receiverPosition || "";
@@ -2608,8 +2615,10 @@ ${bodyInner}
 
     d.buyerName = $("fHoBuyerName").value.trim();
     d.buyerMst = $("fHoBuyerMst").value.trim();
+    if ($("fHoBuyerAddress")) {
+      d.buyerAddress = $("fHoBuyerAddress").value.trim();
+    }
     d.deliveryAddress = $("fHoDeliveryAddress").value.trim();
-    d.buyerAddress = d.deliveryAddress || d.buyerAddress;
     d.receiverPerson = $("fHoReceiverPerson").value.trim();
     d.receiverPhone = $("fHoReceiverPhone").value.trim();
     d.receiverPosition = $("fHoReceiverPos").value.trim();
@@ -2719,6 +2728,7 @@ ${bodyInner}
     modalState.handoverQuoteId = qId;
     modalState.editingBatchId = null;
     modalState.hoPriceManuallyToggled = false;
+    modalState.hoDeliveryManuallyEdited = false;
     modalState.handoverData = createFreshHandoverData(q, qId);
 
     fillHandoverModalForm();
@@ -3023,6 +3033,12 @@ ${bodyInner}
       handoverModal.addEventListener("input", (e) => {
         if (!modalState.handoverData) return;
         if (e.target.closest("#handoverItemsTbody")) return;
+        if (e.target.id === "fHoDeliveryAddress") {
+          modalState.hoDeliveryManuallyEdited =
+            $("fHoDeliveryAddress").value.trim() !== ($("fHoBuyerAddress") ? $("fHoBuyerAddress").value.trim() : "");
+        } else if (e.target.id === "fHoBuyerAddress" && !modalState.hoDeliveryManuallyEdited) {
+          $("fHoDeliveryAddress").value = $("fHoBuyerAddress").value;
+        }
         readHandoverModalForm();
         refreshHandoverPreview(false);
       });

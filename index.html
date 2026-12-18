@@ -1096,8 +1096,12 @@
                 <input type="text" id="fHoBuyerMst" class="input input-tabular">
               </div>
               <div class="field span-3">
-                <label for="fHoDeliveryAddress">Địa chỉ giao nhận hàng thực tế của đợt này</label>
-                <input type="text" id="fHoDeliveryAddress" class="input" placeholder="Địa chỉ kho / chi nhánh nhận hàng của đợt này">
+                <label for="fHoBuyerAddress">Địa chỉ công ty Bên Nhận (Bên A)</label>
+                <input type="text" id="fHoBuyerAddress" class="input" placeholder="Địa chỉ trụ sở công ty khách hàng">
+              </div>
+              <div class="field span-3">
+                <label for="fHoDeliveryAddress">Tại địa chỉ (Địa điểm giao nhận thực tế — tự sửa nếu khác địa chỉ công ty)</label>
+                <input type="text" id="fHoDeliveryAddress" class="input" placeholder="Mặc định lấy theo địa chỉ công ty khách hàng; nhập khác nếu giao tại kho / chi nhánh">
               </div>
               <div class="field">
                 <label for="fHoReceiverPerson">Người nhận hàng</label>
@@ -1206,7 +1210,7 @@
   <script src="./js/quotation-template.js?v=20261217b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/contract-handover.js?v=20261217e"></script>
+  <script src="./js/contract-handover.js?v=20261218g"></script>
   <script src="./js/app.js?v=20261217f"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
