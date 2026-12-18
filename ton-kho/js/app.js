@@ -2559,5 +2559,27 @@
     }
   }
 
-  document.addEventListener("DOMContentLoaded", bootstrapApp);
+  document.addEventListener("DOMContentLoaded", () => {
+    bootstrapApp();
+    document.addEventListener("keydown", (e) => {
+      if (document.querySelector(".modal-backdrop:not([hidden])")) return;
+      const isCmdK = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k";
+      const tag = (e.target && e.target.tagName) || "";
+      const isEditable =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+      const isSlash = !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/";
+      if (!isCmdK && !isSlash) return;
+      const s = document.getElementById("searchInput");
+      if (s && !s.closest("[hidden]")) {
+        e.preventDefault();
+        if (isSlash) {
+          const ac = new AbortController();
+          s.addEventListener("beforeinput", (ev) => { if (ev.data === "/") ev.preventDefault(); }, { signal: ac.signal });
+          setTimeout(() => ac.abort(), 80);
+        }
+        s.focus();
+        s.select();
+      }
+    });
+  });
 })();

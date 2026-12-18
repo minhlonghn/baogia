@@ -73,9 +73,13 @@ spacing:
 
 ## Project overrides
 
-- **Appearance locked**: **Champagne Trace — Light Mode** (#F5F5F7 canvas, #FFFFFF panels with 1px #E3E3E7 hairlines, #111113 Light 300 tabular figures, #66656B secondary labels, #A88A4E single warm champagne trace, #1F8F63/#DDF2E8 rise delta box, #C0574F/#F8E3E1 fall/warn box, zero drop-shadows).
-- **Scope**: Unified mobile design system across all 3 Minh Long I mobile webapps (mobile.html Báo giá, 	on-kho/mobile.html Kiểm tồn kho, and hang-muon/mobile.html Quản lý hàng mượn).
-- **Navigation ergonomics**: Retains concise 10.5px Vietnamese labels under the 4 bottom tab icons and a top module switcher (Báo giá · Kiểm tồn · Hàng mượn) so sales reps can switch workflows one-handed.
+- **Appearance locked**: **Champagne Trace — Light Mode** (`#F5F5F7` canvas, `#FFFFFF` panels with `1px #E3E3E7` hairlines, `#111113` Light `300` tabular figures, `#66656B` secondary labels, `#A88A4E` single warm champagne trace, `#1F8F63`/`#DDF2E8` rise delta box, `#C0574F`/`#F8E3E1` fall/warn box, zero drop-shadows on panels).
+- **Scope**: Unified Desktop & Mobile design system across all 3 Minh Long I webapps:
+  - Mobile (`css/mobile-tokens.css` + `css/mobile.css`): `mobile.html` (Báo giá), `ton-kho/mobile.html` (Kiểm tồn kho), `hang-muon/mobile.html` (Quản lý hàng mượn).
+  - Desktop (`css/desktop-tokens.css` + module stylesheets): `index.html` (Báo giá, Hợp đồng & BBGH), `ton-kho/index.html` (Kiểm tồn kho), `hang-muon/index.html` (Quản lý hàng mượn).
+- **Navigation & Desktop ergonomics**:
+  - Mobile retains concise `10.5px` Vietnamese labels under the 4 bottom tab icons and a top module switcher (`Báo giá · Kiểm tồn · Hàng mượn`).
+  - Desktop adapts Champagne Trace Light to high-density keyboard/mouse workflows: unified top module pill switcher, single-row metadata grid, `/` or `Ctrl+K` instant product search focus, active-row `:focus-within` highlight, sticky table headers, and a sticky bottom Totals Ledger anchored by the single `1.5px` champagne trace + ringed dot.
 
 # Design System: Champagne Trace (iOS)
 

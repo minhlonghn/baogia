@@ -21,9 +21,9 @@
       } catch (e) {}
     })();
   </script>
-  <meta name="color-scheme" content="light dark">
+  <meta name="color-scheme" content="light">
   <title>Tạo Báo Giá Minh Long I | Google Sheets</title>
-  <meta name="theme-color" content="#153866">
+  <meta name="theme-color" content="#F5F5F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -34,21 +34,30 @@
   <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261217e">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/desktop-tokens.css?v=20261218j">
+  <link rel="stylesheet" href="./css/styles.css?v=20261218j">
 </head>
 <body>
   <header class="app-header">
     <div class="toolbar-main">
-      <div class="brand">
-        <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo-img">
-        <h1 class="brand-wordmark">Báo Giá Minh Long I</h1>
+      <div class="d-brand-cluster">
+        <div class="brand">
+          <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo-img">
+          <h1 class="brand-wordmark">Minh Long I</h1>
+        </div>
+        <span class="d-brand-divider" aria-hidden="true"></span>
+        <nav class="d-module-bar" aria-label="Chuyển phân hệ làm việc">
+          <a href="./index.html" class="d-module-link active" aria-current="page">Báo giá</a>
+          <a href="./ton-kho/index.html" id="btnNavStandaloneStock" class="d-module-link" title="Mở mục Kiểm tồn kho độc lập">Kiểm tồn</a>
+          <a href="./hang-muon/index.html" id="btnNavLoanManager" class="d-module-link" style="display:none;" title="Mở mục Quản Lý Hàng Mượn (Chỉ Admin)">Hàng mượn</a>
+        </nav>
       </div>
 
       <nav class="segmented-control" role="tablist" aria-label="Chế độ làm việc">
         <button type="button" id="tabBtnEditor" class="tab-btn active" data-tab="editor" role="tab" aria-selected="true" aria-controls="tab-editor">Soạn báo giá</button>
-        <button type="button" id="tabBtnPreview" class="tab-btn" data-tab="preview" role="tab" aria-selected="false" aria-controls="tab-preview">Xem trước mẫu A4</button>
-        <button type="button" id="tabBtnHistory" class="tab-btn" data-tab="history" role="tab" aria-selected="false" aria-controls="tab-history">Lịch sử báo giá <span id="historyTabBadge" class="tab-badge"></span></button>
+        <button type="button" id="tabBtnPreview" class="tab-btn" data-tab="preview" role="tab" aria-selected="false" aria-controls="tab-preview">Xem trước A4</button>
+        <button type="button" id="tabBtnHistory" class="tab-btn" data-tab="history" role="tab" aria-selected="false" aria-controls="tab-history">Lịch sử <span id="historyTabBadge" class="tab-badge"></span></button>
       </nav>
 
       <div class="toolbar-trailing">
@@ -69,22 +78,7 @@
             <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>
           </svg>
-          <span>Bản Mobile</span>
-        </a>
-        <a href="./ton-kho/index.html" id="btnNavStandaloneStock" class="btn btn-secondary btn-sm" title="Mở mục Kiểm tồn kho độc lập &amp; Cập nhật file Excel tồn kho hàng ngày">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
-            <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
-            <line x1="12" y1="22.08" x2="12" y2="12"></line>
-          </svg>
-          <span>Kiểm tồn kho</span>
-        </a>
-        <a href="./hang-muon/index.html" id="btnNavLoanManager" class="btn btn-secondary btn-sm" style="display:none;" title="Mở mục Quản Lý Hàng Mượn (Chỉ Admin)">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
-            <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
-          </svg>
-          <span>Hàng mượn</span>
+          <span>Mobile</span>
         </a>
         <button type="button" id="btnAdminToggle" class="btn btn-ghost btn-sm" title="Đăng nhập Admin">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -137,7 +131,7 @@
               <div class="sheet-title-bar">
                 <div class="sheet-heading-block">
                   <h2 id="headingQuoteInfo" class="sheet-title">Thông tin báo giá</h2>
-                  <p id="descQuoteInfo" class="sheet-desc">Thiết lập đơn vị phát hành, mẫu báo giá, thông tin khách hàng và nhân viên phụ trách.</p>
+                  <p id="descQuoteInfo" class="sheet-desc">Đơn vị phát hành, khách hàng &amp; nhân viên phụ trách</p>
                 </div>
                 <div class="sheet-switches-wrap">
                   <div class="quote-type-block">
@@ -193,8 +187,7 @@
               <div class="party-col party-col-customer">
                 <div class="party-col-head">
                   <div>
-                    <h3 class="party-heading">Thông tin khách hàng</h3>
-                    <p class="party-sub">Bắt buộc nhập đủ 4 mục (SĐT 10–11 chữ số) trước khi xuất báo giá.</p>
+                    <h3 class="party-heading">Khách hàng &amp; Liên hệ nhận báo giá</h3>
                   </div>
                 </div>
                 <div class="party-fields">
@@ -225,7 +218,6 @@
                 <div class="party-col-head">
                   <div>
                     <h3 class="party-heading">Nhân viên kinh doanh (NVKD)</h3>
-                    <p class="party-sub">Người lập và gửi báo giá phía Minh Long I.</p>
                   </div>
                   <div class="header-actions rep-header-actions">
                     <button type="button" id="btnSaveRepLocal" class="btn btn-secondary btn-sm">Lưu NVKD</button>
@@ -254,7 +246,6 @@
                     <input type="email" id="fEmailNvkd" class="input" placeholder="email@minhlong.com">
                   </div>
                 </div>
-                <p class="party-note">Thông tin NVKD tự động ghi nhớ trên trình duyệt này. Bấm <b>Lưu NVKD</b> để thêm vào danh sách chọn nhanh.</p>
               </div>
             </div>
 
@@ -336,7 +327,7 @@
             <div class="sheet-band sheet-topbar">
               <div>
                 <h2 id="headingProducts" class="sheet-title">Danh sách sản phẩm</h2>
-                <p id="descProducts" class="sheet-desc">Tra mã MSP hoặc tên hàng từ danh mục Minh Long I, tự động điền quy cách và đơn giá.</p>
+                <p id="descProducts" class="sheet-desc">Tra nhanh trong 10.566 mã Minh Long I hoặc nhập sản phẩm ngoài</p>
               </div>
               <div class="header-actions">
                 <label id="wrapHideRetailPrice" class="switch-control" for="fHideRetailPrice" title="Ẩn cột giá lẻ khi xem trước và xuất file">
@@ -404,6 +395,7 @@
                       <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
                     </svg>
                     <input type="text" id="quickSearch" class="input input-search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="quickAutocomplete" placeholder="Nhập mã MSP (vd: 031199000) hoặc tên sản phẩm...">
+                    <span class="d-kbd-hint" aria-hidden="true">/ · Ctrl K</span>
                   </div>
                   <div id="quickAutocomplete" class="autocomplete-list" role="listbox" aria-label="Gợi ý sản phẩm"></div>
                 </div>
@@ -452,7 +444,9 @@
               </button>
             </div>
 
-            <div class="totals-band">
+            <div class="totals-sticky-dock">
+              <div class="d-champagne-trace" aria-hidden="true"></div>
+              <div class="totals-band">
               <div class="totals-stats">
                 <div class="stat-item">
                   <span class="stat-label">Tổng số lượng</span>
@@ -496,6 +490,7 @@
                   </svg>
                   <span>Xuất báo giá PDF</span>
                 </button>
+              </div>
               </div>
             </div>
           </section>
@@ -1288,7 +1283,7 @@
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
   <script src="./js/contract-handover.js?v=20261218h"></script>
-  <script src="./js/app.js?v=20261217f"></script>
+  <script src="./js/app.js?v=20261218j"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>

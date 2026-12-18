@@ -2599,6 +2599,47 @@
 
     // History search & actions
     $("historySearch").addEventListener("input", renderHistoryTable);
+
+    // Global keyboard shortcut: `/` or `Ctrl+K` / `Cmd+K` focuses product quickSearch (or historySearch on History tab)
+    document.addEventListener("keydown", (e) => {
+      if (document.querySelector(".modal-backdrop.open")) return;
+      const isCmdK = (e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k";
+      const tag = (e.target && e.target.tagName) || "";
+      const isEditable =
+        tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (e.target && e.target.isContentEditable);
+      const isSlash = !isEditable && !e.ctrlKey && !e.metaKey && !e.altKey && e.key === "/";
+
+      if (!isCmdK && !isSlash) return;
+      e.preventDefault();
+
+      const focusCleanly = (inputEl) => {
+        if (!inputEl) return;
+        if (isSlash) {
+          const ac = new AbortController();
+          inputEl.addEventListener(
+            "beforeinput",
+            (ev) => {
+              if (ev.data === "/") ev.preventDefault();
+            },
+            { signal: ac.signal }
+          );
+          setTimeout(() => ac.abort(), 80);
+        }
+        inputEl.focus();
+        inputEl.select();
+      };
+
+      const histTabActive = $("tab-history") && $("tab-history").classList.contains("active");
+      if (histTabActive && $("historySearch")) {
+        focusCleanly($("historySearch"));
+        return;
+      }
+      const editorBtn = $("tabBtnEditor");
+      if (editorBtn && !editorBtn.classList.contains("active")) {
+        editorBtn.click();
+      }
+      focusCleanly($("quickSearch"));
+    });
     $("historyTbody").addEventListener("click", async (e) => {
       const btn = e.target.closest("button[data-hact]");
       if (!btn) return;

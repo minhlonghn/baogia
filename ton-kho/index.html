@@ -21,8 +21,9 @@
       } catch (e) {}
     })();
   </script>
+  <meta name="color-scheme" content="light">
   <title>Tồn Kho Minh Long I | Cập nhật tự động theo ngày</title>
-  <meta name="theme-color" content="#153866">
+  <meta name="theme-color" content="#F5F5F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -32,8 +33,9 @@
   <link rel="icon" type="image/jpeg" href="./assets/minhlong-logo.jpg">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/styles.css?v=20261216c">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/desktop-tokens.css?v=20261218j">
+  <link rel="stylesheet" href="./css/styles.css?v=20261218j">
 </head>
 <body>
   <!-- Kéo thả file toàn trang -->
@@ -51,36 +53,34 @@
 
   <header class="app-header" id="appHeader">
     <div class="header-inner">
-      <div class="brand">
-        <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
-        <div class="brand-text">
-          <span class="brand-wordmark">Tồn Kho Minh Long I</span>
-          <span id="headerDateStamp" class="brand-meta">Chưa nạp dữ liệu tồn kho</span>
+      <div class="d-brand-cluster">
+        <div class="brand">
+          <img src="./assets/minhlong-logo.jpg" alt="Minh Long I" class="brand-logo">
+          <div class="brand-text">
+            <span class="brand-wordmark">Minh Long I</span>
+            <span id="headerDateStamp" class="brand-meta">Chưa nạp dữ liệu tồn kho</span>
+          </div>
         </div>
+        <span class="d-brand-divider" aria-hidden="true"></span>
+        <nav class="d-module-bar" aria-label="Chuyển phân hệ làm việc">
+          <a href="../index.html" class="d-module-link" title="Về trang Soạn Báo Giá Minh Long I">Báo giá</a>
+          <a href="./index.html" class="d-module-link active" aria-current="page">Kiểm tồn</a>
+          <a href="../hang-muon/index.html" id="btnNavLoanManager" class="d-module-link" style="display:none;" title="Mở trang Quản Lý Hàng Mượn (Chỉ Admin)">Hàng mượn</a>
+        </nav>
       </div>
 
       <nav class="segmented-nav" role="tablist" aria-label="Chế độ xem tồn kho">
-        <button type="button" class="seg-btn active" data-view="combined" role="tab" aria-selected="true">Gộp theo mã SP</button>
-        <button type="button" class="seg-btn" data-view="hn" role="tab" aria-selected="false">Kho Hà Nội (KHN)</button>
+        <button type="button" class="seg-btn active" data-view="combined" role="tab" aria-selected="true">Gộp mã SP</button>
+        <button type="button" class="seg-btn" data-view="hn" role="tab" aria-selected="false">Kho Hà Nội</button>
         <button type="button" class="seg-btn" data-view="nm" role="tab" aria-selected="false">Kho Nhà máy</button>
-        <button type="button" class="seg-btn" data-view="batch" role="tab" aria-selected="false">Tra nhanh nhiều mã</button>
+        <button type="button" class="seg-btn" data-view="batch" role="tab" aria-selected="false">Tra nhiều mã</button>
       </nav>
 
       <div class="header-actions">
         <a href="./mobile.html?mobile=1" class="btn btn-quiet" title="Mở giao diện Mobile Tồn kho">
-          <span>Bản Mobile</span>
+          <span>Mobile</span>
         </a>
-        <a href="../index.html" class="btn btn-quiet" title="Quay về trang Soạn Báo Giá Minh Long I">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="19" y1="12" x2="5" y2="12"></line>
-            <polyline points="12 19 5 12 12 5"></polyline>
-          </svg>
-          <span>Về Báo giá</span>
-        </a>
-        <a href="../hang-muon/index.html" id="btnNavLoanManager" class="btn btn-quiet" style="display:none;" title="Mở trang Quản Lý Hàng Mượn (Chỉ Admin)">
-          <span>Hàng mượn</span>
-        </a>
-        <button type="button" id="btnOpenSheetsModal" class="btn btn-quiet" title="Cấu hình Google Sheet Tồn kho (riêng với Sheet Báo giá)">
+        <button type="button" id="btnOpenSheetsModal" class="btn btn-quiet" title="Cấu hình Google Sheet Tồn kho">
           <span id="syncIndicatorDot" class="sync-dot" data-state="local" aria-hidden="true"></span>
           <span id="syncStatusText">Sheet Tồn kho</span>
         </button>
@@ -90,7 +90,7 @@
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
           </svg>
-          <span>Đẩy file tồn kho</span>
+          <span>Đẩy file tồn</span>
         </button>
       </div>
     </div>
@@ -197,6 +197,7 @@
         <strong id="metricAvailableSkus" class="metric-value num">0</strong>
         <span id="metricTotalSkus" class="metric-sub num">Còn tồn ảo &gt; 0: 0 / 0 mã</span>
       </div>
+      <div class="d-champagne-trace" style="grid-column: 1 / -1;" aria-hidden="true"></div>
     </section>
 
     <!-- CHẾ ĐỘ 1-3: BẢNG TRA CỨU TỒN KHO CHÍNH -->
@@ -209,6 +210,7 @@
               <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
             </svg>
             <input type="search" id="searchInput" class="input search-input" placeholder="Tìm tên, bộ, hoặc dán trực tiếp cả cột Mã SP từ Excel vào đây...">
+            <span class="d-kbd-hint" aria-hidden="true">/ · Ctrl K</span>
           </div>
           <button type="button" id="btnToggleMultiCode" class="btn btn-quiet" aria-expanded="false" aria-controls="multiCodeTray">
             Dán nhiều mã
@@ -470,6 +472,6 @@
   <script src="./js/gas-code.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
-  <script src="./js/app.js?v=20261216a"></script>
+  <script src="./js/app.js?v=20261218j"></script>
 </body>
 </html>
