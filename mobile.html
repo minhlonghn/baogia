@@ -15,8 +15,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218b">
-  <link rel="stylesheet" href="./css/mobile.css?v=20261218b">
+  <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218c">
+  <link rel="stylesheet" href="./css/mobile.css?v=20261218c">
 </head>
 <body>
   <!-- DESKTOP SIDE-BY-SIDE COMPARE HOST (active only when ?compare=1) -->
@@ -63,7 +63,7 @@
       <!-- Quick Style Trial Bar (hidden in embed iframes) -->
       <div class="style-trial-strip">
         <div class="style-seg" role="radiogroup" aria-label="Chọn phong cách giao diện">
-          <button type="button" class="style-seg-btn active" data-set-style="taper-latch">1 · Taper Latch</button>
+          <button type="button" class="style-seg-btn active" data-set-style="taper-latch">1 · Taper</button>
           <button type="button" class="style-seg-btn" data-set-style="champagne-trace">2 · Champagne</button>
         </div>
         <div style="display:flex; gap:6px;">
@@ -71,6 +71,13 @@
           <a href="./index.html" class="desktop-compare-link" title="Mở giao diện máy tính">Desktop</a>
         </div>
       </div>
+
+      <!-- Cross-Module Mobile Switcher -->
+      <nav class="app-module-nav" aria-label="Chuyển phân hệ Mobile">
+        <a href="./mobile.html" class="module-pill-link active">Báo giá</a>
+        <a href="./ton-kho/mobile.html" class="module-pill-link">Kiểm tồn kho</a>
+        <a href="./hang-muon/mobile.html" class="module-pill-link">Hàng mượn</a>
+      </nav>
 
       <!-- Top Header -->
       <header class="m-header">
@@ -199,7 +206,10 @@
         <!-- LINE ITEMS GROUPED PANEL -->
         <div class="m-section-bar">
           <h2 class="m-section-title">Chi tiết mặt hàng</h2>
-          <button type="button" id="btnAddMoreProducts" class="m-section-action">+ Thêm mã</button>
+          <div style="display:flex; align-items:center; gap:6px;">
+            <button type="button" class="m-section-action" data-open-external="1">+ SP ngoài ML</button>
+            <button type="button" id="btnAddMoreProducts" class="m-section-action">+ Thêm mã</button>
+          </div>
         </div>
         <div id="quoteItemsPanel" class="grouped-panel"></div>
 
@@ -271,12 +281,13 @@
 
         <div id="collectionFilterRow" class="chip-scroll-row" style="padding-top:2px; padding-bottom:10px;">
           <button type="button" class="preset-chip active" data-bo-filter="">Tất cả (10,566)</button>
+          <button type="button" class="preset-chip" data-open-external="1">+ SP ngoài ML</button>
+          <button type="button" class="preset-chip" data-open-bulk="1">Dán danh sách MSP</button>
           <button type="button" class="preset-chip" data-bo-filter="CAME">Camellia</button>
           <button type="button" class="preset-chip" data-bo-filter="JAS">Jasmine</button>
           <button type="button" class="preset-chip" data-bo-filter="SAGO">Sago</button>
           <button type="button" class="preset-chip" data-bo-filter="HCUNG">Hoàng Cung</button>
           <button type="button" class="preset-chip" data-bo-filter="SEN">Sen</button>
-          <button type="button" class="preset-chip" data-open-bulk="1">Dán danh sách MSP</button>
         </div>
 
         <div id="catalogResultsPanel" class="grouped-panel"></div>
@@ -455,32 +466,65 @@
     </div>
   </div>
 
-  <!-- BOTTOM SHEET 3: CHỈNH CHI TIẾT 1 DÒNG SẢN PHẨM -->
+  <!-- BOTTOM SHEET 3: CHỈNH CHI TIẾT / THÊM SẢN PHẨM NGOÀI MINH LONG -->
   <div id="itemEditSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="itemEditSheetTitle">
     <div class="m-sheet">
       <div class="m-sheet-handle"></div>
       <h3 id="itemEditSheetTitle" class="m-sheet-title">Chỉnh sửa dòng hàng</h3>
       <div class="grouped-panel" style="margin:0 0 14px;">
-        <div class="kv-row">
+        <div class="photo-upload-row">
+          <img id="mEditImgPreview" class="photo-upload-preview" src="" alt="Ảnh sản phẩm">
+          <div style="flex:1; min-width:0;">
+            <div style="font-size:13.5px; font-weight:500; color:var(--ink-primary);">Ảnh minh họa sản phẩm</div>
+            <div style="display:flex; gap:6px; margin-top:6px; flex-wrap:wrap;">
+              <input id="mEditImgFileInput" type="file" accept="image/*" hidden>
+              <button type="button" id="btnPickEditImg" class="m-section-action" style="min-height:30px; font-size:12px;">Chọn / Chụp ảnh</button>
+              <button type="button" id="btnClearEditImg" class="m-section-action" style="min-height:30px; font-size:12px; display:none;">Xóa ảnh riêng</button>
+            </div>
+          </div>
+        </div>
+        <div id="mExtFieldsWrap" style="display:none;">
+          <div class="kv-row" style="border-top:1px solid var(--border-hairline);">
+            <label class="kv-label" for="mEditTen">Tên sản phẩm *</label>
+            <input id="mEditTen" type="text" class="kv-input" placeholder="VD: Hộp quà âm dương lót lụa">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mEditMsp">Mã / Ký hiệu</label>
+            <input id="mEditMsp" type="text" class="kv-input tabular" placeholder="Tùy chọn (VD: HOP-01)">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mEditBo">Bộ / Quy cách</label>
+            <input id="mEditBo" type="text" class="kv-input" placeholder="Tùy chọn">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mEditDvt">Đơn vị tính</label>
+            <input id="mEditDvt" type="text" class="kv-input" placeholder="Cái / Bộ / Hộp">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mEditGiaLe">Đơn giá (-VAT) *</label>
+            <input id="mEditGiaLe" type="number" min="0" step="1000" inputmode="numeric" class="kv-input tabular" placeholder="0">
+          </div>
+        </div>
+        <div class="kv-row" style="border-top:1px solid var(--border-hairline);">
           <label class="kv-label" for="mEditSl">Số lượng</label>
-          <input id="mEditSl" type="number" min="1" step="1" class="kv-input tabular">
+          <input id="mEditSl" type="number" min="1" step="1" inputmode="numeric" class="kv-input tabular">
         </div>
         <div class="kv-row">
           <label class="kv-label" for="mEditCk">Chiết khấu (%)</label>
-          <input id="mEditCk" type="number" min="0" max="100" step="0.5" class="kv-input tabular">
+          <input id="mEditCk" type="number" min="0" max="100" step="0.5" inputmode="decimal" class="kv-input tabular">
         </div>
         <div class="kv-row">
           <label class="kv-label" for="mEditGiaIn">Phí in logo / SP (B2B)</label>
-          <input id="mEditGiaIn" type="number" min="0" step="1000" class="kv-input tabular">
+          <input id="mEditGiaIn" type="number" min="0" step="1000" inputmode="numeric" class="kv-input tabular">
         </div>
         <div class="kv-row">
           <label class="kv-label" for="mEditGiaHop">Phí hộp quà / SP (B2B)</label>
-          <input id="mEditGiaHop" type="number" min="0" step="1000" class="kv-input tabular">
+          <input id="mEditGiaHop" type="number" min="0" step="1000" inputmode="numeric" class="kv-input tabular">
         </div>
       </div>
       <div style="display:flex; gap:10px;">
-        <button type="button" id="btnDeleteEditItem" class="secondary-pill-cta" style="color:var(--status-warn);">Xóa mã</button>
-        <button type="button" id="btnSaveEditItem" class="primary-pill-cta">Cập nhật</button>
+        <button type="button" id="btnDeleteEditItem" class="secondary-pill-cta" style="color:var(--status-warn);">Xóa dòng</button>
+        <button type="button" id="btnSaveEditItem" class="primary-pill-cta">Lưu dòng hàng</button>
       </div>
     </div>
   </div>
@@ -497,6 +541,6 @@
   <script src="./js/quotation-template.js?v=20261217b"></script>
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
-  <script src="./js/mobile-app.js?v=20261218b"></script>
+  <script src="./js/mobile-app.js?v=20261218c"></script>
 </body>
 </html>

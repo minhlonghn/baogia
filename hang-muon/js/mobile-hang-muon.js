@@ -1,0 +1,1014 @@
+(function () {
+  "use strict";
+
+  const cfg = window.LOAN_CONFIG;
+  const matcher = window.LoanCatalogMatcher;
+  const sync = window.SheetsSync;
+  const importer = window.LoanPhotoImporter;
+  const printTpl = window.LoanPrintTemplate;
+
+  const STYLE_STORAGE_KEY = "ml_mobile_style_v1";
+  const params = new URLSearchParams(window.location.search);
+
+  const FALLBACK_SVG_TL =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#E4EFFD"/><path d="M14 21h20v4a10 10 0 0 1-20 0v-4Z" stroke="#0A7AFF" stroke-width="2.2"/><path d="M34 22h2.5a2.5 2.5 0 0 1 0 5H33.5" stroke="#0A7AFF" stroke-width="2.2"/><path d="M16 33h16" stroke="#0A7AFF" stroke-width="2.2" stroke-linecap="round"/></svg>'
+    );
+
+  const FALLBACK_SVG_CT =
+    "data:image/svg+xml;utf8," +
+    encodeURIComponent(
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#1F1F22"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#9B9A9F" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#9B9A9F" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#9B9A9F" stroke-width="1.9" stroke-linecap="round"/></svg>'
+    );
+
+  const state = {
+    style: params.get("style") || localStorage.getItem(STYLE_STORAGE_KEY) || "taper-latch",
+    activeTab: "slips",
+    statusFilter: "all",
+    loans: [],
+    draft: null,
+    activeLoanId: null,
+    returnDraftItems: [],
+    returnPhotos: []
+  };
+
+  const $ = (id) => document.getElementById(id);
+
+  function getFallbackThumb() {
+    return state.style === "champagne-trace" ? FALLBACK_SVG_CT : FALLBACK_SVG_TL;
+  }
+
+  function esc(str) {
+    return String(str == null ? "" : str)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function foldVi(str) {
+    return matcher && matcher.foldVi
+      ? matcher.foldVi(str)
+      : String(str || "")
+          .normalize("NFD")
+          .replace(/[\u0300-\u036f]/g, "")
+          .replace(/đ/g, "d")
+          .replace(/Đ/g, "D")
+          .toLowerCase();
+  }
+
+  function isoToday() {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  }
+
+  function fmtNum(n) {
+    return Math.round(Number(n) || 0).toLocaleString("en-US");
+  }
+
+  function fmtDmy(iso) {
+    return printTpl && printTpl.fmtDmy ? printTpl.fmtDmy(iso) : String(iso || "");
+  }
+
+  function showToast(msg) {
+    const el = $("mToast");
+    if (!el) return;
+    el.textContent = msg;
+    el.classList.add("show");
+    clearTimeout(el._t);
+    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  function applyStyle(styleName, persist = true) {
+    const normalized = styleName === "champagne-trace" ? "champagne-trace" : "taper-latch";
+    state.style = normalized;
+    document.documentElement.setAttribute("data-style", normalized);
+    const metaTheme = $("metaThemeColor");
+    if (metaTheme) metaTheme.setAttribute("content", normalized === "champagne-trace" ? "#030304" : "#9EC6F8");
+    if (persist && !params.get("style")) {
+      try {
+        localStorage.setItem(STYLE_STORAGE_KEY, normalized);
+      } catch {
+        // ignore
+      }
+    }
+    document.querySelectorAll("[data-set-style]").forEach((btn) => {
+      btn.classList.toggle("active", btn.getAttribute("data-set-style") === normalized);
+    });
+    if (sync.isAdminLoggedIn()) renderAll();
+  }
+
+  function createEmptyLoan(seed = {}) {
+    const today = isoToday();
+    const ngayMuon = seed.ngayMuon || today;
+    const due = seed.ngayDuKienTra || (importer ? importer.addDaysIso(ngayMuon, cfg.DEFAULT_LOAN_DAYS || 15) : today);
+    const parts = ngayMuon.split("-");
+    const defaultSo = parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : today;
+    const defaultBorrower = (localStorage.getItem(cfg.STORAGE_KEYS.BORROWER_PREF) || "").trim() || "";
+
+    return {
+      id: seed.id || "",
+      soPhieu: seed.soPhieu != null ? seed.soPhieu : defaultSo,
+      pbYeuCau: seed.pbYeuCau || cfg.DEFAULT_DEPARTMENT || "KINH DOANH HÀ NỘI",
+      ngayMuon,
+      ngayDuKienTra: due,
+      ngayTraThucTe: seed.ngayTraThucTe || "",
+      mucDichMuon: seed.mucDichMuon || "Mượn mẫu",
+      nguoiYeuCau: seed.nguoiYeuCau != null ? seed.nguoiYeuCau : defaultBorrower,
+      nguoiNhan: seed.nguoiNhan != null ? seed.nguoiNhan : seed.nguoiYeuCau || defaultBorrower,
+      ghiChu: seed.ghiChu || "",
+      sourceType: seed.sourceType || "manual",
+      photoThumb: seed.photoThumb || "",
+      returnPhotos: Array.isArray(seed.returnPhotos) ? seed.returnPhotos.slice() : [],
+      items: Array.isArray(seed.items) ? seed.items.map((x) => Object.assign({}, x)) : []
+    };
+  }
+
+  function evaluateLoan(loan) {
+    const items = Array.isArray(loan.items) ? loan.items : [];
+    let totalLoan = 0;
+    let totalReturned = 0;
+    items.forEach((it) => {
+      const sl = Math.max(0, Number(it.sl) || 0);
+      const tra = Math.max(0, Math.min(sl, Number(it.slDaTra) || 0));
+      totalLoan += sl;
+      totalReturned += tra;
+    });
+    const remaining = Math.max(0, totalLoan - totalReturned);
+    let statusKey = "dang_muon";
+    if ((totalLoan > 0 && remaining === 0) || loan.status === "da_tra") {
+      statusKey = "da_tra";
+    } else if (totalReturned > 0 && remaining > 0) {
+      statusKey = "tra_mot_phan";
+    }
+    let isOverdue = false;
+    let overdueDays = 0;
+    const due = String(loan.ngayDuKienTra || "").trim();
+    if (statusKey !== "da_tra" && /^\d{4}-\d{2}-\d{2}$/.test(due)) {
+      const diff = Math.round((Date.parse(due + "T00:00:00Z") - Date.parse(isoToday() + "T00:00:00Z")) / 86400000);
+      if (diff < 0) {
+        isOverdue = true;
+        overdueDays = Math.abs(diff);
+      }
+    }
+    return { totalLoan, totalReturned, remaining, statusKey, isOverdue, overdueDays };
+  }
+
+  /* ------------------------------------------------------------------------
+     RENDER CHAMPAGNE TRACE FOR ACTIVE LOANS
+     ------------------------------------------------------------------------ */
+  function renderLoanTraceSvg(openLoans) {
+    const stage = $("ctLoanTraceStage");
+    if (!stage) return;
+    if (!openLoans.length) {
+      stage.innerHTML = `
+        <svg class="ct-trace-svg" viewBox="0 0 370 112">
+          <line x1="0" y1="88" x2="370" y2="88" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="185" y="52" text-anchor="middle" fill="#85848B" font-size="12.5">Không có phiếu mượn nào đang mở</text>
+        </svg>`;
+      stage.style.height = "112px";
+      return;
+    }
+
+    stage.style.height = "148px";
+    const sample = openLoans.slice(0, 6);
+    const cumulative = [0];
+    let sum = 0;
+    for (const entry of sample) {
+      sum += entry.ev.remaining;
+      cumulative.push(sum);
+    }
+
+    const maxVal = Math.max(1, sum);
+    const w = 370;
+    const h = 146;
+    const padL = 6;
+    const padR = 14;
+    const topY = 20;
+    const botY = 122;
+    const spanX = w - padL - padR;
+    const spanY = botY - topY;
+
+    const pts = cumulative.map((v, idx) => ({
+      x: Number((padL + (idx / Math.max(1, cumulative.length - 1)) * spanX).toFixed(1)),
+      y: Number((botY - (v / maxVal) * spanY).toFixed(1))
+    }));
+
+    let d = `M ${pts[0].x} ${pts[0].y}`;
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[i - 1];
+      const p1 = pts[i];
+      const midX = ((p0.x + p1.x) / 2).toFixed(1);
+      d += ` C ${midX} ${p0.y}, ${midX} ${p1.y}, ${p1.x} ${p1.y}`;
+    }
+    const last = pts[pts.length - 1];
+    const areaD = `${d} L ${last.x} ${botY} L ${pts[0].x} ${botY} Z`;
+
+    stage.innerHTML = `
+      <svg class="ct-trace-svg" viewBox="0 0 ${w} ${h}">
+        <defs>
+          <linearGradient id="loanHaze" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#E9D7B0" stop-opacity="0.12"/>
+            <stop offset="100%" stop-color="#E9D7B0" stop-opacity="0"/>
+          </linearGradient>
+          <filter id="loanGlow" x="-10%" y="-20%" width="125%" height="150%">
+            <feGaussianBlur stdDeviation="4"/>
+          </filter>
+        </defs>
+        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
+        <text x="2" y="${topY - 4}" fill="#85848B" font-size="10.5">${fmtNum(maxVal)} SP</text>
+        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <path d="${areaD}" fill="url(#loanHaze)"/>
+        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-opacity="0.35" stroke-width="3.2" filter="url(#loanGlow)"/>
+        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-width="1.5" stroke-linecap="round"/>
+        <circle cx="${last.x}" cy="${last.y}" r="9" fill="#E9D7B0" fill-opacity="0.22"/>
+        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#E9D7B0" stroke="#030304" stroke-width="2"/>
+      </svg>`;
+  }
+
+  function renderSlipsView() {
+    const evaluated = state.loans.map((l) => ({ loan: l, ev: evaluateLoan(l) }));
+    let openSlips = 0;
+    let overdueSlips = 0;
+    let returnedSlips = 0;
+    let openQty = 0;
+    const openEntries = [];
+
+    for (const entry of evaluated) {
+      if (entry.ev.statusKey === "da_tra") {
+        returnedSlips++;
+      } else {
+        openSlips++;
+        openQty += entry.ev.remaining;
+        openEntries.push(entry);
+        if (entry.ev.isOverdue) overdueSlips++;
+      }
+    }
+
+    const tabTitles = {
+      slips: "Hàng mượn",
+      create: state.draft && state.draft.id ? "Sửa phiếu" : "Tạo phiếu",
+      scan: "Quét ảnh phiếu",
+      skus: "Theo mã SP"
+    };
+    $("loanHeaderTitle").textContent =
+      state.style === "champagne-trace"
+        ? state.activeTab === "slips"
+          ? "Quản lý hàng mượn"
+          : `${tabTitles[state.activeTab]} · Hàng mượn`
+        : tabTitles[state.activeTab] || "Hàng mượn";
+    $("loanSubMeta").textContent = `${fmtNum(state.loans.length)} phiếu · ${fmtNum(openQty)} SP chưa trả`;
+
+    // Style 1 Hero + Tapered Stack
+    $("tlLoanOverdueBadge").textContent = `${overdueSlips} quá hạn`;
+    $("tlOpenQty").textContent = fmtNum(openQty);
+    $("tlOpenSlips").textContent = fmtNum(openSlips);
+    $("tlOverdueSlips").textContent = fmtNum(overdueSlips);
+    $("tlReturnedSlips").textContent = fmtNum(returnedSlips);
+
+    const priorityList = openEntries
+      .slice()
+      .sort((a, b) => Number(b.ev.isOverdue) - Number(a.ev.isOverdue) || b.ev.overdueDays - a.ev.overdueDays)
+      .slice(0, 3);
+
+    const stackHead = $("tlLoanStackHeader");
+    const stackWrap = $("tlLoanTaperStack");
+    if (!priorityList.length) {
+      stackHead.style.display = "none";
+      stackWrap.innerHTML = "";
+    } else {
+      stackHead.style.display = "flex";
+      stackWrap.innerHTML = priorityList
+        .map((entry, idx) => {
+          const l = entry.loan;
+          const ev = entry.ev;
+          const statusSub = ev.isOverdue ? `Quá hạn ${ev.overdueDays} ngày` : `Hạn ${fmtDmy(l.ngayDuKienTra)}`;
+          return `
+            <div class="taper-card step-${idx}" data-open-loan="${esc(l.id)}" role="button" tabindex="0">
+              <div class="row-main">
+                <div class="row-name">${esc(l.nguoiYeuCau || l.nguoiNhan || "Phiếu mượn")}</div>
+                <div class="row-sub tabular">Phiếu ${esc(l.soPhieu)} · ${esc(statusSub)}</div>
+              </div>
+              <div class="row-right tabular">
+                <div class="tl-row-code">${fmtNum(ev.remaining)} SP</div>
+                <div class="tl-row-subnum">Đã trả ${ev.totalReturned}/${ev.totalLoan}</div>
+              </div>
+            </div>`;
+        })
+        .join("");
+    }
+
+    // Style 2 Hero + Trace
+    $("ctOpenQtyFigure").textContent = fmtNum(openQty);
+    $("ctOpenSlipsCapsule").textContent = `${fmtNum(openSlips)} phiếu mở`;
+    $("ctReturnedLabel").textContent = `Đã trả ${fmtNum(returnedSlips)} phiếu`;
+    const overBox = $("ctOverdueBox");
+    overBox.textContent = `${overdueSlips} quá hạn`;
+    overBox.style.background = overdueSlips > 0 ? "var(--status-warn-bg)" : "var(--status-positive-bg)";
+    overBox.style.color = overdueSlips > 0 ? "var(--status-warn)" : "var(--status-positive)";
+
+    $("ctTileOpen").textContent = fmtNum(openSlips);
+    $("ctTileOverdue").textContent = fmtNum(overdueSlips);
+    $("ctTileReturned").textContent = fmtNum(returnedSlips);
+
+    const totalCount = Math.max(1, state.loans.length);
+    $("ctMeterLoanOpen").style.width = `${Math.round((openSlips / totalCount) * 100)}%`;
+    $("ctMeterLoanOver").style.width = `${Math.round((overdueSlips / totalCount) * 100)}%`;
+    $("ctMeterLoanRet").style.width = `${Math.round((returnedSlips / totalCount) * 100)}%`;
+
+    renderLoanTraceSvg(openEntries);
+
+    // Filtered Slips Panel
+    const qFold = foldVi($("mLoanSearch").value || "").trim();
+    const filtered = evaluated.filter(({ loan, ev }) => {
+      if (state.statusFilter === "open" && ev.statusKey === "da_tra") return false;
+      if (state.statusFilter === "overdue" && !ev.isOverdue) return false;
+      if (state.statusFilter === "returned" && ev.statusKey !== "da_tra") return false;
+      if (!qFold) return true;
+      const itemText = (loan.items || []).map((it) => `${it.msp || ""} ${it.ten || ""}`).join(" ");
+      const blob = foldVi(`${loan.soPhieu} ${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.ghiChu} ${itemText}`);
+      return blob.includes(qFold);
+    });
+
+    const panel = $("loanSlipsPanel");
+    if (!filtered.length) {
+      panel.innerHTML = `<div class="empty-block">Chưa có phiếu mượn khớp bộ lọc. Chạm dấu <strong>+</strong> góc phải hoặc <strong>Quét ảnh</strong> để tạo phiếu.</div>`;
+      return;
+    }
+
+    panel.innerHTML = filtered
+      .map(({ loan, ev }) => {
+        let badgeCls = "status-tag-ok";
+        let badgeTxt = "Đã trả đủ";
+        if (ev.statusKey !== "da_tra") {
+          if (ev.isOverdue) {
+            badgeCls = "status-tag-warn";
+            badgeTxt = `Quá hạn ${ev.overdueDays}d`;
+          } else {
+            badgeCls = "status-tag-ok";
+            badgeTxt = `Còn ${ev.remaining} SP`;
+          }
+        }
+        const firstItems = (loan.items || [])
+          .slice(0, 2)
+          .map((it) => `${it.ten || it.msp} (×${it.sl})`)
+          .join(", ");
+        const extra = (loan.items || []).length > 2 ? ` +${loan.items.length - 2} mã` : "";
+        return `
+          <div class="item-row" data-open-loan="${esc(loan.id)}" style="cursor:pointer;">
+            <div class="item-row-top">
+              <div class="row-main">
+                <div class="row-name">${esc(loan.nguoiYeuCau || loan.nguoiNhan || "Chưa rõ người mượn")}</div>
+                <div class="row-sub tabular">Phiếu ${esc(loan.soPhieu)} · Mượn ${fmtDmy(loan.ngayMuon)} · Hạn ${fmtDmy(loan.ngayDuKienTra)}</div>
+                <div class="row-sub" style="margin-top:3px; color:var(--ink-primary);">${esc(firstItems + extra || "Chưa có dòng hàng")}</div>
+              </div>
+              <div class="row-right tabular">
+                <span class="${badgeCls}">${badgeTxt}</span>
+                <div class="row-sub" style="margin-top:4px;">Trả ${ev.totalReturned}/${ev.totalLoan}</div>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderDraftSlipForm() {
+    const d = state.draft;
+    if (!d) return;
+    $("createSlipHeading").textContent = d.id ? `Sửa phiếu ${d.soPhieu}` : "Tạo phiếu mượn mới";
+    if (document.activeElement !== $("fLoanSoPhieu")) $("fLoanSoPhieu").value = d.soPhieu || "";
+    if (document.activeElement !== $("fLoanNguoiMuon")) $("fLoanNguoiMuon").value = d.nguoiYeuCau || "";
+    if (document.activeElement !== $("fLoanNguoiNhan")) $("fLoanNguoiNhan").value = d.nguoiNhan || "";
+    if (document.activeElement !== $("fLoanPb")) $("fLoanPb").value = d.pbYeuCau || "";
+    if (document.activeElement !== $("fLoanNgayMuon")) $("fLoanNgayMuon").value = d.ngayMuon || "";
+    if (document.activeElement !== $("fLoanHanTra")) $("fLoanHanTra").value = d.ngayDuKienTra || "";
+    if (document.activeElement !== $("fLoanMucDich")) $("fLoanMucDich").value = d.mucDichMuon || "";
+    if (document.activeElement !== $("fLoanGhiChu")) $("fLoanGhiChu").value = d.ghiChu || "";
+
+    const panel = $("draftSlipItemsPanel");
+    if (!d.items.length) {
+      panel.innerHTML = `<div class="empty-block">Phiếu chưa có sản phẩm. Gõ tìm ở ô phía trên, dán mã hoặc thêm SP ngoài Minh Long.</div>`;
+      return;
+    }
+
+    const fallbackThumb = getFallbackThumb();
+    panel.innerHTML = d.items
+      .map((it, idx) => {
+        const imgUrl = it.msp ? cfg.IMAGE_URL_TEMPLATE.replace("{MSP}", encodeURIComponent(it.msp)) : fallbackThumb;
+        return `
+          <div class="item-row">
+            <div class="item-row-top">
+              <img class="prod-thumb" src="${esc(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
+              <div class="row-main">
+                <div class="row-name">${esc(it.ten || it.msp || "Sản phẩm mượn")}</div>
+                <div class="row-sub tabular">${esc(it.msp || "Ngoài ML")}${it.bo ? " · " + esc(it.bo) : ""}</div>
+              </div>
+              <div class="qty-stepper tabular">
+                <button type="button" class="qty-btn" data-draft-step="${idx}" data-delta="-1">−</button>
+                <input type="number" min="1" step="1" inputmode="numeric" class="qty-val-input tabular" data-draft-qty="${idx}" value="${it.sl || 1}">
+                <button type="button" class="qty-btn" data-draft-step="${idx}" data-delta="1">+</button>
+              </div>
+            </div>
+          </div>`;
+      })
+      .join("");
+  }
+
+  function renderSkuSummaryView() {
+    const skuMap = new Map();
+    for (const loan of state.loans) {
+      const ev = evaluateLoan(loan);
+      if (ev.statusKey === "da_tra") continue;
+      for (const it of loan.items || []) {
+        const rem = Math.max(0, (Number(it.sl) || 0) - (Number(it.slDaTra) || 0));
+        if (rem <= 0) continue;
+        const key = (it.msp || it.ten || "KHAC").toUpperCase();
+        const prev = skuMap.get(key) || {
+          msp: it.msp || "Ngoài ML",
+          ten: it.ten || it.msp || "Sản phẩm",
+          bo: it.bo || "",
+          remaining: 0,
+          holders: []
+        };
+        prev.remaining += rem;
+        prev.holders.push(`${loan.nguoiYeuCau || loan.soPhieu} (${rem})`);
+        skuMap.set(key, prev);
+      }
+    }
+
+    const list = Array.from(skuMap.values()).sort((a, b) => b.remaining - a.remaining);
+    const panel = $("loanSkuSummaryPanel");
+    if (!list.length) {
+      panel.innerHTML = `<div class="empty-block">Hiện không có mã sản phẩm nào đang mượn chưa trả.</div>`;
+      return;
+    }
+
+    panel.innerHTML = list
+      .map(
+        (s) => `
+        <div class="item-row">
+          <div class="item-row-top">
+            <div class="row-main">
+              <div class="row-name">${esc(s.ten)}</div>
+              <div class="row-sub tabular">${esc(s.msp)}${s.bo ? " · " + esc(s.bo) : ""}</div>
+              <div class="row-sub" style="margin-top:3px; color:var(--ink-primary);">Giữ bởi: ${esc(s.holders.join(", "))}</div>
+            </div>
+            <span class="status-tag-warn tabular">${fmtNum(s.remaining)} SP</span>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderAll() {
+    renderSlipsView();
+    renderDraftSlipForm();
+    renderSkuSummaryView();
+  }
+
+  function switchTab(tab) {
+    state.activeTab = tab;
+    document.querySelectorAll(".m-view").forEach((v) => v.classList.toggle("active", v.id === `view-${tab}`));
+    document.querySelectorAll(".m-tab-btn").forEach((b) => b.classList.toggle("active", b.getAttribute("data-nav") === tab));
+    renderSlipsView();
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  function openLoanReturnSheet(loanId) {
+    const loan = state.loans.find((x) => x.id === loanId);
+    if (!loan) return;
+    state.activeLoanId = loanId;
+    state.returnDraftItems = (loan.items || []).map((it) => Object.assign({}, it, { slDaTra: Number(it.slDaTra) || 0 }));
+    state.returnPhotos = Array.isArray(loan.returnPhotos) ? loan.returnPhotos.slice() : [];
+
+    $("loanReturnTitle").textContent = `Phiếu ${loan.soPhieu} · ${loan.nguoiYeuCau || ""}`;
+    $("loanReturnMeta").textContent = `Mượn ${fmtDmy(loan.ngayMuon)} · Hạn trả ${fmtDmy(loan.ngayDuKienTra)} · ${loan.mucDichMuon || "Mượn mẫu"}`;
+    $("mRetDate").value = loan.ngayTraThucTe || isoToday();
+    $("mRetNote").value = loan.ghiChu || "";
+
+    renderReturnSheetItems();
+    renderReturnPhotosStrip();
+    $("loanReturnBackdrop").classList.add("open");
+  }
+
+  function renderReturnSheetItems() {
+    $("loanReturnItemsPanel").innerHTML = state.returnDraftItems
+      .map(
+        (it, idx) => `
+        <div class="item-row">
+          <div class="item-row-top">
+            <div class="row-main">
+              <div class="row-name">${esc(it.ten || it.msp)}</div>
+              <div class="row-sub tabular">${esc(it.msp || "Ngoài ML")} · Mượn: <strong>${it.sl}</strong></div>
+            </div>
+            <div class="qty-stepper tabular">
+              <button type="button" class="qty-btn" data-ret-step="${idx}" data-delta="-1">−</button>
+              <input type="number" min="0" max="${it.sl}" step="1" inputmode="numeric" class="qty-val-input tabular" data-ret-qty="${idx}" value="${it.slDaTra}">
+              <button type="button" class="qty-btn" data-ret-step="${idx}" data-delta="1">+</button>
+            </div>
+          </div>
+        </div>`
+      )
+      .join("");
+  }
+
+  function renderReturnPhotosStrip() {
+    $("mRetPhotoCount").textContent = state.returnPhotos.length;
+    $("mRetPhotoStrip").innerHTML = state.returnPhotos
+      .map(
+        (uri, idx) =>
+          `<img src="${uri}" alt="Ảnh trả ${idx + 1}" data-del-ret-photo="${idx}" title="Chạm để xóa ảnh" style="width:42px;height:42px;border-radius:8px;object-fit:cover;cursor:pointer;">`
+      )
+      .join("");
+  }
+
+  async function handlePhotoScanFile(file) {
+    if (!file || !importer) return;
+    $("mScanStatusBox").style.display = "block";
+    $("mScanStatusText").textContent = "Đang xử lý ảnh và nhận diện chữ...";
+    try {
+      const assets = await importer.preparePhotoAssets(file);
+      $("mScanPreviewImg").src = assets.previewDataUrl;
+      const res = await importer.extractLoanFromAssets(assets, {
+        onProgress: (st, pct) => {
+          $("mScanStatusText").textContent = `Đang đọc OCR (${Math.round((pct || 0) * 100)}%)...`;
+        }
+      });
+      const p = res.parsed || {};
+      const matchedItems = (p.items || []).map((rawIt) => {
+        const m = matcher.matchExtractedItem(rawIt);
+        const prod = m && m.product;
+        return {
+          msp: (prod && prod.msp) || rawIt.mspRaw || "",
+          ten: (prod && prod.ten) || rawIt.tenRaw || "Sản phẩm",
+          bo: (prod && prod.bo) || rawIt.boRaw || "",
+          hoaVan: (prod && prod.hoaVan) || rawIt.hoaVanRaw || "",
+          cl: (prod && prod.cl) || "L1",
+          sl: Math.max(1, Number(rawIt.sl) || 1),
+          slDaTra: 0
+        };
+      });
+
+      state.draft = createEmptyLoan({
+        soPhieu: p.soPhieu || undefined,
+        pbYeuCau: p.pbYeuCau || undefined,
+        ngayMuon: p.ngayMuon || isoToday(),
+        ngayDuKienTra: p.ngayDuKienTra || undefined,
+        mucDichMuon: p.mucDichMuon || "Mượn mẫu",
+        nguoiYeuCau: p.nguoiYeuCau || "",
+        nguoiNhan: p.nguoiNhan || p.nguoiYeuCau || "",
+        sourceType: "photo",
+        photoThumb: assets.thumbDataUrl || "",
+        items: matchedItems
+      });
+
+      $("mScanStatusText").textContent = `Đã đọc ${matchedItems.length} dòng bằng ${res.engineLabel}. Đang chuyển sang khung kiểm tra...`;
+      renderDraftSlipForm();
+      setTimeout(() => switchTab("create"), 500);
+    } catch (err) {
+      $("mScanStatusText").textContent = "Lỗi đọc ảnh: " + (err.message || err);
+    }
+  }
+
+  async function pullLoansFromCloud() {
+    showToast("Đang tải danh sách phiếu mượn...");
+    const res = await sync.pullLoans();
+    if (res.source === "unauthorized") {
+      sync.adminLogout();
+      updateAuthGateUI(false);
+      showToast("Phiên Admin hết hạn, vui lòng đăng nhập lại");
+      return;
+    }
+    state.loans = Array.isArray(res.loans) ? res.loans : [];
+    renderAll();
+  }
+
+  function updateAuthGateUI(authorized) {
+    $("mAdminGate").style.display = authorized ? "none" : "block";
+    $("mLoanWorkspace").style.display = authorized ? "block" : "none";
+  }
+
+  function bindEvents() {
+    document.querySelectorAll("[data-set-style]").forEach((btn) => {
+      btn.addEventListener("click", () => applyStyle(btn.getAttribute("data-set-style"), true));
+    });
+
+    $("mAdminLoginForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwd = $("mAdminPassword").value;
+      const btn = $("btnMAdminSubmit");
+      btn.disabled = true;
+      try {
+        await sync.adminLogin(pwd);
+        $("mAdminPassword").value = "";
+        updateAuthGateUI(true);
+        await pullLoansFromCloud();
+        showToast("Đã mở khóa Quản lý Hàng mượn");
+      } catch (err) {
+        showToast(err.message || "Mật khẩu không đúng");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("btnMobileAdminLogout").addEventListener("click", () => {
+      sync.adminLogout();
+      updateAuthGateUI(false);
+      showToast("Đã thoát chế độ Admin");
+    });
+
+    document.querySelectorAll("[data-nav]").forEach((btn) => {
+      btn.addEventListener("click", () => switchTab(btn.getAttribute("data-nav")));
+    });
+
+    $("btnLoanCameraQuick").addEventListener("click", () => switchTab("scan"));
+    $("btnLoanNewSlip").addEventListener("click", () => {
+      state.draft = createEmptyLoan();
+      renderDraftSlipForm();
+      switchTab("create");
+    });
+    $("btnResetDraftSlip").addEventListener("click", () => {
+      state.draft = createEmptyLoan();
+      renderDraftSlipForm();
+      showToast("Đã làm mới form tạo phiếu");
+    });
+
+    $("mLoanSearch").addEventListener("input", renderSlipsView);
+    $("btnLoanRefresh").addEventListener("click", pullLoansFromCloud);
+
+    document.querySelectorAll("[data-loan-filter]").forEach((chip) => {
+      chip.addEventListener("click", () => {
+        state.statusFilter = chip.getAttribute("data-loan-filter") || "all";
+        document.querySelectorAll("[data-loan-filter]").forEach((c) => c.classList.toggle("active", c === chip));
+        renderSlipsView();
+      });
+    });
+
+    // Draft form bindings
+    const draftFields = [
+      ["fLoanSoPhieu", "soPhieu"],
+      ["fLoanNguoiMuon", "nguoiYeuCau"],
+      ["fLoanNguoiNhan", "nguoiNhan"],
+      ["fLoanPb", "pbYeuCau"],
+      ["fLoanNgayMuon", "ngayMuon"],
+      ["fLoanHanTra", "ngayDuKienTra"],
+      ["fLoanMucDich", "mucDichMuon"],
+      ["fLoanGhiChu", "ghiChu"]
+    ];
+    draftFields.forEach(([id, key]) => {
+      $(id).addEventListener("input", (e) => {
+        if (state.draft) state.draft[key] = e.target.value;
+      });
+    });
+
+    // Product search autocomplete in Create Slip
+    $("fLoanProdSearch").addEventListener("input", (e) => {
+      const q = (e.target.value || "").trim();
+      const box = $("loanProdSuggestPanel");
+      if (!q) {
+        box.style.display = "none";
+        return;
+      }
+      const matches = matcher.searchProducts(q, 8);
+      if (!matches.length) {
+        box.style.display = "none";
+        return;
+      }
+      box.style.display = "block";
+      box.innerHTML = matches
+        .map(
+          (p) => `
+          <div class="item-row" data-pick-loan-msp="${esc(p.msp)}" style="cursor:pointer;">
+            <div class="item-row-top">
+              <div class="row-main">
+                <div class="row-name">${esc(p.ten)}</div>
+                <div class="row-sub tabular">${esc(p.msp)}${p.bo ? " · " + esc(p.bo) : ""}${p.hoaVan ? " · " + esc(p.hoaVan) : ""}</div>
+              </div>
+              <span class="catalog-add-btn">+ Thêm</span>
+            </div>
+          </div>`
+        )
+        .join("");
+    });
+
+    $("btnLoanBulkOpen").addEventListener("click", () => $("loanBulkBackdrop").classList.add("open"));
+    $("btnLoanAddCustomItem").addEventListener("click", () => {
+      $("mLoanExtTen").value = "";
+      $("mLoanExtMsp").value = "";
+      $("mLoanExtSl").value = 1;
+      $("loanCustomItemBackdrop").classList.add("open");
+    });
+
+    $("btnConfirmLoanCustomItem").addEventListener("click", () => {
+      const ten = ($("mLoanExtTen").value || "").trim();
+      if (!ten) {
+        showToast("Vui lòng nhập tên sản phẩm");
+        return;
+      }
+      state.draft.items.push({
+        msp: ($("mLoanExtMsp").value || "").trim(),
+        ten,
+        bo: "",
+        hoaVan: "",
+        cl: "L1",
+        sl: Math.max(1, Number($("mLoanExtSl").value) || 1),
+        slDaTra: 0
+      });
+      $("loanCustomItemBackdrop").classList.remove("open");
+      renderDraftSlipForm();
+    });
+
+    $("btnApplyLoanBulk").addEventListener("click", () => {
+      const raw = ($("mLoanBulkInput").value || "").trim();
+      if (!raw) return;
+      let added = 0;
+      for (const line of raw.split(/\r?\n/)) {
+        const parts = line.trim().split(/[\s,;\t]+/).filter(Boolean);
+        if (!parts.length) continue;
+        const prod = matcher.getByMsp(parts[0]);
+        const sl = parts.length > 1 ? Math.max(1, Number(parts[1]) || 1) : 1;
+        if (prod) {
+          state.draft.items.push({
+            msp: prod.msp,
+            ten: prod.ten,
+            bo: prod.bo,
+            hoaVan: prod.hoaVan,
+            cl: prod.cl || "L1",
+            sl,
+            slDaTra: 0
+          });
+          added++;
+        }
+      }
+      $("mLoanBulkInput").value = "";
+      $("loanBulkBackdrop").classList.remove("open");
+      renderDraftSlipForm();
+      showToast(added ? `Đã thêm ${added} mã vào phiếu` : "Không tìm thấy mã hợp lệ");
+    });
+
+    // Save slip
+    $("btnSaveLoanSlip").addEventListener("click", async () => {
+      const d = state.draft;
+      if (!d.nguoiYeuCau.trim()) {
+        showToast("Vui lòng nhập tên người yêu cầu mượn");
+        $("fLoanNguoiMuon").focus();
+        return;
+      }
+      if (!d.items.length) {
+        showToast("Vui lòng thêm ít nhất 1 sản phẩm mượn");
+        return;
+      }
+      if (!d.nguoiNhan.trim()) d.nguoiNhan = d.nguoiYeuCau.trim();
+      if (!d.id) d.id = "loan_" + Date.now() + "_" + Math.random().toString(36).slice(2, 6);
+
+      const nextLoans = state.loans.slice();
+      const exIdx = nextLoans.findIndex((x) => x.id === d.id);
+      if (exIdx >= 0) nextLoans[exIdx] = d;
+      else nextLoans.unshift(d);
+
+      const btn = $("btnSaveLoanSlip");
+      btn.disabled = true;
+      showToast("Đang lưu phiếu mượn...");
+      try {
+        const res = await sync.saveLoanRemote(d, nextLoans);
+        const saved = res.loan || d;
+        if (exIdx >= 0) nextLoans[exIdx] = saved;
+        else nextLoans[0] = saved;
+        state.loans = nextLoans;
+        state.draft = createEmptyLoan();
+        renderAll();
+        switchTab("slips");
+        showToast(res.syncedRemote ? "Đã lưu phiếu lên Google Sheets" : "Đã lưu phiếu trên máy");
+      } catch (err) {
+        showToast("Lỗi lưu phiếu: " + (err.message || err));
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    // Camera / Gallery Scan
+    $("btnTakeLoanPhoto").addEventListener("click", () => $("mLoanCameraInput").click());
+    $("btnPickLoanPhoto").addEventListener("click", () => $("mLoanGalleryInput").click());
+    $("mLoanCameraInput").addEventListener("change", (e) => {
+      handlePhotoScanFile(e.target.files && e.target.files[0]);
+      e.target.value = "";
+    });
+    $("mLoanGalleryInput").addEventListener("change", (e) => {
+      handlePhotoScanFile(e.target.files && e.target.files[0]);
+      e.target.value = "";
+    });
+
+    // Return proof photo
+    $("btnPickRetProof").addEventListener("click", () => {
+      if (state.returnPhotos.length >= 3) {
+        showToast("Tối đa 3 ảnh bằng chứng trả hàng");
+        return;
+      }
+      $("mRetProofInput").click();
+    });
+    $("mRetProofInput").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file || !importer) return;
+      try {
+        const compressed = await importer.compressProofPhoto(file);
+        state.returnPhotos.push(compressed);
+        renderReturnPhotosStrip();
+      } catch {
+        showToast("Không nén được ảnh trả hàng");
+      } finally {
+        e.target.value = "";
+      }
+    });
+
+    // Return Sheet actions
+    $("btnLoanFillAllReturn").addEventListener("click", () => {
+      state.returnDraftItems.forEach((it) => {
+        it.slDaTra = it.sl;
+      });
+      renderReturnSheetItems();
+    });
+
+    $("btnLoanEditSlip").addEventListener("click", () => {
+      const loan = state.loans.find((x) => x.id === state.activeLoanId);
+      if (!loan) return;
+      state.draft = createEmptyLoan(JSON.parse(JSON.stringify(loan)));
+      $("loanReturnBackdrop").classList.remove("open");
+      renderDraftSlipForm();
+      switchTab("create");
+    });
+
+    $("btnLoanPrintSlip").addEventListener("click", () => {
+      const loan = state.loans.find((x) => x.id === state.activeLoanId);
+      if (!loan || !printTpl) return;
+      const html = printTpl.buildPrintHtml(loan, "./assets/minhlong-logo.jpg");
+      const win = window.open("", "_blank");
+      if (!win) {
+        showToast("Hãy cho phép mở tab mới để in phiếu");
+        return;
+      }
+      win.document.open();
+      win.document.write(html);
+      win.document.close();
+    });
+
+    $("btnLoanDeleteSlip").addEventListener("click", async () => {
+      const loan = state.loans.find((x) => x.id === state.activeLoanId);
+      if (!loan) return;
+      if (!confirm(`Xóa phiếu mượn ${loan.soPhieu} của ${loan.nguoiYeuCau}?`)) return;
+      const next = state.loans.filter((x) => x.id !== loan.id);
+      try {
+        await sync.deleteLoanRemote(loan.id, next);
+        state.loans = next;
+        $("loanReturnBackdrop").classList.remove("open");
+        renderAll();
+        showToast("Đã xóa phiếu mượn");
+      } catch (err) {
+        showToast("Lỗi xóa: " + (err.message || err));
+      }
+    });
+
+    $("btnConfirmLoanReturn").addEventListener("click", async () => {
+      const loan = state.loans.find((x) => x.id === state.activeLoanId);
+      if (!loan) return;
+      const updated = JSON.parse(JSON.stringify(loan));
+      updated.items = state.returnDraftItems;
+      updated.ngayTraThucTe = $("mRetDate").value || isoToday();
+      updated.ghiChu = $("mRetNote").value.trim();
+      updated.returnPhotos = state.returnPhotos.slice();
+      const ev = evaluateLoan(updated);
+      updated.status = ev.statusKey;
+
+      const next = state.loans.map((x) => (x.id === updated.id ? updated : x));
+      try {
+        const res = await sync.saveLoanRemote(updated, next);
+        state.loans = state.loans.map((x) => (x.id === updated.id ? res.loan || updated : x));
+        $("loanReturnBackdrop").classList.remove("open");
+        renderAll();
+        showToast("Đã cập nhật trạng thái trả hàng");
+      } catch (err) {
+        showToast("Lỗi lưu trả hàng: " + (err.message || err));
+      }
+    });
+
+    // Close sheets
+    document.querySelectorAll("[data-close-sheet]").forEach((btn) => {
+      btn.addEventListener("click", () => $(btn.getAttribute("data-close-sheet")).classList.remove("open"));
+    });
+    document.querySelectorAll(".m-sheet-backdrop").forEach((bd) => {
+      bd.addEventListener("click", (e) => {
+        if (e.target === bd) bd.classList.remove("open");
+      });
+    });
+
+    // Inline inputs & delegated clicks
+    document.addEventListener("change", (e) => {
+      const dQty = e.target.closest("[data-draft-qty]");
+      if (dQty && state.draft) {
+        const idx = Number(dQty.getAttribute("data-draft-qty"));
+        if (state.draft.items[idx]) {
+          state.draft.items[idx].sl = Math.max(1, Math.round(Number(dQty.value) || 1));
+          renderDraftSlipForm();
+        }
+        return;
+      }
+      const rQty = e.target.closest("[data-ret-qty]");
+      if (rQty) {
+        const idx = Number(rQty.getAttribute("data-ret-qty"));
+        const it = state.returnDraftItems[idx];
+        if (it) {
+          it.slDaTra = Math.max(0, Math.min(it.sl, Math.round(Number(rQty.value) || 0)));
+          renderReturnSheetItems();
+        }
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      const openRow = e.target.closest("[data-open-loan]");
+      if (openRow) {
+        openLoanReturnSheet(openRow.getAttribute("data-open-loan"));
+        return;
+      }
+
+      const pickProd = e.target.closest("[data-pick-loan-msp]");
+      if (pickProd) {
+        const prod = matcher.getByMsp(pickProd.getAttribute("data-pick-loan-msp"));
+        if (prod && state.draft) {
+          const ex = state.draft.items.find((x) => x.msp && x.msp.toUpperCase() === prod.msp.toUpperCase());
+          if (ex) ex.sl = (Number(ex.sl) || 1) + 1;
+          else {
+            state.draft.items.push({
+              msp: prod.msp,
+              ten: prod.ten,
+              bo: prod.bo,
+              hoaVan: prod.hoaVan,
+              cl: prod.cl || "L1",
+              sl: 1,
+              slDaTra: 0
+            });
+          }
+          $("fLoanProdSearch").value = "";
+          $("loanProdSuggestPanel").style.display = "none";
+          renderDraftSlipForm();
+        }
+        return;
+      }
+
+      const dStep = e.target.closest("[data-draft-step]");
+      if (dStep && state.draft) {
+        const idx = Number(dStep.getAttribute("data-draft-step"));
+        const delta = Number(dStep.getAttribute("data-delta"));
+        const it = state.draft.items[idx];
+        if (!it) return;
+        const next = (Number(it.sl) || 1) + delta;
+        if (next <= 0) state.draft.items.splice(idx, 1);
+        else it.sl = next;
+        renderDraftSlipForm();
+        return;
+      }
+
+      const rStep = e.target.closest("[data-ret-step]");
+      if (rStep) {
+        const idx = Number(rStep.getAttribute("data-ret-step"));
+        const delta = Number(rStep.getAttribute("data-delta"));
+        const it = state.returnDraftItems[idx];
+        if (!it) return;
+        it.slDaTra = Math.max(0, Math.min(it.sl, (Number(it.slDaTra) || 0) + delta));
+        renderReturnSheetItems();
+        return;
+      }
+
+      const delPhoto = e.target.closest("[data-del-ret-photo]");
+      if (delPhoto) {
+        state.returnPhotos.splice(Number(delPhoto.getAttribute("data-del-ret-photo")), 1);
+        renderReturnPhotosStrip();
+      }
+    });
+  }
+
+  async function init() {
+    if (matcher) matcher.setProducts(window.FALLBACK_PRODUCTS || []);
+    state.draft = createEmptyLoan();
+    applyStyle(state.style, false);
+    bindEvents();
+
+    if (sync.isAdminLoggedIn()) {
+      updateAuthGateUI(true);
+      const local = await sync.readLocalState();
+      if (local && Array.isArray(local.loans)) {
+        state.loans = local.loans;
+        renderAll();
+      }
+      const ok = await sync.verifyActiveAdminSession();
+      if (!ok) {
+        updateAuthGateUI(false);
+        return;
+      }
+      await pullLoansFromCloud();
+    } else {
+      updateAuthGateUI(false);
+    }
+  }
+
+  init();
+})();

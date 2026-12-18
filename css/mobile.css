@@ -263,8 +263,12 @@ body.is-embed .style-trial-strip {
   color: var(--ink-secondary);
   font-size: 12px;
   font-weight: 500;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background 0.16s ease, color 0.16s ease;
+}
+
+[data-style="taper-latch"] .style-seg-btn:not(.active) {
+  color: #364152;
 }
 
 .style-seg-btn.active {
@@ -479,8 +483,10 @@ body.is-embed .m-header {
   border-radius: var(--radius-pill);
   background: var(--accent-wash);
   color: var(--accent-primary);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   border: 0;
   cursor: pointer;
 }
@@ -552,24 +558,27 @@ body.is-embed .m-header {
 .m-section-title {
   margin: 0;
   font-family: var(--font-sf-display);
-  font-size: var(--section-size);
+  font-size: 18px;
   font-weight: var(--section-weight);
   letter-spacing: var(--section-tracking);
   color: var(--ink-primary);
+  white-space: nowrap;
 }
 
 .m-section-action {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 36px;
-  padding: 0 11px;
+  gap: 4px;
+  min-height: 34px;
+  padding: 0 10px;
   border-radius: var(--radius-pill);
   border: 0;
   background: var(--bg-surface);
   color: var(--accent-primary);
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   box-shadow: var(--shadow-card);
 }
@@ -998,8 +1007,9 @@ body.is-embed .m-header {
   font-weight: 600;
 }
 
-.qty-val {
-  min-width: 30px;
+.qty-val-input {
+  width: 44px;
+  height: 32px;
   text-align: center;
   font-size: 14.5px;
   font-weight: 600;
@@ -1007,10 +1017,138 @@ body.is-embed .m-header {
   border: 0;
   background: transparent;
   padding: 0;
+  outline: none;
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
 
-[data-style="champagne-trace"] .qty-val {
+.qty-val-input::-webkit-outer-spin-button,
+.qty-val-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+[data-style="champagne-trace"] .qty-val-input {
   font-weight: 400;
+}
+
+/* Cross-module switcher strip (Báo giá · Tồn kho · Hàng mượn) */
+.app-module-nav {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px var(--screen-margin) 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.app-module-nav::-webkit-scrollbar {
+  display: none;
+}
+
+.module-pill-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  font-size: 12.5px;
+  font-weight: 500;
+  text-decoration: none;
+  white-space: nowrap;
+  color: var(--ink-secondary);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-hairline);
+}
+
+[data-style="taper-latch"] .module-pill-link {
+  background: rgba(255, 255, 255, 0.65);
+  border-color: rgba(255, 255, 255, 0.82);
+}
+
+[data-style="taper-latch"] .module-pill-link.active {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+  color: #FFFFFF;
+  font-weight: 600;
+}
+
+[data-style="champagne-trace"] .module-pill-link {
+  background: transparent;
+  border-color: var(--border-outline);
+}
+
+[data-style="champagne-trace"] .module-pill-link.active {
+  background: var(--bg-raised-strong);
+  border-color: var(--bg-raised-strong);
+  color: var(--ink-primary);
+}
+
+/* External badge & status tags */
+.ext-pill-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 600;
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+  margin-left: 5px;
+  vertical-align: middle;
+}
+
+[data-style="champagne-trace"] .ext-pill-tag {
+  font-weight: 500;
+}
+
+.status-tag-ok {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--status-positive-bg);
+  color: var(--status-positive);
+}
+
+.status-tag-warn {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  background: var(--status-warn-bg);
+  color: var(--status-warn);
+}
+
+.empty-quick-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.photo-upload-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+}
+
+.photo-upload-preview {
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-tile);
+  background: var(--bg-input);
+  object-fit: contain;
+  flex-shrink: 0;
+  padding: 3px;
 }
 
 /* --------------------------------------------------------------------------
