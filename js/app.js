@@ -843,7 +843,23 @@
     }
   }
 
+  function syncCompactSummaries() {
+    const q = state.quote || {};
+    const metaEl = $("metaSummaryText");
+    if (metaEl) {
+      const dmy = q.ngayBg ? tpl.formatDmy(q.ngayBg) : "--/--/----";
+      const repPart = q.tenNvkd ? `NV: ${q.tenNvkd}` : "Chưa điền NVKD";
+      metaEl.textContent = `${q.soBg || "--"} · ${dmy} · ${repPart}`;
+    }
+    const cntEl = $("productCountBadge");
+    if (cntEl) {
+      const n = Array.isArray(q.items) ? q.items.length : 0;
+      cntEl.textContent = `${n} dòng`;
+    }
+  }
+
   function renderTotalsAndPreview(immediate = false) {
+    syncCompactSummaries();
     const isB2b = state.quote.quoteType === "b2b";
     const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent, state.quote);
     state.quote.tongSl = totals.totalQty;
@@ -1540,7 +1556,10 @@
   function syncAdminUi() {
     const topControls = $("adminTopControls");
     const toggleBtn = $("btnAdminToggle");
+    const sysTrigger = $("sysMenuTrigger");
+    const sysLabel = $("sysMenuLabel");
     const navLoanBtn = $("btnNavLoanManager");
+    const saveQuoteBtn = $("btnSaveQuote");
     const excelBtn2 = $("btnExportExcel2");
     const excelBtn3 = $("btnExportExcel3");
     const changePwdBtn = $("btnOpenChangePwd");
@@ -1552,6 +1571,9 @@
     }
     if (navLoanBtn) {
       navLoanBtn.style.display = state.isAdmin ? "" : "none";
+    }
+    if (saveQuoteBtn) {
+      saveQuoteBtn.style.display = state.isAdmin ? "" : "none";
     }
     if (excelBtn2) {
       excelBtn2.style.display = state.isAdmin ? "" : "none";
@@ -1565,6 +1587,12 @@
     if (logoutBtn) {
       logoutBtn.style.display = state.isAdmin ? "" : "none";
     }
+    if (sysLabel) {
+      sysLabel.textContent = state.isAdmin ? "Admin · Hệ thống" : "Hệ thống";
+    }
+    if (sysTrigger) {
+      sysTrigger.classList.toggle("btn-admin-active", Boolean(state.isAdmin));
+    }
     if (historySubtitle) {
       historySubtitle.textContent = state.isAdmin
         ? "Chế độ Admin: Hiển thị toàn bộ lịch sử báo giá, bao gồm các báo giá riêng."
@@ -1573,14 +1601,14 @@
     if (toggleBtn) {
       if (state.isAdmin) {
         toggleBtn.innerHTML =
-          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg><span>Admin • Thoát</span>`;
+          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 9.9-1"></path></svg><span>Thoát chế độ Admin</span>`;
         toggleBtn.title = "Nhấn để đăng xuất chế độ Admin";
-        toggleBtn.classList.add("btn-admin-active");
+        toggleBtn.classList.add("is-danger");
       } else {
         toggleBtn.innerHTML =
-          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>Admin</span>`;
+          `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect><path d="M7 11V7a5 5 0 0 1 10 0v4"></path></svg><span>Đăng nhập Admin</span>`;
         toggleBtn.title = "Đăng nhập Quản trị (Admin)";
-        toggleBtn.classList.remove("btn-admin-active");
+        toggleBtn.classList.remove("is-danger");
       }
     }
   }
@@ -1669,10 +1697,16 @@
 
   function updateStatusPill(mode, msg) {
     state.syncMode = mode;
+    const isOk = mode === "google-sheets";
     const pill = $("syncStatusPill");
-    pill.textContent = msg;
-    pill.className =
-      "status-pill " + (mode === "google-sheets" ? "connected" : "offline");
+    if (pill) {
+      pill.textContent = msg;
+      pill.className = "status-pill " + (isOk ? "connected" : "offline");
+    }
+    const dot = $("sysSyncDot");
+    if (dot) {
+      dot.className = "wb-sync-dot " + (isOk ? "connected" : "offline");
+    }
   }
 
   async function loadInitialData() {
@@ -2599,6 +2633,29 @@
 
     // History search & actions
     $("historySearch").addEventListener("input", renderHistoryTable);
+
+    // Workbench Collapsible Drawers & Popover Outside-Click Dismiss
+    const wireDrawerToggle = (btnId, drawerId) => {
+      const btn = $(btnId);
+      const drawer = $(drawerId);
+      if (!btn || !drawer) return;
+      btn.addEventListener("click", () => {
+        const nextOpen = drawer.hidden;
+        drawer.hidden = !nextOpen;
+        btn.setAttribute("aria-expanded", String(nextOpen));
+        btn.classList.toggle("is-open", nextOpen);
+      });
+    };
+    wireDrawerToggle("btnToggleMetaDrawer", "metaNvkdDrawer");
+    wireDrawerToggle("btnToggleTermsDrawer", "termsDrawer");
+
+    document.addEventListener("click", (e) => {
+      document.querySelectorAll("details.wb-popover[open]").forEach((pop) => {
+        if (!pop.contains(e.target) || e.target.closest(".wb-menu-item")) {
+          pop.removeAttribute("open");
+        }
+      });
+    });
 
     // Global keyboard shortcut: `/` or `Ctrl+K` / `Cmd+K` focuses product quickSearch (or historySearch on History tab)
     document.addEventListener("keydown", (e) => {

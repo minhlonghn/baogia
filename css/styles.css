@@ -93,6 +93,10 @@
   }
 }
 
+[hidden] {
+  display: none !important;
+}
+
 *,
 *::before,
 *::after {
@@ -480,7 +484,7 @@ body {
 .container {
   max-width: 1520px;
   margin: 0 auto;
-  padding: 18px 24px 48px;
+  padding: 14px 24px 44px;
 }
 
 .tab-panel {
@@ -494,7 +498,7 @@ body {
 .split-layout {
   display: grid;
   grid-template-columns: 1fr;
-  gap: 16px;
+  gap: 12px;
 }
 
 .split-layout.with-side-preview {
@@ -512,7 +516,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 12px;
 }
 
 .workspace-sheet {
@@ -2836,5 +2840,497 @@ details.terms-details[open] .terms-summary {
   .field.span-2,
   .field.span-3 {
     grid-column: span 1;
+  }
+}
+
+/* =========================================================
+   SINGLE-SCREEN DESKTOP WORKBENCH (DECLUTTERED ARCHITECTURE)
+   ========================================================= */
+
+/* Popover Dropdown Menus (System Menu & Table Options Menu) */
+.wb-popover {
+  position: relative;
+  display: inline-block;
+}
+
+.wb-popover > summary {
+  list-style: none;
+}
+
+.wb-popover > summary::-webkit-details-marker {
+  display: none;
+}
+
+.wb-popover-trigger {
+  gap: 6px;
+}
+
+.wb-chevron {
+  color: var(--label-tertiary);
+  transition: transform 160ms var(--ease-out);
+  flex-shrink: 0;
+}
+
+.wb-popover[open] > summary .wb-chevron,
+.wb-summary-chip.is-open .wb-chevron,
+.wb-terms-btn.is-open .wb-chevron {
+  transform: rotate(180deg);
+}
+
+.wb-sync-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--label-tertiary);
+  flex-shrink: 0;
+}
+
+.wb-sync-dot.connected {
+  background: var(--signal-success);
+}
+
+.wb-sync-dot.offline {
+  background: var(--trace-accent);
+}
+
+.wb-popover-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  z-index: 60;
+  min-width: 248px;
+  background: var(--bg-surface);
+  border: 1px solid var(--separator-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-popover);
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.wb-popover-right {
+  right: 0;
+}
+
+.wb-popover-status {
+  padding: 7px 10px 8px;
+  border-bottom: 1px solid var(--separator);
+}
+
+.wb-popover-group {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.wb-popover-group + .wb-popover-group {
+  padding-top: 4px;
+  border-top: 1px solid var(--separator);
+}
+
+.wb-menu-item {
+  appearance: none;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  border-radius: var(--radius-md);
+  padding: 8px 10px;
+  font-family: inherit;
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--label-primary);
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: background-color 140ms var(--ease-out), color 140ms var(--ease-out);
+}
+
+.wb-menu-item:hover {
+  background: var(--bg-canvas);
+}
+
+.wb-menu-item.is-danger {
+  color: var(--signal-danger);
+}
+
+.wb-menu-item.is-danger:hover {
+  background: var(--signal-danger-bg);
+}
+
+.wb-menu-toggle {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 10px;
+  border-radius: var(--radius-md);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  color: var(--label-primary);
+  cursor: pointer;
+  user-select: none;
+}
+
+.wb-menu-toggle:hover {
+  background: var(--bg-canvas);
+}
+
+.wb-menu-toggle input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: var(--accent-btn);
+  cursor: pointer;
+  margin: 0;
+}
+
+/* Compact 1-Line Config & Summary Bar */
+.wb-config-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 18px;
+  background: var(--bg-band);
+  border-bottom: 1px solid var(--separator);
+  border-top-left-radius: var(--radius-sheet);
+  border-top-right-radius: var(--radius-sheet);
+}
+
+.wb-config-switches {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.wb-inline-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.wb-inline-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--label-secondary);
+  white-space: nowrap;
+}
+
+.wb-bar-sep {
+  width: 1px;
+  height: 18px;
+  background: var(--separator);
+  flex-shrink: 0;
+}
+
+.wb-config-bar .type-switch-btn {
+  min-height: 27px;
+  padding: 3px 11px;
+  font-size: 0.78125rem;
+}
+
+.wb-summary-chip {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px;
+  min-height: 31px;
+  border-radius: var(--radius-capsule);
+  border: 1px solid var(--separator);
+  background: var(--bg-surface);
+  font-family: inherit;
+  font-size: 0.78125rem;
+  color: var(--label-secondary);
+  cursor: pointer;
+  transition: border-color 150ms var(--ease-out), background-color 150ms var(--ease-out);
+}
+
+.wb-summary-chip:hover,
+.wb-summary-chip.is-open {
+  border-color: var(--input-border-hover);
+  background: var(--bg-surface);
+}
+
+.wb-summary-text {
+  color: var(--label-secondary);
+  white-space: nowrap;
+}
+
+.wb-summary-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: var(--label-primary);
+  padding-left: 10px;
+  border-left: 1px solid var(--separator);
+  white-space: nowrap;
+}
+
+/* Collapsible Drawers (Metadata/NVKD & Detailed Terms) */
+.wb-drawer {
+  border-bottom: 1px solid var(--separator);
+  background: var(--bg-band);
+}
+
+#termsDrawer.wb-drawer {
+  border-top: 1px solid var(--separator);
+  border-bottom: 0;
+  border-bottom-left-radius: var(--radius-sheet);
+  border-bottom-right-radius: var(--radius-sheet);
+}
+
+.wb-meta-nvkd-split {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+}
+
+.wb-drawer-col {
+  padding: 14px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.wb-drawer-col-tinted {
+  border-left: 1px solid var(--separator);
+  background: var(--bg-surface);
+}
+
+.wb-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.wb-rep-select {
+  width: auto;
+  min-width: 210px;
+  min-height: 32px;
+  padding: 4px 28px 4px 11px;
+  font-size: 0.78125rem;
+  border-radius: var(--radius-capsule);
+}
+
+.wb-meta-fields-grid {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1fr 0.85fr;
+  gap: 10px;
+}
+
+.wb-rep-fields-grid {
+  display: grid;
+  grid-template-columns: 1.15fr 0.95fr 1.1fr;
+  gap: 10px;
+}
+
+.wb-two-col-inline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+
+/* Essential 4-Field Customer Band (Compact 2-Row Grid) */
+.wb-customer-band {
+  padding: 12px 18px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.wb-customer-band .field {
+  gap: 3px;
+}
+
+.wb-customer-band .input {
+  min-height: 34px;
+  padding: 5px 10px;
+}
+
+.wb-customer-row-top {
+  display: grid;
+  grid-template-columns: 1.55fr 1fr 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.wb-customer-row-bottom {
+  display: grid;
+  grid-template-columns: 1.25fr auto;
+  gap: 14px;
+  align-items: start;
+}
+
+.wb-field-caption {
+  font-size: 0.78125rem;
+  font-weight: 500;
+  color: var(--label-secondary);
+}
+
+.wb-payment-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+}
+
+.wb-terms-btn.is-open {
+  background: var(--d-raised, #ECECEF);
+  border-color: var(--input-border-hover);
+}
+
+/* Centerpiece Product Command Bar (Search + Qty + CK% + VAT% in 1 Row) */
+.wb-command-bar {
+  padding: 12px 18px;
+  background: var(--bg-band);
+  border-bottom: 1px solid var(--separator);
+  border-top-left-radius: var(--radius-sheet);
+  border-top-right-radius: var(--radius-sheet);
+}
+
+.wb-command-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+}
+
+.wb-search-col {
+  flex: 1 1 320px;
+  min-width: 240px;
+}
+
+.wb-inline-control {
+  display: inline-flex;
+  align-items: center;
+  height: 36px;
+  background: var(--bg-surface);
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius-capsule);
+  padding: 0 4px 0 11px;
+  gap: 4px;
+}
+
+.wb-inline-control:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-ring);
+}
+
+.wb-ctrl-prefix {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--label-secondary);
+  white-space: nowrap;
+  user-select: none;
+}
+
+.wb-inline-control .input {
+  border: 0 !important;
+  box-shadow: none !important;
+  background: transparent;
+  min-height: 32px;
+  height: 32px;
+  padding: 2px 6px;
+  font-weight: 600;
+}
+
+.wb-qty-input {
+  width: 54px !important;
+}
+
+.wb-pct-input {
+  width: 52px !important;
+}
+
+.wb-pricing-cluster {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 7px;
+}
+
+/* Compact Table Sub-Bar */
+.wb-table-subbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 14px;
+  padding: 8px 18px;
+  background: var(--bg-surface);
+  border-bottom: 1px solid var(--separator);
+}
+
+.wb-table-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.wb-table-heading {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  color: var(--label-primary);
+}
+
+.wb-count-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: var(--radius-capsule);
+  background: var(--bg-canvas);
+  border: 1px solid var(--separator);
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--label-secondary);
+}
+
+/* Responsive Breakpoints for Workbench */
+.split-layout.with-side-preview .wb-customer-row-bottom,
+.split-layout.with-side-preview .wb-meta-nvkd-split {
+  grid-template-columns: 1fr;
+}
+
+.split-layout.with-side-preview .wb-drawer-col-tinted {
+  border-left: 0;
+  border-top: 1px solid var(--separator);
+}
+
+@media (max-width: 1120px) {
+  .wb-customer-row-bottom,
+  .wb-meta-nvkd-split {
+    grid-template-columns: 1fr;
+  }
+  .wb-drawer-col-tinted {
+    border-left: 0;
+    border-top: 1px solid var(--separator);
+  }
+  .wb-meta-fields-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 780px) {
+  .wb-customer-row-top,
+  .wb-rep-fields-grid,
+  .wb-two-col-inline {
+    grid-template-columns: 1fr;
+  }
+  .wb-bar-sep {
+    display: none;
+  }
+  .wb-summary-chip {
+    width: 100%;
+    justify-content: space-between;
   }
 }

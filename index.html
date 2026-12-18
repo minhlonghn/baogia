@@ -35,8 +35,8 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./css/desktop-tokens.css?v=20261218j">
-  <link rel="stylesheet" href="./css/styles.css?v=20261218j">
+  <link rel="stylesheet" href="./css/desktop-tokens.css?v=20261218k">
+  <link rel="stylesheet" href="./css/styles.css?v=20261218k">
 </head>
 <body>
   <header class="app-header">
@@ -61,7 +61,7 @@
       </nav>
 
       <div class="toolbar-trailing">
-        <label class="switch-control" for="chkSidePreview">
+        <label class="switch-control" for="chkSidePreview" title="Bật/tắt khung xem trước A4 song song bên phải">
           <input type="checkbox" id="chkSidePreview">
           <span class="switch-track" aria-hidden="true"></span>
           <span class="switch-label">Xem song song</span>
@@ -73,49 +73,57 @@
           </svg>
           <span>Báo giá mới</span>
         </button>
-        <a href="./mobile.html?mobile=1" id="btnNavMobileUi" class="btn btn-secondary btn-sm" title="Mở giao diện Mobile riêng biệt">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
-            <line x1="12" y1="18" x2="12.01" y2="18"></line>
-          </svg>
-          <span>Mobile</span>
-        </a>
-        <button type="button" id="btnAdminToggle" class="btn btn-ghost btn-sm" title="Đăng nhập Admin">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-            <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-          </svg>
-          <span>Admin</span>
-        </button>
-      </div>
-    </div>
 
-    <div id="adminTopControls" class="topbar-admin-controls toolbar-admin-strip" style="display:none;">
-      <div class="admin-strip-left">
-        <span id="syncStatusPill" class="status-pill">Đang tải danh mục...</span>
-      </div>
-      <div class="admin-strip-actions">
-        <button type="button" id="btnSyncNow" class="btn btn-secondary btn-sm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <polyline points="23 4 23 10 17 10"></polyline>
-            <polyline points="1 20 1 14 7 14"></polyline>
-            <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
-          </svg>
-          <span>Đồng bộ Sheet</span>
-        </button>
-        <button type="button" id="btnOpenConfig" class="btn btn-secondary btn-sm">Cấu hình Google Sheets…</button>
-        <button type="button" id="btnExportHtml" class="btn btn-secondary btn-sm" style="display:none;">Xuất file HTML</button>
-        <button type="button" id="btnExportExcel" class="btn btn-secondary btn-excel btn-sm">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-            <polyline points="14 2 14 8 20 8"></polyline>
-            <line x1="8" y1="13" x2="16" y2="13"></line>
-            <line x1="8" y1="17" x2="16" y2="17"></line>
-          </svg>
-          <span>Xuất file Excel</span>
-        </button>
-        <button type="button" id="btnPrintPdf" class="btn btn-secondary btn-sm">In / Lưu PDF</button>
-        <button type="button" id="btnSaveQuote" class="btn btn-primary btn-sm">Lưu báo giá</button>
+        <details id="sysMenuDetails" class="wb-popover">
+          <summary id="sysMenuTrigger" class="btn btn-secondary btn-sm wb-popover-trigger">
+            <span id="sysSyncDot" class="wb-sync-dot" aria-hidden="true"></span>
+            <span id="sysMenuLabel">Hệ thống</span>
+            <svg class="wb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </summary>
+          <div class="wb-popover-panel wb-popover-right">
+            <div class="wb-popover-status">
+              <span id="syncStatusPill" class="status-pill">Đang tải danh mục...</span>
+            </div>
+            <div id="adminTopControls" class="wb-popover-group" style="display:none;">
+              <button type="button" id="btnSyncNow" class="wb-menu-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="23 4 23 10 17 10"></polyline>
+                  <polyline points="1 20 1 14 7 14"></polyline>
+                  <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                </svg>
+                <span>Đồng bộ Google Sheets</span>
+              </button>
+              <button type="button" id="btnOpenConfig" class="wb-menu-item">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="3"></circle>
+                  <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                </svg>
+                <span>Cấu hình Google Sheets…</span>
+              </button>
+              <button type="button" id="btnExportHtml" style="display:none;">Xuất file HTML</button>
+              <button type="button" id="btnExportExcel" style="display:none;">Xuất file Excel</button>
+              <button type="button" id="btnPrintPdf" style="display:none;">In / Lưu PDF</button>
+            </div>
+            <div class="wb-popover-group">
+              <a href="./mobile.html?mobile=1" id="btnNavMobileUi" class="wb-menu-item" title="Mở giao diện Mobile riêng biệt">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
+                  <line x1="12" y1="18" x2="12.01" y2="18"></line>
+                </svg>
+                <span>Mở giao diện Mobile</span>
+              </a>
+              <button type="button" id="btnAdminToggle" class="wb-menu-item" title="Đăng nhập / Thoát chế độ Admin">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                </svg>
+                <span>Đăng nhập Admin</span>
+              </button>
+            </div>
+          </div>
+        </details>
       </div>
     </div>
   </header>
@@ -125,161 +133,172 @@
     <section id="tab-editor" class="tab-panel active" role="tabpanel" aria-labelledby="tabBtnEditor">
       <div id="editorSplitLayout" class="split-layout">
         <div class="editor-main-column">
-          <!-- Workspace Sheet 1: Quote Metadata, Customer & Sales Rep -->
-          <section class="workspace-sheet" aria-labelledby="headingQuoteInfo">
-            <div class="sheet-band sheet-header-band">
-              <div class="sheet-title-bar">
-                <div class="sheet-heading-block">
-                  <h2 id="headingQuoteInfo" class="sheet-title">Thông tin báo giá</h2>
-                  <p id="descQuoteInfo" class="sheet-desc">Đơn vị phát hành, khách hàng &amp; nhân viên phụ trách</p>
-                </div>
-                <div class="sheet-switches-wrap">
-                  <div class="quote-type-block">
-                    <span class="quote-type-label">Header báo giá (Đơn vị)</span>
-                    <div id="headerUnitSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn Header đơn vị phát hành báo giá">
-                      <button type="button" class="type-switch-btn active" data-header-unit="minhlong" role="radio" aria-checked="true">Minh Long I</button>
-                      <button type="button" class="type-switch-btn" data-header-unit="maingocanh" role="radio" aria-checked="false">Mai Ngọc Anh</button>
-                      <button type="button" class="type-switch-btn" data-header-unit="qrc" role="radio" aria-checked="false">QRC Việt Nam</button>
-                    </div>
-                  </div>
-                  <div class="quote-type-block">
-                    <span class="quote-type-label">Loại mẫu báo giá</span>
-                    <div id="quoteTypeSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn loại mẫu báo giá">
-                      <button type="button" class="type-switch-btn active" data-quote-type="standard" role="radio" aria-checked="true">Báo giá thường</button>
-                      <button type="button" class="type-switch-btn" data-quote-type="b2b" role="radio" aria-checked="false">Báo giá B2B (In ấn / Quà tặng)</button>
-                    </div>
+          <!-- Workspace Sheet 1: Compact Config Strip + Essential 4-Field Customer Grid -->
+          <section class="workspace-sheet wb-top-sheet" aria-label="Thông tin khách hàng và cấu hình báo giá">
+            <!-- Compact 1-Line Config & Summary Strip -->
+            <div class="wb-config-bar">
+              <div class="wb-config-switches">
+                <div class="wb-inline-switch">
+                  <span class="wb-inline-label">Đơn vị</span>
+                  <div id="headerUnitSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn Header đơn vị phát hành báo giá">
+                    <button type="button" class="type-switch-btn active" data-header-unit="minhlong" role="radio" aria-checked="true">Minh Long I</button>
+                    <button type="button" class="type-switch-btn" data-header-unit="maingocanh" role="radio" aria-checked="false">Mai Ngọc Anh</button>
+                    <button type="button" class="type-switch-btn" data-header-unit="qrc" role="radio" aria-checked="false">QRC Việt Nam</button>
                   </div>
                 </div>
-              </div>
-              <div class="quote-meta-grid">
-                <div class="field">
-                  <label for="fSoBg">Số BG</label>
-                  <input type="text" id="fSoBg" class="input input-tabular" placeholder="VD: BG20261209/ML-01">
-                </div>
-                <div class="field">
-                  <label for="fNgayBg">Ngày báo giá</label>
-                  <input type="date" id="fNgayBg" class="input input-tabular">
-                </div>
-                <div class="field">
-                  <label for="fHieuLucDen">Hiệu lực đến ngày</label>
-                  <input type="date" id="fHieuLucDen" class="input input-tabular">
-                </div>
-                <div class="field">
-                  <label for="fVatPercent">VAT (%)</label>
-                  <input type="number" id="fVatPercent" class="input input-tabular" min="0" max="100" step="1" value="8">
-                </div>
-                <div class="field">
-                  <label for="fGlobalDiscount">Chiết khấu mặc định (%)</label>
-                  <div class="input-group">
-                    <input type="number" id="fGlobalDiscount" class="input input-tabular" min="0" max="100" step="0.5" value="10">
-                    <button type="button" id="btnApplyAllDiscount" class="btn btn-secondary btn-sm" title="Áp dụng % chiết khấu này cho toàn bộ các dòng">Áp dụng tất cả</button>
-                  </div>
-                </div>
-                <div class="field">
-                  <label for="fDiaDanhKy">Địa danh ngày ký</label>
-                  <input type="text" id="fDiaDanhKy" class="input" placeholder="Hà Nội">
-                </div>
-              </div>
-            </div>
-
-            <!-- Architectural 2-Column Split: Customer vs NVKD (Zero nested card cages) -->
-            <div class="party-split">
-              <div class="party-col party-col-customer">
-                <div class="party-col-head">
-                  <div>
-                    <h3 class="party-heading">Khách hàng &amp; Liên hệ nhận báo giá</h3>
-                  </div>
-                </div>
-                <div class="party-fields">
-                  <div class="field span-2">
-                    <label for="fTenKhachHang">Tên khách hàng / Công ty (Kính gửi) <span class="req-mark" aria-hidden="true">*</span></label>
-                    <input type="text" id="fTenKhachHang" class="input" required placeholder="VD: Công ty TNHH HALORA">
-                    <span id="errTenKhachHang" class="field-error" aria-live="polite"></span>
-                  </div>
-                  <div class="field">
-                    <label for="fNguoiLienHe">Người liên hệ <span class="req-mark" aria-hidden="true">*</span></label>
-                    <input type="text" id="fNguoiLienHe" class="input" required placeholder="VD: Anh/Chị Lan">
-                    <span id="errNguoiLienHe" class="field-error" aria-live="polite"></span>
-                  </div>
-                  <div class="field">
-                    <label for="fTelKh">Số điện thoại khách hàng <span class="req-mark" aria-hidden="true">*</span></label>
-                    <input type="tel" id="fTelKh" class="input input-tabular" inputmode="numeric" maxlength="16" required placeholder="10–11 số (VD: 0912345678 / 02438123456)">
-                    <span id="errTelKh" class="field-error" aria-live="polite"></span>
-                  </div>
-                  <div class="field span-2">
-                    <label for="fDiaChi">Địa chỉ khách hàng <span class="req-mark" aria-hidden="true">*</span></label>
-                    <input type="text" id="fDiaChi" class="input" required placeholder="Địa chỉ giao hàng hoặc trụ sở công ty">
-                    <span id="errDiaChi" class="field-error" aria-live="polite"></span>
+                <span class="wb-bar-sep" aria-hidden="true"></span>
+                <div class="wb-inline-switch">
+                  <span class="wb-inline-label">Mẫu</span>
+                  <div id="quoteTypeSwitch" class="segmented-control quote-type-switch" role="radiogroup" aria-label="Chọn loại mẫu báo giá">
+                    <button type="button" class="type-switch-btn active" data-quote-type="standard" role="radio" aria-checked="true">Thường</button>
+                    <button type="button" class="type-switch-btn" data-quote-type="b2b" role="radio" aria-checked="false">B2B (In ấn / Quà tặng)</button>
                   </div>
                 </div>
               </div>
 
-              <div class="party-col party-col-rep">
-                <div class="party-col-head">
-                  <div>
-                    <h3 class="party-heading">Nhân viên kinh doanh (NVKD)</h3>
-                  </div>
-                  <div class="header-actions rep-header-actions">
-                    <button type="button" id="btnSaveRepLocal" class="btn btn-secondary btn-sm">Lưu NVKD</button>
-                    <button type="button" id="btnDeleteRepLocal" class="btn btn-danger-soft btn-sm" style="display:none;">Xóa</button>
-                  </div>
-                </div>
-                <div class="rep-selector-bar">
-                  <div class="field rep-select-field">
-                    <label for="fRepSelect">Chọn NVKD đã lưu trên máy</label>
-                    <select id="fRepSelect" class="select">
-                      <option value="__new__">+ Nhập NVKD mới</option>
-                    </select>
-                  </div>
-                </div>
-                <div class="party-fields">
-                  <div class="field span-2">
-                    <label for="fTenNvkd">Tên NVKD</label>
-                    <input type="text" id="fTenNvkd" class="input" placeholder="Tên nhân viên kinh doanh">
-                  </div>
-                  <div class="field">
-                    <label for="fTelNvkd">Số điện thoại NVKD</label>
-                    <input type="tel" id="fTelNvkd" class="input input-tabular" inputmode="tel" placeholder="SĐT nhân viên kinh doanh">
-                  </div>
-                  <div class="field">
-                    <label for="fEmailNvkd">Email NVKD</label>
-                    <input type="email" id="fEmailNvkd" class="input" placeholder="email@minhlong.com">
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="terms-wrap">
-              <details class="terms-details" open>
-                <summary class="terms-summary">
-                  <svg class="disclosure-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="9 18 15 12 9 6"></polyline>
+              <button type="button" id="btnToggleMetaDrawer" class="wb-summary-chip" aria-expanded="false" aria-controls="metaNvkdDrawer" title="Mở chỉnh Số báo giá, Ngày hiệu lực và Nhân viên kinh doanh">
+                <span id="metaSummaryText" class="wb-summary-text input-tabular">--</span>
+                <span class="wb-summary-edit">
+                  <span>Sửa thông số &amp; NVKD</span>
+                  <svg class="wb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
-                  <span>Ghi chú, phương thức thanh toán, giao hàng &amp; tài khoản chuyển khoản</span>
-                </summary>
-                <div class="terms-split">
-                  <div class="terms-col">
-                    <div class="terms-group-head">
-                      <h3 class="party-heading">Ghi chú &amp; địa điểm giao hàng</h3>
-                    </div>
-                    <div class="terms-fields">
-                      <div class="field">
-                        <label for="fGhiChu">Nội dung ghi chú (hỗ trợ xuống dòng)</label>
-                        <textarea id="fGhiChu" class="textarea textarea-compact" rows="2" placeholder="Giá trên đã bao gồm VAT (8%)."></textarea>
-                      </div>
-                      <div class="field">
-                        <label for="fDiaDiemGiaoHang">Địa điểm nhận / giao hàng</label>
-                        <input type="text" id="fDiaDiemGiaoHang" class="input" placeholder="Tại Kho của Khách hàng tại nội thành Hà nội.">
-                      </div>
-                    </div>
+                </span>
+              </button>
+            </div>
 
-                    <div class="terms-divider"></div>
-
-                    <div class="terms-group-head">
-                      <h3 class="party-heading">Tài khoản nhận chuyển khoản</h3>
-                      <span class="bank-sync-hint">Tự động theo Header</span>
+            <!-- Collapsible Drawer 1: Quote Metadata & NVKD (Hidden by default so daily workflow stays 100% uncluttered) -->
+            <div id="metaNvkdDrawer" class="wb-drawer" hidden>
+              <div class="wb-meta-nvkd-split">
+                <div class="wb-drawer-col">
+                  <div class="wb-drawer-head">
+                    <h3 class="party-heading">Thông số phiếu báo giá</h3>
+                  </div>
+                  <div class="wb-meta-fields-grid">
+                    <div class="field">
+                      <label for="fSoBg">Số báo giá</label>
+                      <input type="text" id="fSoBg" class="input input-tabular" placeholder="VD: BG20261209/ML-01">
                     </div>
-                    <div class="terms-fields">
+                    <div class="field">
+                      <label for="fNgayBg">Ngày báo giá</label>
+                      <input type="date" id="fNgayBg" class="input input-tabular">
+                    </div>
+                    <div class="field">
+                      <label for="fHieuLucDen">Hiệu lực đến ngày</label>
+                      <input type="date" id="fHieuLucDen" class="input input-tabular">
+                    </div>
+                    <div class="field">
+                      <label for="fDiaDanhKy">Địa danh ngày ký</label>
+                      <input type="text" id="fDiaDanhKy" class="input" placeholder="Hà Nội">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="wb-drawer-col wb-drawer-col-tinted">
+                  <div class="wb-drawer-head">
+                    <h3 class="party-heading">Nhân viên kinh doanh (NVKD)</h3>
+                    <div class="header-actions rep-header-actions">
+                      <select id="fRepSelect" class="select wb-rep-select" aria-label="Chọn NVKD đã lưu">
+                        <option value="__new__">+ Nhập NVKD mới</option>
+                      </select>
+                      <button type="button" id="btnSaveRepLocal" class="btn btn-secondary btn-sm">Lưu NVKD</button>
+                      <button type="button" id="btnDeleteRepLocal" class="btn btn-danger-soft btn-sm" style="display:none;">Xóa</button>
+                    </div>
+                  </div>
+                  <div class="wb-rep-fields-grid">
+                    <div class="field">
+                      <label for="fTenNvkd">Tên NVKD</label>
+                      <input type="text" id="fTenNvkd" class="input" placeholder="Tên nhân viên kinh doanh">
+                    </div>
+                    <div class="field">
+                      <label for="fTelNvkd">Số điện thoại NVKD</label>
+                      <input type="tel" id="fTelNvkd" class="input input-tabular" inputmode="tel" placeholder="SĐT NVKD">
+                    </div>
+                    <div class="field">
+                      <label for="fEmailNvkd">Email NVKD</label>
+                      <input type="email" id="fEmailNvkd" class="input" placeholder="email@minhlong.com">
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Essential 4-Field Customer Grid + Inline Payment Quick-Pills (Always immediately visible!) -->
+            <div class="wb-customer-band">
+              <div class="wb-customer-row-top">
+                <div class="field">
+                  <label for="fTenKhachHang">Tên khách hàng / Công ty (Kính gửi) <span class="req-mark" aria-hidden="true">*</span></label>
+                  <input type="text" id="fTenKhachHang" class="input" required placeholder="VD: Công ty TNHH HALORA">
+                  <span id="errTenKhachHang" class="field-error" aria-live="polite"></span>
+                </div>
+                <div class="field">
+                  <label for="fNguoiLienHe">Người liên hệ <span class="req-mark" aria-hidden="true">*</span></label>
+                  <input type="text" id="fNguoiLienHe" class="input" required placeholder="VD: Anh/Chị Lan">
+                  <span id="errNguoiLienHe" class="field-error" aria-live="polite"></span>
+                </div>
+                <div class="field">
+                  <label for="fTelKh">Số điện thoại khách hàng <span class="req-mark" aria-hidden="true">*</span></label>
+                  <input type="tel" id="fTelKh" class="input input-tabular" inputmode="numeric" maxlength="16" required placeholder="10–11 số (VD: 0912345678)">
+                  <span id="errTelKh" class="field-error" aria-live="polite"></span>
+                </div>
+              </div>
+
+              <div class="wb-customer-row-bottom">
+                <div class="field wb-addr-field">
+                  <label for="fDiaChi">Địa chỉ khách hàng <span class="req-mark" aria-hidden="true">*</span></label>
+                  <input type="text" id="fDiaChi" class="input" required placeholder="Địa chỉ giao hàng hoặc trụ sở khách hàng">
+                  <span id="errDiaChi" class="field-error" aria-live="polite"></span>
+                </div>
+
+                <div class="wb-payment-inline">
+                  <div class="field">
+                    <span class="wb-field-caption">Phương thức thanh toán</span>
+                    <div class="wb-payment-controls">
+                      <div id="ptttPresetGroup" class="preset-pills" role="group" aria-label="Chọn tỷ lệ thanh toán">
+                        <button type="button" class="preset-pill" data-pttt-preset="100">100%</button>
+                        <button type="button" class="preset-pill" data-pttt-preset="50-50">50-50</button>
+                        <button type="button" class="preset-pill" data-pttt-preset="30-70">30-70</button>
+                        <button type="button" class="preset-pill" data-pttt-preset="70-30">70-30</button>
+                        <button type="button" class="preset-pill" data-pttt-preset="b2b-50-50">HĐ 50-50</button>
+                      </div>
+                      <button type="button" id="btnToggleTermsDrawer" class="btn btn-secondary btn-sm wb-terms-btn" aria-expanded="false" aria-controls="termsDrawer" title="Mở sửa chi tiết Ghi chú, Địa điểm giao hàng &amp; Tài khoản chuyển khoản">
+                        <span>Ghi chú &amp; TK</span>
+                        <svg class="wb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="6 9 12 15 18 9"></polyline>
+                        </svg>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- Collapsible Drawer 2: Detailed Notes, Delivery Address, Bank Account & Payment Wording -->
+            <div id="termsDrawer" class="wb-drawer" hidden>
+              <div class="terms-split">
+                <div class="terms-col">
+                  <div class="terms-group-head">
+                    <h3 class="party-heading">Ghi chú &amp; địa điểm giao hàng</h3>
+                  </div>
+                  <div class="terms-fields">
+                    <div class="field">
+                      <label for="fGhiChu">Nội dung ghi chú (hỗ trợ xuống dòng)</label>
+                      <textarea id="fGhiChu" class="textarea textarea-compact" rows="2" placeholder="Giá trên đã bao gồm VAT (8%)."></textarea>
+                    </div>
+                    <div class="field">
+                      <label for="fDiaDiemGiaoHang">Địa điểm nhận / giao hàng</label>
+                      <input type="text" id="fDiaDiemGiaoHang" class="input" placeholder="Tại Kho của Khách hàng tại nội thành Hà nội.">
+                    </div>
+                  </div>
+                </div>
+
+                <div class="terms-col terms-col-right">
+                  <div class="terms-group-head">
+                    <h3 class="party-heading">Câu chữ thanh toán &amp; Tài khoản nhận</h3>
+                    <span class="bank-sync-hint">STK tự động theo Đơn vị</span>
+                  </div>
+                  <div class="terms-fields">
+                    <div class="wb-two-col-inline">
                       <div class="field">
                         <label for="fTkTen">Tên tài khoản</label>
                         <input type="text" id="fTkTen" class="input">
@@ -289,71 +308,73 @@
                         <input type="text" id="fTkSo" class="input">
                       </div>
                     </div>
-                  </div>
-
-                  <div class="terms-col terms-col-right">
-                    <div class="terms-group-head">
-                      <h3 class="party-heading">Phương thức thanh toán</h3>
-                      <div id="ptttPresetGroup" class="preset-pills" role="group" aria-label="Chọn tỷ lệ thanh toán">
-                        <button type="button" class="preset-pill" data-pttt-preset="100">100%</button>
-                        <button type="button" class="preset-pill" data-pttt-preset="50-50">50-50</button>
-                        <button type="button" class="preset-pill" data-pttt-preset="30-70">30-70</button>
-                        <button type="button" class="preset-pill" data-pttt-preset="70-30">70-30</button>
-                        <button type="button" class="preset-pill" data-pttt-preset="b2b-50-50">HĐ 50-50</button>
-                      </div>
+                    <div class="field">
+                      <label for="fPtttTitle">Tiêu đề thanh toán</label>
+                      <input type="text" id="fPtttTitle" class="input">
                     </div>
-                    <div class="terms-fields">
+                    <div class="wb-two-col-inline">
                       <div class="field">
-                        <label for="fPtttTitle">Tiêu đề phương thức</label>
-                        <input type="text" id="fPtttTitle" class="input">
-                      </div>
-                      <div class="field">
-                        <label for="fPtttLine1">Chi tiết thanh toán (dòng 1)</label>
+                        <label for="fPtttLine1">Chi tiết đợt 1</label>
                         <input type="text" id="fPtttLine1" class="input">
                       </div>
                       <div class="field">
-                        <label for="fPtttLine2">Chi tiết thanh toán đợt 2 (dòng 2, tùy chọn)</label>
-                        <input type="text" id="fPtttLine2" class="input" placeholder="Để trống nếu không cần dòng 2">
+                        <label for="fPtttLine2">Chi tiết đợt 2 (tùy chọn)</label>
+                        <input type="text" id="fPtttLine2" class="input" placeholder="Để trống nếu 1 đợt">
                       </div>
                     </div>
                   </div>
                 </div>
-              </details>
+              </div>
             </div>
           </section>
 
-          <!-- Workspace Sheet 2: Products Table & Totals Ledger -->
-          <section class="workspace-sheet" aria-labelledby="headingProducts">
-            <div class="sheet-band sheet-topbar">
-              <div>
-                <h2 id="headingProducts" class="sheet-title">Danh sách sản phẩm</h2>
-                <p id="descProducts" class="sheet-desc">Tra nhanh trong 10.566 mã Minh Long I hoặc nhập sản phẩm ngoài</p>
+          <!-- Workspace Sheet 2: Centerpiece Product Search, Pricing Controls, Table & Sticky Totals -->
+          <section class="workspace-sheet wb-products-sheet" aria-labelledby="headingProducts">
+            <!-- Unified Search + Discount/VAT Command Bar -->
+            <div class="wb-command-bar">
+              <div class="wb-command-row">
+                <div class="field autocomplete-wrap wb-search-col">
+                  <div class="search-field-wrap">
+                    <svg class="search-leading-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <circle cx="11" cy="11" r="8"></circle>
+                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                    </svg>
+                    <input type="text" id="quickSearch" class="input input-search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="quickAutocomplete" aria-label="Tìm mã sản phẩm hoặc tên hàng" placeholder="Tìm nhanh mã MSP (vd: 031199000) hoặc tên sản phẩm...">
+                    <span class="d-kbd-hint" aria-hidden="true">/ · Ctrl K</span>
+                  </div>
+                  <div id="quickAutocomplete" class="autocomplete-list" role="listbox" aria-label="Gợi ý sản phẩm"></div>
+                </div>
+
+                <div class="wb-inline-control" title="Số lượng thêm nhanh">
+                  <label for="quickQty" class="wb-ctrl-prefix">SL</label>
+                  <input type="number" id="quickQty" class="input input-num-center wb-qty-input" min="0" step="1" value="1">
+                  <input type="hidden" id="quickDiscount" value="10">
+                </div>
+
+                <button type="button" id="btnQuickAdd" class="btn btn-primary">+ Thêm SP</button>
+
+                <span class="wb-bar-sep" aria-hidden="true"></span>
+
+                <div class="wb-pricing-cluster">
+                  <div class="wb-inline-control" title="Chiết khấu mặc định (%) cho sản phẩm">
+                    <label for="fGlobalDiscount" class="wb-ctrl-prefix">CK %</label>
+                    <input type="number" id="fGlobalDiscount" class="input input-num-center wb-pct-input" min="0" max="100" step="0.5" value="10">
+                  </div>
+                  <button type="button" id="btnApplyAllDiscount" class="btn btn-secondary btn-sm" title="Áp dụng % chiết khấu này cho toàn bộ các dòng trong bảng">Áp tất cả</button>
+                  <div class="wb-inline-control" title="Thuế suất VAT (%)">
+                    <label for="fVatPercent" class="wb-ctrl-prefix">VAT %</label>
+                    <input type="number" id="fVatPercent" class="input input-num-center wb-pct-input" min="0" max="100" step="1" value="8">
+                  </div>
+                </div>
               </div>
-              <div class="header-actions">
-                <label id="wrapHideRetailPrice" class="switch-control" for="fHideRetailPrice" title="Ẩn cột giá lẻ khi xem trước và xuất file">
-                  <input type="checkbox" id="fHideRetailPrice">
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-label">Ẩn giá lẻ khi xuất</span>
-                </label>
-                <label id="wrapHideDiscount" class="switch-control" for="fHideDiscount" title="Ẩn cột chiết khấu (CK) khi xem trước và xuất file">
-                  <input type="checkbox" id="fHideDiscount">
-                  <span class="switch-track" aria-hidden="true"></span>
-                  <span class="switch-label">Ẩn chiết khấu khi xuất</span>
-                </label>
-                <button type="button" id="btnCheckQuoteStock" class="btn btn-secondary btn-sm" title="Kiểm tra Tồn thực &amp; Tồn ảo của các mã đang có trong báo giá">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M9 11l3 3L22 4"></path>
-                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
-                  </svg>
-                  <span>Kiểm tồn kho</span>
-                </button>
-                <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhanh nhiều mã…</button>
-                <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm" title="Thêm dòng sản phẩm ngoài danh mục Minh Long (hộp quà, túi giấy, bình giữ nhiệt, dịch vụ…)">+ Thêm SP ngoài ML</button>
-                <button type="button" id="btnClearItems" class="btn btn-danger-soft btn-sm">Xóa hết dòng</button>
+
+              <div id="matchedPreview" class="matched-preview">
+                <img id="matchedPreviewImg" src="" alt="" referrerpolicy="no-referrer">
+                <div id="matchedPreviewText"></div>
               </div>
             </div>
 
-            <!-- B2B Exclusive Controls Band: Print/Box/Bag Defaults, Whole-Order Shipping & Option Mode -->
+            <!-- B2B Exclusive Controls Band (Shown only when B2B template is active) -->
             <div id="b2bControlsBand" class="b2b-controls-band" style="display:none;">
               <div class="b2b-controls-top">
                 <div class="b2b-mode-group">
@@ -385,33 +406,52 @@
               </div>
             </div>
 
-            <div class="quick-add-band">
-              <div class="quick-add-row">
-                <div class="field autocomplete-wrap">
-                  <label for="quickSearch">Tìm &amp; thêm mã sản phẩm (MSP hoặc tên hàng)</label>
-                  <div class="search-field-wrap">
-                    <svg class="search-leading-icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <circle cx="11" cy="11" r="8"></circle>
-                      <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
-                    </svg>
-                    <input type="text" id="quickSearch" class="input input-search" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="quickAutocomplete" placeholder="Nhập mã MSP (vd: 031199000) hoặc tên sản phẩm...">
-                    <span class="d-kbd-hint" aria-hidden="true">/ · Ctrl K</span>
-                  </div>
-                  <div id="quickAutocomplete" class="autocomplete-list" role="listbox" aria-label="Gợi ý sản phẩm"></div>
-                </div>
-                <div class="field">
-                  <label for="quickQty">Số lượng</label>
-                  <input type="number" id="quickQty" class="input input-num-center" min="0" step="1" value="1">
-                </div>
-                <div class="field">
-                  <label for="quickDiscount">CK (%)</label>
-                  <input type="number" id="quickDiscount" class="input input-num-center" min="0" max="100" step="0.5" value="10">
-                </div>
-                <button type="button" id="btnQuickAdd" class="btn btn-primary">+ Thêm vào bảng</button>
+            <!-- Compact Table Action Sub-Bar -->
+            <div class="wb-table-subbar">
+              <div class="wb-table-title-group">
+                <h2 id="headingProducts" class="wb-table-heading">Danh sách sản phẩm</h2>
+                <span id="productCountBadge" class="wb-count-pill input-tabular">0 dòng</span>
               </div>
-              <div id="matchedPreview" class="matched-preview">
-                <img id="matchedPreviewImg" src="" alt="" referrerpolicy="no-referrer">
-                <div id="matchedPreviewText"></div>
+              <div class="header-actions">
+                <button type="button" id="btnCheckQuoteStock" class="btn btn-secondary btn-sm" title="Kiểm tra Tồn thực &amp; Tồn ảo của các mã đang có trong báo giá">
+                  <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4"></path>
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"></path>
+                  </svg>
+                  <span>Kiểm tồn</span>
+                </button>
+                <button type="button" id="btnOpenBulk" class="btn btn-secondary btn-sm">Nhập nhiều mã…</button>
+                <button type="button" id="btnAddBlankRow" class="btn btn-secondary btn-sm" title="Thêm dòng sản phẩm ngoài danh mục Minh Long (hộp quà, túi giấy, bình giữ nhiệt, dịch vụ…)">+ SP ngoài ML</button>
+
+                <details class="wb-popover">
+                  <summary class="btn btn-secondary btn-sm wb-popover-trigger">
+                    <span>Tùy chọn bảng</span>
+                    <svg class="wb-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 12 15 18 9"></polyline>
+                    </svg>
+                  </summary>
+                  <div class="wb-popover-panel wb-popover-right">
+                    <div class="wb-popover-group">
+                      <label id="wrapHideRetailPrice" class="wb-menu-toggle" for="fHideRetailPrice">
+                        <input type="checkbox" id="fHideRetailPrice">
+                        <span>Ẩn cột Giá lẻ khi xuất file</span>
+                      </label>
+                      <label id="wrapHideDiscount" class="wb-menu-toggle" for="fHideDiscount">
+                        <input type="checkbox" id="fHideDiscount">
+                        <span>Ẩn cột Chiết khấu (CK) khi xuất file</span>
+                      </label>
+                    </div>
+                    <div class="wb-popover-group">
+                      <button type="button" id="btnClearItems" class="wb-menu-item is-danger">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <polyline points="3 6 5 6 21 6"></polyline>
+                          <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                        </svg>
+                        <span>Xóa toàn bộ dòng sản phẩm</span>
+                      </button>
+                    </div>
+                  </div>
+                </details>
               </div>
             </div>
 
@@ -447,50 +487,58 @@
             <div class="totals-sticky-dock">
               <div class="d-champagne-trace" aria-hidden="true"></div>
               <div class="totals-band">
-              <div class="totals-stats">
-                <div class="stat-item">
-                  <span class="stat-label">Tổng số lượng</span>
-                  <span id="statTotalQty" class="stat-value">0</span>
+                <div class="totals-stats">
+                  <div class="stat-item">
+                    <span class="stat-label">Tổng SL</span>
+                    <span id="statTotalQty" class="stat-value">0</span>
+                  </div>
+                  <div id="statShippingItem" class="stat-item" style="display:none;">
+                    <span class="stat-label">Vận chuyển (-VAT)</span>
+                    <span id="statShipping" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">Trước VAT</span>
+                    <span id="statSubtotal" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-item">
+                    <span class="stat-label">VAT (<span id="statVatLabel">8</span>%)</span>
+                    <span id="statVat" class="stat-value">0</span>
+                  </div>
+                  <div class="stat-item stat-item-grand">
+                    <span id="statGrandLabel" class="stat-label">Tổng thanh toán</span>
+                    <span id="statGrandTotal" class="stat-value grand">0</span>
+                  </div>
+                  <span id="statB2bOptionsNote" class="b2b-options-note" style="display:none;">Chế độ nhiều phương án: ẩn dòng tổng cuối khi xuất file</span>
                 </div>
-                <div id="statShippingItem" class="stat-item" style="display:none;">
-                  <span class="stat-label">Vận chuyển (-VAT)</span>
-                  <span id="statShipping" class="stat-value">0</span>
-                </div>
-                <div class="stat-item">
-                  <span class="stat-label">Tổng tiền (-VAT)</span>
-                  <span id="statSubtotal" class="stat-value">0</span>
-                </div>
-                <div class="stat-item">
-                  <span class="stat-label">VAT (<span id="statVatLabel">8</span>%)</span>
-                  <span id="statVat" class="stat-value">0</span>
-                </div>
-                <div class="stat-item stat-item-grand">
-                  <span id="statGrandLabel" class="stat-label">Tổng tiền thanh toán</span>
-                  <span id="statGrandTotal" class="stat-value grand">0</span>
-                </div>
-                <span id="statB2bOptionsNote" class="b2b-options-note" style="display:none;">Đang chọn chế độ nhiều phương án: ẩn dòng tổng cuối khi xuất file</span>
-              </div>
 
-              <div class="totals-actions">
-                <button type="button" id="btnExportHtml2" class="btn btn-secondary" style="display:none;">Xuất file HTML</button>
-                <button type="button" id="btnExportExcel2" class="btn btn-secondary btn-excel" style="display:none;">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
-                    <polyline points="14 2 14 8 20 8"></polyline>
-                    <line x1="8" y1="13" x2="16" y2="13"></line>
-                    <line x1="8" y1="17" x2="16" y2="17"></line>
-                  </svg>
-                  <span>Xuất file Excel</span>
-                </button>
-                <button type="button" id="btnExportPdf2" class="btn btn-primary btn-pdf">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <polyline points="6 9 6 2 18 2 18 9"></polyline>
-                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
-                    <rect x="6" y="14" width="12" height="8"></rect>
-                  </svg>
-                  <span>Xuất báo giá PDF</span>
-                </button>
-              </div>
+                <div class="totals-actions">
+                  <button type="button" id="btnExportHtml2" class="btn btn-secondary" style="display:none;">Xuất file HTML</button>
+                  <button type="button" id="btnSaveQuote" class="btn btn-secondary" style="display:none;" title="Lưu báo giá này lên Google Sheets">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                      <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                      <polyline points="7 3 7 8 15 8"></polyline>
+                    </svg>
+                    <span>Lưu báo giá</span>
+                  </button>
+                  <button type="button" id="btnExportExcel2" class="btn btn-secondary btn-excel" style="display:none;">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+                      <polyline points="14 2 14 8 20 8"></polyline>
+                      <line x1="8" y1="13" x2="16" y2="13"></line>
+                      <line x1="8" y1="17" x2="16" y2="17"></line>
+                    </svg>
+                    <span>Xuất Excel</span>
+                  </button>
+                  <button type="button" id="btnExportPdf2" class="btn btn-primary btn-pdf">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                      <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                      <rect x="6" y="14" width="12" height="8"></rect>
+                    </svg>
+                    <span>Xuất báo giá PDF</span>
+                  </button>
+                </div>
               </div>
             </div>
           </section>
@@ -1283,7 +1331,7 @@
   <script src="./js/vendor/exceljs.min.js"></script>
   <script src="./js/excel-exporter.js?v=20261217a"></script>
   <script src="./js/contract-handover.js?v=20261218h"></script>
-  <script src="./js/app.js?v=20261218j"></script>
+  <script src="./js/app.js?v=20261218k"></script>
   <script src="./js/quote-stock-checker.js?v=20261217a"></script>
 </body>
 </html>
