@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="vi" data-style="taper-latch">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
+  <title>Báo Giá Minh Long I · Mobile</title>
+  <meta id="metaThemeColor" name="theme-color" content="#9EC6F8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Báo Giá ML">
+  <link rel="apple-touch-icon" sizes="180x180" href="./assets/apple-touch-icon.png?v=20261216f">
+  <link rel="icon" type="image/png" sizes="192x192" href="./assets/icon-192.png?v=20261216f">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./css/mobile-tokens.css?v=20261218b">
+  <link rel="stylesheet" href="./css/mobile.css?v=20261218b">
+</head>
+<body>
+  <!-- DESKTOP SIDE-BY-SIDE COMPARE HOST (active only when ?compare=1) -->
+  <div id="compareHostRoot" style="display:none; width:100%; flex:1; flex-direction:column;">
+    <header class="compare-topbar">
+      <div class="compare-brand">
+        <h1 class="compare-brand-title">Báo Giá Minh Long I — So sánh Giao diện Mobile (Stringers)</h1>
+        <span class="compare-brand-sub">Tương tác ở 1 máy sẽ đồng bộ tức thì sang máy bên cạnh</span>
+      </div>
+      <div class="compare-actions">
+        <a href="./mobile.html?compare=1" class="compare-pill-btn active">Song song (1 vs 2)</a>
+        <a href="./mobile.html?style=taper-latch" class="compare-pill-btn">Dùng Mã 1 · Taper Latch</a>
+        <a href="./mobile.html?style=champagne-trace" class="compare-pill-btn">Dùng Mã 2 · Champagne Trace</a>
+        <a href="./index.html" class="compare-pill-btn">Giao diện Desktop</a>
+      </div>
+    </header>
+    <main class="compare-stage">
+      <div class="phone-column">
+        <div class="phone-caption">
+          <span class="phone-caption-name">1 · Taper Latch (Light)</span>
+          <span class="phone-caption-tag">Sky wash · Thẻ xếp bậc · #0A7AFF</span>
+        </div>
+        <div class="iphone-bezel">
+          <iframe id="frameTaperLatch" class="iphone-screen-frame" src="./mobile.html?style=taper-latch&embed=1" title="Mã 1 Taper Latch"></iframe>
+        </div>
+      </div>
+      <div class="phone-column">
+        <div class="phone-caption">
+          <span class="phone-caption-name">2 · Champagne Trace (Dark)</span>
+          <span class="phone-caption-tag">Vault #030304 · Trace #E9D7B0 · Light 300</span>
+        </div>
+        <div class="iphone-bezel">
+          <iframe id="frameChampagneTrace" class="iphone-screen-frame" src="./mobile.html?style=champagne-trace&embed=1" title="Mã 2 Champagne Trace"></iframe>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <!-- DEDICATED MOBILE APP SHELL -->
+  <div id="mobileAppRoot" class="mobile-shell">
+    <div class="sky-canopy" aria-hidden="true"></div>
+
+    <div class="mobile-content">
+      <!-- Quick Style Trial Bar (hidden in embed iframes) -->
+      <div class="style-trial-strip">
+        <div class="style-seg" role="radiogroup" aria-label="Chọn phong cách giao diện">
+          <button type="button" class="style-seg-btn active" data-set-style="taper-latch">1 · Taper Latch</button>
+          <button type="button" class="style-seg-btn" data-set-style="champagne-trace">2 · Champagne</button>
+        </div>
+        <div style="display:flex; gap:6px;">
+          <a href="./mobile.html?compare=1" class="desktop-compare-link hide-on-phone" title="So sánh song song 2 mẫu">1 vs 2</a>
+          <a href="./index.html" class="desktop-compare-link" title="Mở giao diện máy tính">Desktop</a>
+        </div>
+      </div>
+
+      <!-- Top Header -->
+      <header class="m-header">
+        <div class="m-header-left">
+          <button type="button" id="btnUnitPicker" class="m-unit-trigger" aria-label="Đổi đơn vị phát hành & loại báo giá">
+            <h1 id="headerMainTitle" class="m-screen-title">Báo giá</h1>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+          <div class="m-sub-status">
+            <span class="status-dot" aria-hidden="true"></span>
+            <span id="subStatusText" class="tabular">Minh Long I · Thường · 10,566 mã</span>
+          </div>
+        </div>
+
+        <div class="m-header-actions">
+          <button type="button" id="btnQuickSearch" class="icon-circle-btn" aria-label="Tra mã sản phẩm">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
+            </svg>
+          </button>
+          <button type="button" id="btnNewMobileQuote" class="icon-circle-btn is-filled" aria-label="Tạo báo giá mới">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="12" y1="5" x2="12" y2="19"></line>
+              <line x1="5" y1="12" x2="19" y2="12"></line>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ================================================================
+           VIEW 1: BÁO GIÁ (QUOTE BUILDER)
+           ================================================================ -->
+      <section id="view-quote" class="m-view active">
+        <!-- STYLE 1 HERO: Taper Latch Summary Card + Tapered 3-Card Stack -->
+        <div class="tl-only">
+          <div class="tl-summary-hero">
+            <div class="tl-hero-top">
+              <span id="tlSoBgText" class="tl-hero-caption tabular">BG20261218/ML-01</span>
+              <button type="button" id="btnTlVatChip" class="tl-badge-chip tabular">CK 10% · VAT 8%</button>
+            </div>
+            <div class="tl-hero-amount tabular">
+              <span id="tlGrandTotal">0</span><span class="currency-unit">₫</span>
+            </div>
+            <div class="tl-stat-trio">
+              <div class="tl-stat-cell">
+                <div id="tlTotalQty" class="tl-stat-val tabular">0</div>
+                <div class="tl-stat-lbl">Số lượng</div>
+              </div>
+              <div class="tl-stat-cell">
+                <div id="tlSubtotal" class="tl-stat-val is-blue tabular">0</div>
+                <div class="tl-stat-lbl">Trước VAT</div>
+              </div>
+              <div class="tl-stat-cell">
+                <div id="tlVatAmount" class="tl-stat-val is-amber tabular">0</div>
+                <div class="tl-stat-lbl">Thuế VAT</div>
+              </div>
+            </div>
+          </div>
+
+          <div id="tlStackHeader" class="m-section-bar" style="margin-top:4px;">
+            <h2 class="m-section-title">Sản phẩm nổi bật</h2>
+            <button type="button" class="m-section-action" data-open-bulk="1">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
+                <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
+              </svg>
+              <span>Dán mã nhanh</span>
+            </button>
+          </div>
+          <div id="tlTaperStack" class="taper-stack-wrap"></div>
+        </div>
+
+        <!-- STYLE 2 HERO: Champagne Trace Figure + Glowing Cumulative Gold Trace + 3 Metric Tiles -->
+        <div class="ct-only">
+          <div class="ct-hero-block">
+            <button type="button" id="btnCtQuoteMeta" class="ct-picker-inline tabular">
+              <span id="ctSoBgLabel">Tổng thanh toán · BG20261218/ML-01</span>
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <polyline points="6 9 12 15 18 9"></polyline>
+              </svg>
+            </button>
+            <div class="ct-hero-figure-row">
+              <span id="ctGrandTotal" class="ct-hero-figure tabular">0</span>
+              <span class="ct-hero-unit">₫</span>
+            </div>
+            <div class="ct-delta-strip">
+              <button type="button" id="btnCtConfigCapsule" class="ct-capsule tabular">
+                <span id="ctTypeCapsuleText">Thường · VAT 8%</span>
+                <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 12 15 18 9"></polyline>
+                </svg>
+              </button>
+              <button type="button" class="ct-capsule" data-open-bulk="1">Dán mã</button>
+              <span id="ctSavingsDelta" class="ct-delta-pair tabular">
+                <span id="ctSavingsVal">−0 ₫</span>
+                <span id="ctSavingsPct" class="ct-delta-box">−10%</span>
+              </span>
+            </div>
+          </div>
+
+          <!-- Signature Single Champagne Trace (#E9D7B0, 1.5pt, glow, haze, 1 ringed dot) -->
+          <div id="ctTraceStage" class="ct-trace-stage" aria-label="Biểu đồ lũy kế giá trị báo giá"></div>
+
+          <div class="ct-metric-grid">
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Số lượng</div>
+              <div class="ct-tile-val tabular"><span id="ctTotalQty">0</span><span class="ct-tile-unit">SP</span></div>
+              <div class="ct-meter-track"><div id="ctMeterQty" class="ct-meter-fill" style="width:65%;"></div></div>
+            </div>
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Trước VAT</div>
+              <div class="ct-tile-val tabular"><span id="ctSubtotalShort">0</span><span class="ct-tile-unit">tr</span></div>
+              <div class="ct-meter-track"><div id="ctMeterSub" class="ct-meter-fill" style="width:88%;"></div></div>
+            </div>
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Thuế VAT</div>
+              <div class="ct-tile-val tabular"><span id="ctVatShort">0</span><span class="ct-tile-unit">tr</span></div>
+              <div class="ct-meter-track"><div id="ctMeterVat" class="ct-meter-fill" style="width:18%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- LINE ITEMS GROUPED PANEL -->
+        <div class="m-section-bar">
+          <h2 class="m-section-title">Chi tiết mặt hàng</h2>
+          <button type="button" id="btnAddMoreProducts" class="m-section-action">+ Thêm mã</button>
+        </div>
+        <div id="quoteItemsPanel" class="grouped-panel"></div>
+
+        <!-- CUSTOMER & SALES REP GROUPED PANEL -->
+        <div class="m-section-bar">
+          <h2 class="m-section-title">Khách hàng &amp; Điều khoản</h2>
+          <button type="button" id="btnApplyGlobalCk" class="m-section-action tabular">Áp CK tất cả</button>
+        </div>
+        <div class="grouped-panel">
+          <div class="kv-row">
+            <label class="kv-label" for="mTenKh">Khách hàng *</label>
+            <input id="mTenKh" type="text" class="kv-input" placeholder="Công ty TNHH HALORA">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mNguoiLh">Người liên hệ *</label>
+            <input id="mNguoiLh" type="text" class="kv-input" placeholder="Chị Minh Thư">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mTelKh">Điện thoại *</label>
+            <input id="mTelKh" type="tel" class="kv-input tabular" placeholder="0903123456">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mDiaChi">Địa chỉ giao *</label>
+            <input id="mDiaChi" type="text" class="kv-input" placeholder="Cầu Giấy, Hà Nội">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mTenNvkd">NV phụ trách</label>
+            <input id="mTenNvkd" type="text" class="kv-input" placeholder="Họ tên NVKD">
+          </div>
+          <div class="kv-row">
+            <label class="kv-label" for="mTelNvkd">SĐT NVKD</label>
+            <input id="mTelNvkd" type="tel" class="kv-input tabular" placeholder="0988xxxxxx">
+          </div>
+        </div>
+
+        <!-- Payment Presets -->
+        <div id="paymentChipsRow" class="chip-scroll-row" aria-label="Chọn nhanh điều khoản thanh toán"></div>
+
+        <!-- Primary Action CTA -->
+        <div class="cta-bar-wrap">
+          <button type="button" id="btnGoPreviewCta" class="primary-pill-cta">
+            <span>Xem &amp; Xuất Báo Giá</span>
+          </button>
+          <button type="button" id="btnQuickSaveCloud" class="secondary-pill-cta" aria-label="Lưu lên Google Sheets">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+              <polyline points="17 21 17 13 7 13 7 21"></polyline>
+              <polyline points="7 3 7 8 15 8"></polyline>
+            </svg>
+            <span>Lưu</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 2: TRA MÃ SẢN PHẨM (10,566 ITEMS CATALOG)
+           ================================================================ -->
+      <section id="view-catalog" class="m-view">
+        <div class="search-box-wrap">
+          <div class="search-input-shell">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-secondary); flex-shrink:0;">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
+            </svg>
+            <input id="mCatalogSearch" type="search" placeholder="Tìm MSP, tên hàng, bộ..." autocomplete="off">
+            <button type="button" id="btnClearSearch" style="border:0;background:transparent;color:var(--ink-secondary);padding:6px;cursor:pointer;display:none;" aria-label="Xóa tìm kiếm">✕</button>
+          </div>
+        </div>
+
+        <div id="collectionFilterRow" class="chip-scroll-row" style="padding-top:2px; padding-bottom:10px;">
+          <button type="button" class="preset-chip active" data-bo-filter="">Tất cả (10,566)</button>
+          <button type="button" class="preset-chip" data-bo-filter="CAME">Camellia</button>
+          <button type="button" class="preset-chip" data-bo-filter="JAS">Jasmine</button>
+          <button type="button" class="preset-chip" data-bo-filter="SAGO">Sago</button>
+          <button type="button" class="preset-chip" data-bo-filter="HCUNG">Hoàng Cung</button>
+          <button type="button" class="preset-chip" data-bo-filter="SEN">Sen</button>
+          <button type="button" class="preset-chip" data-open-bulk="1">Dán danh sách MSP</button>
+        </div>
+
+        <div id="catalogResultsPanel" class="grouped-panel"></div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 3: XEM TRƯỚC MẪU A4, VIETQR & XUẤT FILE
+           ================================================================ -->
+      <section id="view-preview" class="m-view">
+        <div class="export-grid">
+          <button type="button" id="btnExportPdfMobile" class="export-tile-btn">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 6 2 18 2 18 9"></polyline>
+              <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+              <rect x="6" y="14" width="12" height="8"></rect>
+            </svg>
+            <span>In / Lưu PDF</span>
+          </button>
+          <button type="button" id="btnExportExcelMobile" class="export-tile-btn">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+              <polyline points="14 2 14 8 20 8"></polyline>
+              <line x1="8" y1="13" x2="16" y2="13"></line>
+              <line x1="8" y1="17" x2="16" y2="17"></line>
+            </svg>
+            <span>Xuất Excel</span>
+          </button>
+          <button type="button" id="btnSaveSheetsMobile" class="export-tile-btn">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <span>Lưu Google Sheet</span>
+          </button>
+          <button type="button" id="btnCopyZaloMobile" class="export-tile-btn">
+            <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+            </svg>
+            <span>Copy gửi Zalo</span>
+          </button>
+        </div>
+
+        <div id="vietQrCard" class="vietqr-panel"></div>
+
+        <div class="m-section-bar" style="margin-top:18px;">
+          <h2 class="m-section-title">Bản in A4 chuẩn</h2>
+          <button type="button" id="btnOpenFullA4Tab" class="m-section-action">Mở toàn màn hình</button>
+        </div>
+        <div class="a4-mobile-viewport">
+          <div class="a4-scale-box">
+            <iframe id="mobileA4Frame" class="a4-iframe" title="Xem trước báo giá A4"></iframe>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================================================================
+           VIEW 4: LỊCH SỬ BÁO GIÁ (CLOUD & LOCAL)
+           ================================================================ -->
+      <section id="view-history" class="m-view">
+        <div class="search-box-wrap">
+          <div class="search-input-shell">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--ink-secondary); flex-shrink:0;">
+              <circle cx="11" cy="11" r="7"></circle>
+              <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
+            </svg>
+            <input id="mHistorySearch" type="search" placeholder="Tìm số BG, tên khách hàng, NVKD..." autocomplete="off">
+          </div>
+        </div>
+        <div class="m-section-bar" style="margin-top:8px;">
+          <h2 class="m-section-title">Báo giá đã lưu</h2>
+          <button type="button" id="btnRefreshHistory" class="m-section-action">Đồng bộ lại</button>
+        </div>
+        <div id="historyListPanel" class="grouped-panel"></div>
+      </section>
+    </div>
+
+    <!-- BOTTOM DOCK / TAB BAR -->
+    <nav class="m-bottom-nav" aria-label="Điều hướng chính">
+      <div class="m-nav-inner">
+        <button type="button" class="m-tab-btn active" data-nav="quote" aria-label="Soạn báo giá">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <line x1="8" y1="13" x2="16" y2="13"></line>
+            <line x1="8" y1="17" x2="14" y2="17"></line>
+          </svg>
+          <span class="m-tab-label">Báo giá</span>
+          <span id="navCartBadge" class="m-tab-badge tabular" style="display:none;">0</span>
+        </button>
+
+        <button type="button" class="m-tab-btn" data-nav="catalog" aria-label="Tra mã sản phẩm">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
+            <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
+            <rect x="3" y="14" width="7" height="7" rx="1.5"></rect>
+          </svg>
+          <span class="m-tab-label">Tra mã</span>
+        </button>
+
+        <button type="button" class="m-tab-btn" data-nav="preview" aria-label="Xem A4 và Xuất file">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+          <span class="m-tab-label">Xem A4</span>
+        </button>
+
+        <button type="button" class="m-tab-btn" data-nav="history" aria-label="Lịch sử báo giá">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <polyline points="12 7 12 12 15.5 14"></polyline>
+          </svg>
+          <span class="m-tab-label">Lịch sử</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- BOTTOM SHEET 1: CẤU HÌNH ĐƠN VỊ, LOẠI BÁO GIÁ, CK & VAT -->
+  <div id="configSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="configSheetTitle">
+    <div class="m-sheet">
+      <div class="m-sheet-handle"></div>
+      <h3 id="configSheetTitle" class="m-sheet-title">Thiết lập báo giá</h3>
+
+      <div class="grouped-panel" style="margin:0 0 14px;">
+        <div class="kv-row">
+          <span class="kv-label">Đơn vị phát hành</span>
+          <select id="mSelUnit" class="kv-input" style="max-width:190px;">
+            <option value="minhlong">Minh Long I</option>
+            <option value="maingocanh">Mai Ngọc Anh</option>
+            <option value="qrc">QRC Việt Nam</option>
+          </select>
+        </div>
+        <div class="kv-row">
+          <span class="kv-label">Loại mẫu báo giá</span>
+          <select id="mSelQuoteType" class="kv-input" style="max-width:190px;">
+            <option value="standard">Báo giá thường</option>
+            <option value="b2b">B2B (In logo / Hộp quà)</option>
+          </select>
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mSoBg">Số báo giá</label>
+          <input id="mSoBg" type="text" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mDefaultCk">Chiết khấu mặc định (%)</label>
+          <input id="mDefaultCk" type="number" min="0" max="100" step="0.5" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mVatPct">Thuế VAT (%)</label>
+          <input id="mVatPct" type="number" min="0" max="100" step="1" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mShipFee">Phí vận chuyển (B2B)</label>
+          <input id="mShipFee" type="number" min="0" step="10000" class="kv-input tabular" placeholder="0">
+        </div>
+      </div>
+
+      <button type="button" class="primary-pill-cta" style="width:100%;" data-close-sheet="configSheetBackdrop">Xong</button>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 2: DÁN NHANH DANH SÁCH MÃ (ZALO / EXCEL) -->
+  <div id="bulkSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="bulkSheetTitle">
+    <div class="m-sheet">
+      <div class="m-sheet-handle"></div>
+      <h3 id="bulkSheetTitle" class="m-sheet-title">Dán nhanh mã sản phẩm</h3>
+      <textarea id="mBulkInput" class="bulk-textarea tabular" placeholder="Mỗi dòng: MSP [cách/tab] Số lượng&#10;VD:&#10;01803801903 6&#10;042760019 12&#10;031106000 24"></textarea>
+      <div style="display:flex; gap:10px; margin-top:14px;">
+        <button type="button" class="secondary-pill-cta" data-close-sheet="bulkSheetBackdrop">Đóng</button>
+        <button type="button" id="btnConfirmBulkAdd" class="primary-pill-cta">Thêm vào báo giá</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- BOTTOM SHEET 3: CHỈNH CHI TIẾT 1 DÒNG SẢN PHẨM -->
+  <div id="itemEditSheetBackdrop" class="m-sheet-backdrop" role="dialog" aria-modal="true" aria-labelledby="itemEditSheetTitle">
+    <div class="m-sheet">
+      <div class="m-sheet-handle"></div>
+      <h3 id="itemEditSheetTitle" class="m-sheet-title">Chỉnh sửa dòng hàng</h3>
+      <div class="grouped-panel" style="margin:0 0 14px;">
+        <div class="kv-row">
+          <label class="kv-label" for="mEditSl">Số lượng</label>
+          <input id="mEditSl" type="number" min="1" step="1" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mEditCk">Chiết khấu (%)</label>
+          <input id="mEditCk" type="number" min="0" max="100" step="0.5" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mEditGiaIn">Phí in logo / SP (B2B)</label>
+          <input id="mEditGiaIn" type="number" min="0" step="1000" class="kv-input tabular">
+        </div>
+        <div class="kv-row">
+          <label class="kv-label" for="mEditGiaHop">Phí hộp quà / SP (B2B)</label>
+          <input id="mEditGiaHop" type="number" min="0" step="1000" class="kv-input tabular">
+        </div>
+      </div>
+      <div style="display:flex; gap:10px;">
+        <button type="button" id="btnDeleteEditItem" class="secondary-pill-cta" style="color:var(--status-warn);">Xóa mã</button>
+        <button type="button" id="btnSaveEditItem" class="primary-pill-cta">Cập nhật</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="mToast" class="m-toast" role="status" aria-live="polite"></div>
+
+  <!-- Shared Core Business Modules -->
+  <script src="./js/config.js?v=20261217f"></script>
+  <script src="./js/header-asset.js?v=20261216d"></script>
+  <script src="./js/products-data.js"></script>
+  <script src="./js/sheets-api.js?v=20261215c"></script>
+  <script src="./js/vendor/qrcode.min.js"></script>
+  <script src="./js/vietqr.js?v=20261216e"></script>
+  <script src="./js/quotation-template.js?v=20261217b"></script>
+  <script src="./js/vendor/exceljs.min.js"></script>
+  <script src="./js/excel-exporter.js?v=20261217a"></script>
+  <script src="./js/mobile-app.js?v=20261218b"></script>
+</body>
+</html>

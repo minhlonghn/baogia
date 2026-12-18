@@ -1,0 +1,181 @@
+/* ==========================================================================
+   Centralized Design Tokens — Derived strictly from Stringers DESIGN.md cards:
+   1. Taper Latch (light-led sky wash + tapered white stack + #0A7AFF capsule)
+   2. Champagne Trace (dark-led #030304 vault + #E9D7B0 trace + light 300 figures)
+   ========================================================================== */
+
+:root {
+  --font-sf-display: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Be Vietnam Pro", "Segoe UI", sans-serif;
+  --font-sf-text: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Be Vietnam Pro", "Segoe UI", sans-serif;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* --------------------------------------------------------------------------
+   STYLE 1: TAPER LATCH (card: taper-latch.md)
+   -------------------------------------------------------------------------- */
+[data-style="taper-latch"] {
+  color-scheme: light;
+
+  /* Colors & Surfaces */
+  --tl-sky-top: #9EC6F8;
+  --tl-sky-mid: #D3E4F8;
+  --bg-canvas: #F1F2F5;
+  --bg-surface: #FFFFFF;
+  --bg-raised: #E4EFFD;
+  --bg-raised-strong: #BBD6F7;
+  --bg-input: #F1F2F5;
+  --bg-overlay: rgba(13, 14, 17, 0.42);
+
+  /* Ink & Typography Colors */
+  --ink-primary: #0A0B0F;
+  --ink-text: #24262C;
+  --ink-secondary: #70747E;
+  --ink-tertiary: #8B909B;
+  --border-hairline: #DFE1E6;
+  --border-outline: #D3E4F8;
+
+  /* Accent & Status Discipline */
+  --accent-primary: #0A7AFF;
+  --accent-data: #1C8FE6;
+  --accent-wash: #E4EFFD;
+  --accent-soft: #BBD6F7;
+  --status-positive: #22B573;
+  --status-positive-bg: rgba(34, 181, 115, 0.12);
+  --status-warn: #E89A1C;
+  --status-warn-bg: rgba(232, 154, 28, 0.14);
+
+  /* Navy-tinted Shadows (strictly no neutral black shadows) */
+  --shadow-rgb: 31, 58, 95;
+  --shadow-taper-0: 0 6px 14px rgba(31, 58, 95, 0.20);
+  --shadow-taper-1: 0 5px 11px rgba(31, 58, 95, 0.15);
+  --shadow-taper-2: 0 4px 8px rgba(31, 58, 95, 0.11);
+  --shadow-card: 0 5px 14px rgba(31, 58, 95, 0.07);
+  --shadow-dock: 0 8px 20px rgba(31, 58, 95, 0.16);
+  --shadow-cta: 0 6px 14px rgba(10, 122, 255, 0.28);
+
+  /* Radii (varied hierarchy per DESIGN.md) */
+  --radius-tile: 10px;
+  --radius-stack: 14px;
+  --radius-card: 18px;
+  --radius-bar: 7px;
+  --radius-pill: 9999px;
+  --radius-dock: 9999px;
+  --radius-sheet: 24px;
+
+  /* Spacing & Sizing */
+  --screen-margin: 18px;
+  --card-pad: 16px;
+  --section-gap: 26px;
+  --pill-height: 50px;
+  --dock-height: 62px;
+  --bottom-clearance: 138px;
+
+  /* Typography Scale */
+  --title-size: 32px;
+  --title-weight: 800;
+  --title-tracking: -0.5px;
+
+  --hero-num-size: 40px;
+  --hero-num-weight: 700;
+  --hero-num-tracking: -0.4px;
+
+  --section-size: 19px;
+  --section-weight: 700;
+  --section-tracking: -0.2px;
+
+  --row-title-size: 16.5px;
+  --row-title-weight: 600;
+  --row-num-size: 19px;
+  --row-num-weight: 700;
+  --row-meta-size: 13.5px;
+}
+
+/* --------------------------------------------------------------------------
+   STYLE 2: CHAMPAGNE TRACE (card: champagne-trace.md)
+   -------------------------------------------------------------------------- */
+[data-style="champagne-trace"] {
+  color-scheme: dark;
+
+  /* Colors & Surfaces — Near-black vault & charcoal tonal steps, zero shadow */
+  --bg-canvas: #030304;
+  --bg-surface: #131314;
+  --bg-raised: #1F1F22;
+  --bg-raised-strong: #2A2A2E;
+  --bg-input: #1A1A1D;
+  --bg-overlay: rgba(0, 0, 0, 0.72);
+
+  /* Ink & Typography Colors */
+  --ink-primary: #F4F4F6;
+  --ink-text: #F4F4F6;
+  --ink-secondary: #9B9A9F;
+  --ink-tertiary: #85848B;
+  --border-hairline: #1E1E21;
+  --border-panel: rgba(255, 255, 255, 0.055);
+  --border-outline: rgba(255, 255, 255, 0.17);
+  --grid-line: rgba(255, 255, 255, 0.05);
+
+  /* Champagne Trace & Delta Pair Discipline */
+  --champagne-trace: #E9D7B0;
+  --champagne-haze: rgba(233, 215, 176, 0.12);
+  --champagne-glow: rgba(233, 215, 176, 0.35);
+
+  --accent-primary: #F4F4F6;
+  --accent-data: #58C99A;
+  --accent-wash: #1F1F22;
+  --accent-soft: #2A2A2E;
+
+  --status-positive: #58C99A;
+  --status-positive-bg: #132826;
+  --status-warn: #E8908A;
+  --status-warn-bg: #2A1719;
+
+  /* Zero Shadows in Champagne Trace */
+  --shadow-taper-0: none;
+  --shadow-taper-1: none;
+  --shadow-taper-2: none;
+  --shadow-card: none;
+  --shadow-dock: none;
+  --shadow-cta: none;
+
+  /* Radii (varied hierarchy per DESIGN.md) */
+  --radius-delta: 6px;
+  --radius-meter: 2px;
+  --radius-tile: 14px;
+  --radius-stack: 16px;
+  --radius-card: 16px;
+  --radius-bar: 6px;
+  --radius-pill: 9999px;
+  --radius-dock: 0px;
+  --radius-sheet: 22px;
+
+  /* Spacing & Sizing */
+  --screen-margin: 16px;
+  --card-pad: 16px;
+  --tile-pad: 14px;
+  --section-gap: 26px;
+  --capsule-height: 32px;
+  --round-btn: 38px;
+  --pill-height: 46px;
+  --dock-height: 68px;
+  --bottom-clearance: 118px;
+
+  /* Typography Scale — Light 300 tabular figures, Medium 500 names, nothing bold */
+  --title-size: 30px;
+  --title-weight: 500;
+  --title-tracking: -0.6px;
+
+  --hero-num-size: 46px;
+  --hero-num-weight: 300;
+  --hero-num-tracking: -1.6px;
+
+  --section-size: 20px;
+  --section-weight: 500;
+  --section-tracking: -0.3px;
+
+  --row-title-size: 16px;
+  --row-title-weight: 500;
+  --row-num-size: 23px;
+  --row-num-weight: 300;
+  --row-meta-size: 13px;
+}
