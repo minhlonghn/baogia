@@ -1,19 +1,11 @@
 (function () {
+  "use strict";
+
   const params = new URLSearchParams(window.location.search);
-  const isCompareHost = params.get("compare") === "1" && window.innerWidth >= 768;
-  const isEmbed = params.get("embed") === "1";
-
-  if (isCompareHost) {
-    document.body.classList.add("is-compare-host");
-    const compareRoot = document.getElementById("compareHostRoot");
-    const appRoot = document.getElementById("mobileAppRoot");
-    if (compareRoot) compareRoot.style.display = "flex";
-    if (appRoot) appRoot.style.display = "none";
-    return;
-  }
-
-  if (isEmbed) {
-    document.body.classList.add("is-embed");
+  try {
+    sessionStorage.removeItem("ml_prefer_desktop");
+  } catch {
+    // ignore
   }
 
   const cfg = window.APP_CONFIG;
@@ -22,33 +14,20 @@
   const vqr = window.VietQR;
   const xlsxExp = window.ExcelExporter;
 
-  const STYLE_STORAGE_KEY = "ml_mobile_style_v1";
-  const syncChannel = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("ml_mobile_compare_sync") : null;
-  const instanceId = Math.random().toString(36).slice(2, 9);
-
-  const FALLBACK_SVG_TL =
+  const FALLBACK_SVG_LIGHT =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#E4EFFD"/><path d="M14 21h20v4a10 10 0 0 1-20 0v-4Z" stroke="#0A7AFF" stroke-width="2.2"/><path d="M34 22h2.5a2.5 2.5 0 0 1 0 5H33.5" stroke="#0A7AFF" stroke-width="2.2"/><path d="M16 33h16" stroke="#0A7AFF" stroke-width="2.2" stroke-linecap="round"/></svg>'
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#ECECEF"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#66656B" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#66656B" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#66656B" stroke-width="1.9" stroke-linecap="round"/></svg>'
     );
-
-  const FALLBACK_SVG_CT =
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#1F1F22"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#9B9A9F" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#9B9A9F" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#9B9A9F" stroke-width="1.9" stroke-linecap="round"/></svg>'
-    );
-
-  function getFallbackThumb() {
-    return state.style === "champagne-trace" ? FALLBACK_SVG_CT : FALLBACK_SVG_TL;
-  }
 
   const state = {
-    style: params.get("style") || localStorage.getItem(STYLE_STORAGE_KEY) || "taper-latch",
-    activeTab: "quote",
+    activeTab: params.get("tab") || "quote",
     products: [],
     productMap: new Map(),
     searchIndex: [],
     quotes: [],
+    isAdmin: false,
+    historySyncedOnce: false,
     settings: Object.assign({}, cfg.DEFAULT_SETTINGS),
     quote: null,
     boFilter: "",
@@ -95,7 +74,7 @@
     el.textContent = msg;
     el.classList.add("show");
     clearTimeout(el._t);
-    el._t = setTimeout(() => el.classList.remove("show"), 2600);
+    el._t = setTimeout(() => el.classList.remove("show"), 2700);
   }
 
   function compressImageFileToDataUri(file, maxSize = 540, quality = 0.86) {
@@ -129,31 +108,6 @@
       };
       img.src = objectUrl;
     });
-  }
-
-  function applyStyle(styleName, persist = true) {
-    const normalized = styleName === "champagne-trace" ? "champagne-trace" : "taper-latch";
-    state.style = normalized;
-    document.documentElement.setAttribute("data-style", normalized);
-    const metaTheme = $("metaThemeColor");
-    if (metaTheme) {
-      metaTheme.setAttribute("content", normalized === "champagne-trace" ? "#030304" : "#9EC6F8");
-    }
-    if (persist && !params.get("style")) {
-      try {
-        localStorage.setItem(STYLE_STORAGE_KEY, normalized);
-      } catch {
-        // ignore
-      }
-    }
-    document.querySelectorAll("[data-set-style]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-set-style") === normalized);
-    });
-    updateHeaderChrome();
-    if (state.quote) {
-      renderQuoteView();
-      if (state.activeTab === "catalog") renderCatalogResults();
-    }
   }
 
   function buildProductIndex(products) {
@@ -277,7 +231,7 @@
     };
   }
 
-  function persistDraft(broadcast = true) {
+  function persistDraft() {
     if (!state.quote) return;
     const totals = tpl.computeTotals(state.quote.items, state.quote.vatPercent, state.quote);
     state.quote.tongSl = totals.totalQty;
@@ -290,22 +244,12 @@
     } catch {
       // ignore
     }
-    if (broadcast && syncChannel) {
-      syncChannel.postMessage({
-        sender: instanceId,
-        type: "STATE_SYNC",
-        quote: state.quote,
-        activeTab: state.activeTab
-      });
-    }
   }
 
   function formatMillionShort(vnd) {
     const val = Number(vnd) || 0;
     if (val === 0) return "0";
-    if (val >= 1000000) {
-      return (val / 1000000).toFixed(2);
-    }
+    if (val >= 1000000) return (val / 1000000).toFixed(2);
     return (val / 1000).toFixed(0) + "k";
   }
 
@@ -314,7 +258,94 @@
     if (item && !item.isExternal && item.msp) {
       return tpl.getImageUrl(item.msp, state.settings.image_url_template);
     }
-    return getFallbackThumb();
+    return FALLBACK_SVG_LIGHT;
+  }
+
+  function syncAdminUiState() {
+    state.isAdmin = Boolean(api && api.isAdminLoggedIn());
+    const pill = $("btnAdminPill");
+    if (pill) {
+      pill.textContent = state.isAdmin ? "Admin ✓" : "Admin";
+      pill.classList.toggle("is-admin-on", state.isAdmin);
+    }
+    const loginPanel = $("adminLoginPanel");
+    const loggedPanel = $("adminLoggedPanel");
+    if (loginPanel && loggedPanel) {
+      loginPanel.style.display = state.isAdmin ? "none" : "block";
+      loggedPanel.style.display = state.isAdmin ? "block" : "none";
+    }
+    const banner = $("historyAdminBanner");
+    if (banner) {
+      banner.style.display = state.isAdmin ? "none" : "block";
+    }
+    const countTxt = $("adminQuoteCountText");
+    if (countTxt) {
+      countTxt.textContent = String((state.quotes || []).length);
+    }
+  }
+
+  function updateHistoryBadges(sourceNote) {
+    const count = (state.quotes || []).length;
+    const badge = $("navHistoryBadge");
+    if (badge) {
+      badge.style.display = count > 0 ? "inline-flex" : "none";
+      badge.textContent = count > 99 ? "99+" : String(count);
+    }
+    const meta = $("historySyncMeta");
+    if (meta) {
+      const roleTxt = state.isAdmin ? "Admin · Đầy đủ" : "Công khai";
+      meta.textContent = sourceNote || `${count} báo giá (${roleTxt})`;
+    }
+    const adminCnt = $("adminQuoteCountText");
+    if (adminCnt) adminCnt.textContent = String(count);
+  }
+
+  async function syncHistoryQuotes(showFeedback = false) {
+    if (!api) return;
+    syncAdminUiState();
+    if (showFeedback) {
+      updateHistoryBadges("Đang đồng bộ từ Google Sheets...");
+      showToast("Đang đồng bộ lịch sử báo giá...");
+    }
+
+    try {
+      let fetched = [];
+      if (api.isAdminLoggedIn()) {
+        try {
+          fetched = await api.fetchAdminQuotes();
+          state.isAdmin = true;
+        } catch (adminErr) {
+          if (adminErr && adminErr.unauthorized) {
+            api.adminLogout();
+            state.isAdmin = false;
+            syncAdminUiState();
+            fetched = await api.fetchPublicQuotes();
+            if (showFeedback) showToast("Phiên Admin hết hạn, vui lòng đăng nhập lại");
+          } else {
+            throw adminErr;
+          }
+        }
+      } else {
+        fetched = await api.fetchPublicQuotes();
+      }
+
+      if (Array.isArray(fetched)) {
+        state.quotes = fetched;
+        state.historySyncedOnce = true;
+      }
+      syncAdminUiState();
+      updateHistoryBadges();
+      if (state.activeTab === "history") renderHistoryView();
+      if (showFeedback) {
+        showToast(`Đã đồng bộ ${state.quotes.length} báo giá`);
+      }
+    } catch (err) {
+      updateHistoryBadges(`Ngoại tuyến · ${state.quotes.length} báo giá lưu máy`);
+      if (state.activeTab === "history") renderHistoryView();
+      if (showFeedback) {
+        showToast("Lỗi kết nối Google Sheets: " + (err.message || "Ngoại tuyến"));
+      }
+    }
   }
 
   function updateHeaderChrome() {
@@ -323,19 +354,14 @@
     const unitName = getUnitLabel(q.headerUnit);
     const typeLabel = q.quoteType === "b2b" ? "B2B In ấn" : "Thường";
     const tabTitles = {
-      quote: "Báo giá",
-      catalog: "Danh mục",
-      preview: "Bản in A4",
-      history: "Lịch sử"
+      quote: unitName,
+      catalog: `Danh mục · ${unitName}`,
+      preview: `Bản in A4 · ${unitName}`,
+      history: `Lịch sử · ${unitName}`
     };
-
     const titleEl = $("headerMainTitle");
     if (titleEl) {
-      if (state.style === "champagne-trace") {
-        titleEl.textContent = state.activeTab === "quote" ? unitName : `${tabTitles[state.activeTab] || "Báo giá"} · ${unitName}`;
-      } else {
-        titleEl.textContent = tabTitles[state.activeTab] || "Báo giá";
-      }
+      titleEl.textContent = tabTitles[state.activeTab] || unitName;
     }
     const subEl = $("subStatusText");
     if (subEl) {
@@ -344,7 +370,7 @@
   }
 
   /* ------------------------------------------------------------------------
-     RENDER SIGNATURE CHAMPAGNE TRACE SVG
+     CHAMPAGNE TRACE LIGHT SVG (#A88A4E trace + soft haze + 1 ringed dot)
      ------------------------------------------------------------------------ */
   function renderChampagneTraceSvg(totals) {
     const stage = $("ctTraceStage");
@@ -353,15 +379,15 @@
     const rows = totals.rows || [];
     if (!rows.length) {
       stage.innerHTML = `
-        <svg class="ct-trace-svg" viewBox="0 0 370 120" preserveAspectRatio="none">
-          <line x1="0" y1="92" x2="370" y2="92" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="4 4"/>
-          <text x="185" y="56" text-anchor="middle" fill="#85848B" font-size="12.5">Phiếu trống — thêm mã Minh Long hoặc SP ngoài ML</text>
+        <svg class="ct-trace-svg" viewBox="0 0 370 108" preserveAspectRatio="none">
+          <line x1="0" y1="84" x2="370" y2="84" stroke="rgba(0,0,0,0.14)" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="185" y="50" text-anchor="middle" fill="#8A8990" font-size="12.5">Phiếu trống — chọn thêm mã Minh Long hoặc SP ngoài ML</text>
         </svg>`;
-      stage.style.height = "116px";
+      stage.style.height = "108px";
       return;
     }
 
-    stage.style.height = "158px";
+    stage.style.height = "148px";
     const cumulative = [0];
     let running = 0;
     for (const r of rows) {
@@ -374,11 +400,11 @@
 
     const maxVal = Math.max(1, cumulative[cumulative.length - 1]);
     const w = 370;
-    const h = 152;
+    const h = 146;
     const padL = 6;
     const padR = 14;
-    const topY = 22;
-    const botY = 128;
+    const topY = 20;
+    const botY = 122;
     const spanX = w - padL - padR;
     const spanY = botY - topY;
 
@@ -399,42 +425,42 @@
     const last = pts[pts.length - 1];
     const areaD = `${d} L ${last.x} ${botY} L ${pts[0].x} ${botY} Z`;
 
-    const gridLevels = [1, 0.66, 0.33];
+    const gridLevels = [1, 0.5];
     const gridHtml = gridLevels
       .map((ratio) => {
         const gy = (botY - ratio * spanY).toFixed(1);
         const gLabel = formatMillionShort(maxVal * ratio) + (maxVal * ratio >= 1000000 ? " tr" : "");
         return `
-          <line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-          <text x="2" y="${Number(gy) - 4}" fill="#85848B" font-size="10.5">${gLabel}</text>`;
+          <line x1="0" y1="${gy}" x2="${w}" y2="${gy}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
+          <text x="2" y="${Number(gy) - 4}" fill="#8A8990" font-size="10.5">${gLabel}</text>`;
       })
       .join("");
 
     const tickLabels = rows.slice(0, 4).map((r, i) => {
       const x = padL + ((i + 1) / Math.max(1, cumulative.length - 1)) * spanX;
-      return `<text x="${x.toFixed(1)}" y="145" text-anchor="middle" fill="#85848B" font-size="10">#${i + 1}</text>`;
+      return `<text x="${x.toFixed(1)}" y="140" text-anchor="middle" fill="#8A8990" font-size="10">#${i + 1}</text>`;
     });
 
     stage.innerHTML = `
       <svg class="ct-trace-svg" viewBox="0 0 ${w} ${h}">
         <defs>
-          <linearGradient id="ctHazeGrad" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#E9D7B0" stop-opacity="0.12"/>
-            <stop offset="100%" stop-color="#E9D7B0" stop-opacity="0"/>
+          <linearGradient id="ctHazeLight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#A88A4E" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#A88A4E" stop-opacity="0"/>
           </linearGradient>
-          <filter id="ctTraceGlow" x="-10%" y="-20%" width="125%" height="150%">
-            <feGaussianBlur stdDeviation="4" result="blur"/>
+          <filter id="ctGlowLight" x="-10%" y="-20%" width="125%" height="150%">
+            <feGaussianBlur stdDeviation="3.5" result="blur"/>
           </filter>
         </defs>
         ${gridHtml}
-        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
-        <path d="${areaD}" fill="url(#ctHazeGrad)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-opacity="0.35" stroke-width="3.2" filter="url(#ctTraceGlow)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-width="1.5" stroke-linecap="round"/>
-        <circle cx="${last.x}" cy="${last.y}" r="9" fill="#E9D7B0" fill-opacity="0.22"/>
-        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#E9D7B0" stroke="#030304" stroke-width="2"/>
+        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(0,0,0,0.08)" stroke-width="1"/>
+        <path d="${areaD}" fill="url(#ctHazeLight)"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-opacity="0.28" stroke-width="3" filter="url(#ctGlowLight)"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#A88A4E" fill-opacity="0.20"/>
+        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#A88A4E" stroke="#F5F5F7" stroke-width="2"/>
         ${tickLabels.join("")}
-        <text x="${last.x}" y="145" text-anchor="end" fill="#9B9A9F" font-size="10">+VAT</text>
+        <text x="${last.x}" y="140" text-anchor="end" fill="#66656B" font-size="10">+VAT</text>
       </svg>`;
   }
 
@@ -458,49 +484,6 @@
       }
     }
 
-    // --- Style 1: Taper Latch Hero & 3-Card Tapered Stack ---
-    const dmy = tpl.formatDmy(q.ngayBg);
-    const cleanSoBg = q.soBg && q.soBg !== dmy ? `${q.soBg} · ${dmy}` : `Số BG: ${q.soBg || dmy}`;
-    $("tlSoBgText").textContent = cleanSoBg;
-    $("btnTlVatChip").textContent = `CK ${q.chietKhauMacDinh}% · VAT ${q.vatPercent}%`;
-    $("tlGrandTotal").textContent = tpl.fmtMoney(totals.grandTotal);
-    $("tlTotalQty").textContent = tpl.fmtInt(totals.totalQty);
-    $("tlSubtotal").textContent = formatMillionShort(totals.subtotal) + (totals.subtotal >= 1000000 ? " tr" : "");
-    $("tlVatAmount").textContent = formatMillionShort(totals.vatAmount) + (totals.vatAmount >= 1000000 ? " tr" : "");
-
-    const fallbackThumb = getFallbackThumb();
-    const stackEl = $("tlTaperStack");
-    const stackHeader = $("tlStackHeader");
-    if (totals.rows.length === 0) {
-      stackHeader.style.display = "none";
-      stackEl.innerHTML = "";
-    } else {
-      stackHeader.style.display = "flex";
-      const top3 = totals.rows.slice(0, 3);
-      stackEl.innerHTML = top3
-        .map((r, idx) => {
-          const rawItem = q.items[idx] || r;
-          const imgUrl = getItemThumbSrc(rawItem);
-          const unitPrice = r.giaBan || Math.round((Number(r.thanhTien) || 0) / Math.max(1, Number(r.sl) || 1));
-          const codeLabel = r.msp ? r.msp : rawItem.isExternal ? "Ngoài ML" : "";
-          const metaLine = [codeLabel, r.bo].filter(Boolean).join(" · ");
-          return `
-            <div class="taper-card step-${idx}" data-edit-idx="${idx}" role="button" tabindex="0">
-              <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
-              <div class="row-main">
-                <div class="row-name">${escapeHtml(r.displayName || r.ten || "Sản phẩm ngoài ML")}</div>
-                <div class="row-sub tabular">${escapeHtml(metaLine || "Nhập tay")}</div>
-              </div>
-              <div class="row-right tabular">
-                <div class="tl-row-code">${tpl.fmtMoney(r.thanhTien)}</div>
-                <div class="tl-row-subnum">${r.sl} ${escapeHtml(r.dvt)} × ${tpl.fmtMoney(unitPrice)}</div>
-              </div>
-            </div>`;
-        })
-        .join("");
-    }
-
-    // --- Style 2: Champagne Trace Hero + Trace + Metric Tiles ---
     let retailGross = 0;
     for (const item of q.items) {
       retailGross += (Number(item.giaLe) || 0) * (Number(item.sl) || 0);
@@ -510,7 +493,7 @@
 
     $("ctSoBgLabel").textContent = `Tổng thanh toán · ${q.soBg}`;
     $("ctGrandTotal").textContent = tpl.fmtMoney(totals.grandTotal);
-    $("ctTypeCapsuleText").textContent = `${q.quoteType === "b2b" ? "B2B" : "Thường"} · VAT ${q.vatPercent}%`;
+    $("ctTypeCapsuleText").textContent = `${q.quoteType === "b2b" ? "B2B" : "Thường"} · CK ${q.chietKhauMacDinh}% · VAT ${q.vatPercent}%`;
     $("ctSavingsVal").textContent = `−${tpl.fmtMoney(totalDiscountSaved)} ₫`;
     $("ctSavingsPct").textContent = `−${avgDiscountPct}%`;
 
@@ -526,7 +509,6 @@
 
     renderChampagneTraceSvg(totals);
 
-    // --- Line Items Grouped Panel ---
     const itemsPanel = $("quoteItemsPanel");
     if (!totals.rows.length) {
       itemsPanel.innerHTML = `
@@ -551,7 +533,7 @@
           return `
             <div class="item-row">
               <div class="item-row-top" data-edit-idx="${idx}" style="cursor:pointer;">
-                <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
+                <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_SVG_LIGHT}';">
                 <div class="row-main">
                   <div class="row-name">${escapeHtml(r.displayName || r.ten || "Sản phẩm ngoài ML")}${extTag}</div>
                   <div class="row-sub tabular">${codePart}ĐG ${tpl.fmtMoney(unitPrice)} ₫</div>
@@ -574,7 +556,6 @@
         .join("");
     }
 
-    // --- Sync Customer & Config Inputs ---
     if (document.activeElement !== $("mTenKh")) $("mTenKh").value = q.tenKhachHang || "";
     if (document.activeElement !== $("mNguoiLh")) $("mNguoiLh").value = q.nguoiLienHe || "";
     if (document.activeElement !== $("mTelKh")) $("mTelKh").value = q.telKh || "";
@@ -604,9 +585,6 @@
       .join("");
   }
 
-  /* ------------------------------------------------------------------------
-     OPEN ITEM EDIT / EXTERNAL PRODUCT SHEET
-     ------------------------------------------------------------------------ */
   function openExternalCreateSheet() {
     state.isCreatingExternal = true;
     state.editingIdx = -1;
@@ -614,7 +592,7 @@
 
     $("itemEditSheetTitle").textContent = "Thêm sản phẩm ngoài Minh Long";
     $("mExtFieldsWrap").style.display = "block";
-    $("mEditImgPreview").src = getFallbackThumb();
+    $("mEditImgPreview").src = FALLBACK_SVG_LIGHT;
     $("btnClearEditImg").style.display = "none";
 
     $("mEditTen").value = "";
@@ -710,7 +688,6 @@
       return;
     }
 
-    const fallbackThumb = getFallbackThumb();
     panel.innerHTML = matches
       .map((p) => {
         const imgUrl = tpl.getImageUrl(p.msp, state.settings.image_url_template);
@@ -719,7 +696,7 @@
         return `
           <div class="item-row">
             <div class="item-row-top">
-              <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${fallbackThumb}';">
+              <img class="prod-thumb" src="${escapeHtml(imgUrl)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_SVG_LIGHT}';">
               <div class="row-main">
                 <div class="row-name">${escapeHtml(p.ten)}</div>
                 <div class="row-sub tabular">${escapeHtml(p.msp)}${p.bo ? " · " + escapeHtml(p.bo) : ""}</div>
@@ -776,7 +753,7 @@
       <div class="row-main">
         <div class="row-name">${escapeHtml(bank.bankShortName)} · ${escapeHtml(bank.accountNo)}</div>
         <div class="row-sub">${escapeHtml(state.quote.tkTen)}</div>
-        <div class="row-sub tabular" style="color:var(--ink-primary); font-weight:600; margin-top:4px;">${tpl.fmtMoney(totals.grandTotal)} ₫ · ${escapeHtml(memo)}</div>
+        <div class="row-sub tabular" style="color:var(--ink-primary); font-weight:500; margin-top:4px;">${tpl.fmtMoney(totals.grandTotal)} ₫ · ${escapeHtml(memo)}</div>
       </div>`;
   }
 
@@ -784,36 +761,51 @@
      RENDER HISTORY VIEW
      ------------------------------------------------------------------------ */
   function renderHistoryView() {
+    syncAdminUiState();
     const panel = $("historyListPanel");
     if (!panel) return;
     const qFilter = foldVi($("mHistorySearch").value || "").trim();
-    const list = (state.quotes || []).filter((item) => {
+    const visibleList = state.isAdmin ? state.quotes || [] : api.filterPublicQuotes(state.quotes || []);
+
+    const list = visibleList.filter((item) => {
       if (!qFilter) return true;
-      const blob = foldVi(`${item.soBg || ""} ${item.tenKhachHang || ""} ${item.tenNvkd || ""}`);
+      const p = item.payload || {};
+      const blob = foldVi(`${item.soBg || p.soBg || ""} ${item.tenKhachHang || p.tenKhachHang || ""} ${item.tenNvkd || p.tenNvkd || ""}`);
       return blob.includes(qFilter);
     });
 
     if (!list.length) {
-      panel.innerHTML = `<div class="empty-block">Chưa có lịch sử báo giá lưu trên máy hoặc Google Sheets.</div>`;
+      panel.innerHTML = `
+        <div class="empty-block">
+          <div>${state.isAdmin ? "Chưa có báo giá nào khớp điều kiện lọc." : "Chưa có báo giá công khai. Nếu báo giá thuộc tài khoản Admin, hãy bấm Mở Admin ở trên để đồng bộ."}</div>
+        </div>`;
       return;
     }
 
     panel.innerHTML = list
-      .slice(0, 40)
-      .map((item, idx) => {
-        const total = Number(item.tongThanhToan || (item.payload && item.payload.tongThanhToan) || 0);
-        const kh = item.tenKhachHang || (item.payload && item.payload.tenKhachHang) || "Khách lẻ";
-        const dateStr = tpl.formatDmy(item.ngayBg || (item.payload && item.payload.ngayBg) || "");
+      .slice(0, 60)
+      .map((item) => {
+        const p = item.payload || {};
+        const total = Number(item.tongThanhToan != null ? item.tongThanhToan : p.tongThanhToan || 0);
+        const kh = item.tenKhachHang || p.tenKhachHang || "Khách lẻ";
+        const soBg = item.soBg || p.soBg || "--";
+        const dateStr = tpl.formatDmy(item.ngayBg || p.ngayBg || "");
+        const nvkd = item.tenNvkd || p.tenNvkd || "";
+        const itemCount = Array.isArray(p.items) ? p.items.length : Number(item.tongSl) || 0;
+        const delBtnHtml = state.isAdmin
+          ? `<button type="button" class="m-section-action" data-del-quote-id="${escapeHtml(item.id)}" style="height:26px; min-height:26px; padding:0 8px; font-size:11.5px; color:var(--status-warn); margin-top:5px;">Xóa</button>`
+          : "";
         return `
-          <div class="item-row" data-load-quote-idx="${idx}" style="cursor:pointer;">
+          <div class="item-row" data-load-quote-id="${escapeHtml(item.id)}" style="cursor:pointer;">
             <div class="item-row-top">
               <div class="row-main">
                 <div class="row-name">${escapeHtml(kh)}</div>
-                <div class="row-sub tabular">${escapeHtml(item.soBg || "")} · ${escapeHtml(dateStr)}${item.tenNvkd ? " · " + escapeHtml(item.tenNvkd) : ""}</div>
+                <div class="row-sub tabular">${escapeHtml(soBg)} · ${escapeHtml(dateStr)}${itemCount ? " · " + itemCount + " dòng" : ""}</div>
+                ${nvkd ? `<div class="row-sub" style="margin-top:2px;">NV: ${escapeHtml(nvkd)}</div>` : ""}
               </div>
               <div class="row-right tabular">
                 <div class="line-total-num" style="font-size:17px;">${tpl.fmtMoney(total)} ₫</div>
-                <div class="row-sub">Chạm để mở</div>
+                ${delBtnHtml || '<div class="row-sub">Chạm để mở</div>'}
               </div>
             </div>
           </div>`;
@@ -821,7 +813,7 @@
       .join("");
   }
 
-  function switchTab(tabName, broadcast = true) {
+  function switchTab(tabName) {
     state.activeTab = tabName;
     document.querySelectorAll(".m-view").forEach((v) => {
       v.classList.toggle("active", v.id === `view-${tabName}`);
@@ -833,16 +825,14 @@
 
     if (tabName === "catalog") renderCatalogResults();
     if (tabName === "preview") renderPreviewView();
-    if (tabName === "history") renderHistoryView();
+    if (tabName === "history") {
+      renderHistoryView();
+      if (!state.historySyncedOnce) {
+        syncHistoryQuotes(false);
+      }
+    }
 
     window.scrollTo({ top: 0, behavior: "smooth" });
-    if (broadcast && syncChannel) {
-      syncChannel.postMessage({
-        sender: instanceId,
-        type: "TAB_SYNC",
-        activeTab: tabName
-      });
-    }
   }
 
   function openSheet(id) {
@@ -855,14 +845,24 @@
     if (el) el.classList.remove("open");
   }
 
+  async function autoSaveBeforeExport() {
+    if (!state.quote || !state.quote.items.length || !api) return;
+    persistDraft();
+    try {
+      const res = await api.saveQuote(state.quote);
+      if (res && Array.isArray(res.quotes)) {
+        state.quotes = res.quotes;
+        updateHistoryBadges();
+      }
+    } catch {
+      // Keep local draft safely
+    }
+  }
+
   /* ------------------------------------------------------------------------
      EVENT WIRING
      ------------------------------------------------------------------------ */
   function bindEvents() {
-    document.querySelectorAll("[data-set-style]").forEach((btn) => {
-      btn.addEventListener("click", () => applyStyle(btn.getAttribute("data-set-style"), true));
-    });
-
     document.querySelectorAll("[data-nav]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.getAttribute("data-nav")));
     });
@@ -885,7 +885,60 @@
       showToast("Đã tạo phiếu báo giá trống mới");
     });
 
-    ["btnUnitPicker", "btnTlVatChip", "btnCtQuoteMeta", "btnCtConfigCapsule"].forEach((id) => {
+    // Admin Sheet open/login/logout
+    const openAdminModal = () => {
+      syncAdminUiState();
+      openSheet("adminSheetBackdrop");
+      if (!state.isAdmin) {
+        setTimeout(() => $("mQuoteAdminPwd").focus(), 120);
+      }
+    };
+    $("btnAdminPill").addEventListener("click", openAdminModal);
+    $("btnHistoryOpenAdmin").addEventListener("click", openAdminModal);
+
+    $("mQuoteAdminForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const pwd = ($("mQuoteAdminPwd").value || "").trim();
+      if (!pwd) {
+        showToast("Vui lòng nhập mật khẩu Admin");
+        return;
+      }
+      const btn = $("btnQuoteAdminLogin");
+      btn.disabled = true;
+      try {
+        const res = await api.adminLogin(pwd);
+        $("mQuoteAdminPwd").value = "";
+        state.isAdmin = true;
+        if (res && Array.isArray(res.quotes) && res.quotes.length) {
+          state.quotes = res.quotes;
+        } else {
+          state.quotes = await api.fetchAdminQuotes();
+        }
+        state.historySyncedOnce = true;
+        syncAdminUiState();
+        updateHistoryBadges();
+        renderHistoryView();
+        closeSheet("adminSheetBackdrop");
+        showToast(`Đã mở Admin & đồng bộ ${state.quotes.length} báo giá`);
+      } catch (err) {
+        showToast(err.message || "Mật khẩu Admin không đúng");
+      } finally {
+        btn.disabled = false;
+      }
+    });
+
+    $("btnQuoteAdminLogout").addEventListener("click", async () => {
+      api.adminLogout();
+      state.isAdmin = false;
+      state.quotes = api.filterPublicQuotes(state.quotes || []);
+      syncAdminUiState();
+      updateHistoryBadges();
+      renderHistoryView();
+      closeSheet("adminSheetBackdrop");
+      showToast("Đã thoát chế độ Admin");
+    });
+
+    ["btnUnitPicker", "btnCtQuoteMeta", "btnCtConfigCapsule"].forEach((id) => {
       const el = $(id);
       if (el) el.addEventListener("click", () => openSheet("configSheetBackdrop"));
     });
@@ -919,7 +972,7 @@
       state.editingCustomImage = "";
       const existing = !state.isCreatingExternal && state.quote ? state.quote.items[state.editingIdx] : null;
       const previewItem = existing ? Object.assign({}, existing, { customImage: "" }) : null;
-      $("mEditImgPreview").src = previewItem ? getItemThumbSrc(previewItem) : getFallbackThumb();
+      $("mEditImgPreview").src = previewItem ? getItemThumbSrc(previewItem) : FALLBACK_SVG_LIGHT;
       $("btnClearEditImg").style.display = "none";
     });
 
@@ -930,15 +983,14 @@
         const idx = Number(qtyInput.getAttribute("data-qty-input-idx"));
         const item = state.quote && state.quote.items[idx];
         if (!item) return;
-        const val = Math.max(1, Math.round(Number(qtyInput.value) || 1));
-        item.sl = val;
+        item.sl = Math.max(1, Math.round(Number(qtyInput.value) || 1));
         persistDraft();
         renderQuoteView();
       }
     });
 
     // Delegated clicks
-    document.addEventListener("click", (e) => {
+    document.addEventListener("click", async (e) => {
       if (e.target.closest("[data-qty-input-idx]")) {
         e.stopPropagation();
         return;
@@ -957,6 +1009,23 @@
       if (e.target.closest("[data-goto-catalog]")) {
         switchTab("catalog");
         setTimeout(() => $("mCatalogSearch").focus(), 120);
+        return;
+      }
+
+      const delQuoteBtn = e.target.closest("[data-del-quote-id]");
+      if (delQuoteBtn) {
+        e.stopPropagation();
+        const qId = delQuoteBtn.getAttribute("data-del-quote-id");
+        if (!qId || !confirm("Xóa báo giá này khỏi lịch sử Google Sheets?")) return;
+        try {
+          const res = await api.deleteQuote(qId);
+          if (res && Array.isArray(res.quotes)) state.quotes = res.quotes;
+          updateHistoryBadges();
+          renderHistoryView();
+          showToast("Đã xóa báo giá");
+        } catch (err) {
+          showToast(err.message || "Không xóa được báo giá");
+        }
         return;
       }
 
@@ -1018,26 +1087,21 @@
         return;
       }
 
-      const histRow = e.target.closest("[data-load-quote-idx]");
+      const histRow = e.target.closest("[data-load-quote-id]");
       if (histRow) {
-        const qFilter = foldVi($("mHistorySearch").value || "").trim();
-        const filtered = (state.quotes || []).filter((it) => {
-          if (!qFilter) return true;
-          return foldVi(`${it.soBg || ""} ${it.tenKhachHang || ""} ${it.tenNvkd || ""}`).includes(qFilter);
-        });
-        const chosen = filtered[Number(histRow.getAttribute("data-load-quote-idx"))];
+        const qId = histRow.getAttribute("data-load-quote-id");
+        const chosen = (state.quotes || []).find((x) => String(x.id) === String(qId));
         if (chosen) {
           const payload = chosen.payload && typeof chosen.payload === "object" ? chosen.payload : chosen;
           state.quote = Object.assign(createEmptyQuote(), JSON.parse(JSON.stringify(payload)));
           persistDraft();
           renderQuoteView();
           switchTab("quote");
-          showToast(`Đã mở báo giá ${state.quote.soBg}`);
+          showToast(`Đã nạp báo giá ${state.quote.soBg}`);
         }
       }
     });
 
-    // Save / Create Item (both Minh Long & External Non-ML Product)
     $("btnSaveEditItem").addEventListener("click", () => {
       const sl = Math.max(1, Number($("mEditSl").value) || 1);
       const ck = Math.min(100, Math.max(0, Number($("mEditCk").value) || 0));
@@ -1109,9 +1173,7 @@
       item.giaHop = giaHop;
       item.customImage = state.editingCustomImage || "";
 
-      if (giaIn > 0 || giaHop > 0) {
-        state.quote.quoteType = "b2b";
-      }
+      if (giaIn > 0 || giaHop > 0) state.quote.quoteType = "b2b";
       closeSheet("itemEditSheetBackdrop");
       persistDraft();
       renderQuoteView();
@@ -1127,7 +1189,6 @@
       }
     });
 
-    // Bulk paste confirm
     $("btnConfirmBulkAdd").addEventListener("click", () => {
       const raw = ($("mBulkInput").value || "").trim();
       if (!raw) return;
@@ -1237,19 +1298,7 @@
     });
 
     $("mHistorySearch").addEventListener("input", () => renderHistoryView());
-    $("btnRefreshHistory").addEventListener("click", async () => {
-      showToast("Đang đồng bộ từ Google Sheets...");
-      try {
-        const res = await api.bootstrap();
-        if (res && Array.isArray(res.quotes)) {
-          state.quotes = res.quotes;
-          renderHistoryView();
-          showToast(`Đã tải ${state.quotes.length} báo giá`);
-        }
-      } catch {
-        showToast("Đang dùng dữ liệu ngoại tuyến");
-      }
-    });
+    $("btnRefreshHistory").addEventListener("click", () => syncHistoryQuotes(true));
 
     $("btnGoPreviewCta").addEventListener("click", () => switchTab("preview"));
 
@@ -1259,10 +1308,11 @@
         return;
       }
       persistDraft();
-      showToast("Đang lưu báo giá...");
+      showToast("Đang lưu lên Google Sheets...");
       try {
         const res = await api.saveQuote(state.quote);
         if (res && Array.isArray(res.quotes)) state.quotes = res.quotes;
+        updateHistoryBadges();
         showToast(res && res.synced ? "Đã lưu đồng bộ lên Google Sheets" : "Đã lưu vào lịch sử máy");
       } catch {
         showToast("Đã lưu bản nháp trên thiết bị");
@@ -1271,7 +1321,8 @@
     $("btnQuickSaveCloud").addEventListener("click", handleSaveCloud);
     $("btnSaveSheetsMobile").addEventListener("click", handleSaveCloud);
 
-    const openPrintableA4 = (autoPrint) => {
+    const openPrintableA4 = async (autoPrint) => {
+      autoSaveBeforeExport();
       const html = tpl.buildQuotationHTML(state.quote, state.settings);
       const win = window.open("", "_blank");
       if (!win) {
@@ -1293,6 +1344,7 @@
 
     $("btnExportExcelMobile").addEventListener("click", async () => {
       if (!xlsxExp) return;
+      autoSaveBeforeExport();
       showToast("Đang tạo file Excel kèm ảnh...");
       try {
         const res = await xlsxExp.exportExcelFile(state.quote, state.settings);
@@ -1303,6 +1355,7 @@
     });
 
     $("btnCopyZaloMobile").addEventListener("click", async () => {
+      autoSaveBeforeExport();
       const q = state.quote;
       const totals = tpl.computeTotals(q.items, q.vatPercent, q);
       const lines = [
@@ -1322,28 +1375,12 @@
         showToast("Không thể truy cập clipboard");
       }
     });
-
-    if (syncChannel) {
-      syncChannel.addEventListener("message", (ev) => {
-        const data = ev.data;
-        if (!data || data.sender === instanceId) return;
-        if (data.type === "STATE_SYNC" && data.quote) {
-          state.quote = data.quote;
-          renderQuoteView();
-          if (state.activeTab === "catalog") renderCatalogResults();
-          if (state.activeTab === "preview") renderPreviewView();
-        } else if (data.type === "TAB_SYNC" && data.activeTab) {
-          switchTab(data.activeTab, false);
-        }
-      });
-    }
   }
 
   async function init() {
-    applyStyle(state.style, false);
     buildProductIndex(window.FALLBACK_PRODUCTS || []);
 
-    // Always start with an empty quotation on fresh session unless user has an active non-sample draft
+    // Always start clean & empty on a new session; preserve active draft during cross-module navigation
     let initialQuote = null;
     if (sessionStorage.getItem("ml_mobile_session_active") === "1") {
       try {
@@ -1361,6 +1398,7 @@
     sessionStorage.setItem("ml_mobile_session_active", "1");
     state.quote = initialQuote || createEmptyQuote();
 
+    // Load cached history immediately
     try {
       const rawQuotes = localStorage.getItem(cfg.STORAGE_KEYS.QUOTES_CACHE);
       if (rawQuotes) state.quotes = JSON.parse(rawQuotes) || [];
@@ -1368,9 +1406,16 @@
       state.quotes = [];
     }
 
+    syncAdminUiState();
+    updateHistoryBadges();
     bindEvents();
     renderQuoteView();
+    if (state.activeTab !== "quote") switchTab(state.activeTab);
 
+    // Fast lightweight history sync right away (handles both Admin & Public quotes!)
+    syncHistoryQuotes(false);
+
+    // Full catalog & settings sync in background
     if (api && typeof api.bootstrap === "function") {
       try {
         const boot = await api.bootstrap();
@@ -1381,14 +1426,15 @@
           if (boot.settings) {
             state.settings = Object.assign({}, cfg.DEFAULT_SETTINGS, boot.settings);
           }
-          if (Array.isArray(boot.quotes)) {
+          if (!state.isAdmin && Array.isArray(boot.quotes) && boot.quotes.length >= state.quotes.length) {
             state.quotes = boot.quotes;
+            updateHistoryBadges();
           }
           renderQuoteView();
           if (state.activeTab === "history") renderHistoryView();
         }
       } catch {
-        // Offline fallback already active
+        // Fallback already active
       }
     }
   }

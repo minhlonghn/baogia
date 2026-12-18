@@ -3,6 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function () {
+      try {
+        var sp = new URLSearchParams(window.location.search);
+        if (sp.get("desktop") === "1") {
+          sessionStorage.setItem("ml_prefer_desktop", "1");
+          return;
+        }
+        if (sessionStorage.getItem("ml_prefer_desktop") === "1") return;
+        var ua = navigator.userAgent || "";
+        var isPhoneUa = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua);
+        var isSmallTouch = navigator.maxTouchPoints > 1 && Math.min(window.screen.width || 9999, window.innerWidth || 9999) <= 540;
+        if (isPhoneUa || isSmallTouch) {
+          window.location.replace("./mobile.html");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <meta name="color-scheme" content="light dark">
   <title>Tạo Báo Giá Minh Long I | Google Sheets</title>
   <meta name="theme-color" content="#153866">
@@ -46,7 +64,7 @@
           </svg>
           <span>Báo giá mới</span>
         </button>
-        <a href="./mobile.html" id="btnNavMobileUi" class="btn btn-secondary btn-sm" title="Mở giao diện Mobile riêng biệt">
+        <a href="./mobile.html?mobile=1" id="btnNavMobileUi" class="btn btn-secondary btn-sm" title="Mở giao diện Mobile riêng biệt">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <rect x="5" y="2" width="14" height="20" rx="2" ry="2"></rect>
             <line x1="12" y1="18" x2="12.01" y2="18"></line>

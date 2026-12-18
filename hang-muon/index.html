@@ -3,6 +3,24 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <script>
+    (function () {
+      try {
+        var sp = new URLSearchParams(window.location.search);
+        if (sp.get("desktop") === "1") {
+          sessionStorage.setItem("ml_prefer_desktop", "1");
+          return;
+        }
+        if (sessionStorage.getItem("ml_prefer_desktop") === "1") return;
+        var ua = navigator.userAgent || "";
+        var isPhoneUa = /iPhone|iPod|Android.*Mobile|Windows Phone/i.test(ua);
+        var isSmallTouch = navigator.maxTouchPoints > 1 && Math.min(window.screen.width || 9999, window.innerWidth || 9999) <= 540;
+        if (isPhoneUa || isSmallTouch) {
+          window.location.replace("./mobile.html");
+        }
+      } catch (e) {}
+    })();
+  </script>
   <title>Quản Lý Hàng Mượn Minh Long I | Nhập Ảnh &amp; Đồng Bộ Google Sheets</title>
   <meta name="theme-color" content="#153866">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -67,7 +85,7 @@
       </nav>
 
       <div class="header-actions">
-        <a href="./mobile.html" class="btn btn-quiet" title="Mở giao diện Mobile Hàng mượn">Bản Mobile</a>
+        <a href="./mobile.html?mobile=1" class="btn btn-quiet" title="Mở giao diện Mobile Hàng mượn">Bản Mobile</a>
         <a href="../index.html" class="btn btn-quiet" title="Quay về trang Soạn Báo Giá Minh Long I">Về Báo giá</a>
         <a href="../ton-kho/index.html" class="btn btn-quiet" title="Mở trang Kiểm Tồn Kho">Tồn kho</a>
         <button type="button" id="btnOpenSettingsModal" class="btn btn-quiet" title="Cấu hình Google Sheet chung &amp; Gemini AI đọc ảnh">

@@ -1,47 +1,41 @@
 <!DOCTYPE html>
-<html lang="vi" data-style="taper-latch">
+<html lang="vi" data-style="champagne-light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <title>Tồn Kho Minh Long I · Mobile</title>
-  <meta id="metaThemeColor" name="theme-color" content="#9EC6F8">
+  <meta id="metaThemeColor" name="theme-color" content="#F5F5F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Tồn Kho ML">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png?v=20261216f">
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=20261216f">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218c">
-  <link rel="stylesheet" href="../css/mobile.css?v=20261218c">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218d">
+  <link rel="stylesheet" href="../css/mobile.css?v=20261218d">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
-    <div class="sky-canopy" aria-hidden="true"></div>
-
     <div class="mobile-content">
-      <!-- Style Switcher Strip -->
-      <div class="style-trial-strip">
-        <div class="style-seg" role="radiogroup" aria-label="Chọn phong cách giao diện">
-          <button type="button" class="style-seg-btn active" data-set-style="taper-latch">1 · Taper</button>
-          <button type="button" class="style-seg-btn" data-set-style="champagne-trace">2 · Champagne</button>
+      <!-- Top Cross-Module & Utility Bar -->
+      <div class="top-module-bar">
+        <nav class="app-module-nav" aria-label="Chuyển phân hệ Mobile">
+          <a href="../mobile.html?mobile=1" class="module-pill-link">Báo giá</a>
+          <a href="./mobile.html?mobile=1" class="module-pill-link active">Tồn kho</a>
+          <a href="../hang-muon/mobile.html?mobile=1" class="module-pill-link">Hàng mượn</a>
+        </nav>
+        <div class="top-right-pills">
+          <a href="./index.html?desktop=1" class="utility-pill-btn">Desktop</a>
         </div>
-        <a href="./index.html" class="desktop-compare-link">Desktop</a>
       </div>
-
-      <!-- Cross-Module Mobile Switcher -->
-      <nav class="app-module-nav" aria-label="Chuyển phân hệ Mobile">
-        <a href="../mobile.html" class="module-pill-link">Báo giá</a>
-        <a href="./mobile.html" class="module-pill-link active">Kiểm tồn kho</a>
-        <a href="../hang-muon/mobile.html" class="module-pill-link">Hàng mượn</a>
-      </nav>
 
       <!-- Header -->
       <header class="m-header">
         <div class="m-header-left">
-          <h1 id="invHeaderTitle" class="m-screen-title">Tồn kho</h1>
+          <h1 id="invHeaderTitle" class="m-screen-title">Tồn kho Minh Long</h1>
           <div class="m-sub-status">
             <span id="invSyncDot" class="status-dot" aria-hidden="true"></span>
             <span id="invDateStamp" class="tabular">Đang đồng bộ tồn kho...</span>
@@ -49,14 +43,14 @@
         </div>
         <div class="m-header-actions">
           <button type="button" id="btnInvSyncPull" class="icon-circle-btn" aria-label="Đồng bộ từ Google Sheet" title="Tải dữ liệu mới nhất từ Google Sheet">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="23 4 23 10 17 10"></polyline>
               <polyline points="1 20 1 14 7 14"></polyline>
               <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
             </svg>
           </button>
           <button type="button" id="btnInvQuickUpload" class="icon-circle-btn is-filled" aria-label="Cập nhật file Excel tồn kho">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
               <polyline points="17 8 12 3 7 8"></polyline>
               <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -66,73 +60,43 @@
       </header>
 
       <!-- ================================================================
-           VIEW 1: TRA CỨU TỒN KHO
+           VIEW 1: TRA CỨU TỒN KHO (CHAMPAGNE TRACE LIGHT)
            ================================================================ -->
       <section id="view-search" class="m-view active">
-        <!-- STYLE 1 HERO: Taper Latch -->
-        <div class="tl-only">
-          <div class="tl-summary-hero">
-            <div class="tl-hero-top">
-              <span id="tlInvMeta" class="tl-hero-caption tabular">Tồn kho gộp toàn hệ thống</span>
-              <span id="tlInvDateBadge" class="tl-badge-chip tabular">--/--/----</span>
-            </div>
-            <div class="tl-hero-amount tabular">
-              <span id="tlAvailSkus">0</span><span class="currency-unit">mã còn thực</span>
-            </div>
-            <div class="tl-stat-trio">
-              <div class="tl-stat-cell">
-                <div id="tlHnTt" class="tl-stat-val tabular">0</div>
-                <div class="tl-stat-lbl">Kho Hà Nội</div>
-              </div>
-              <div class="tl-stat-cell">
-                <div id="tlNmTt" class="tl-stat-val is-blue tabular">0</div>
-                <div class="tl-stat-lbl">Kho Nhà máy</div>
-              </div>
-              <div class="tl-stat-cell">
-                <div id="tlTotalTa" class="tl-stat-val is-amber tabular">0</div>
-                <div class="tl-stat-lbl">Tổng Tồn ảo</div>
-              </div>
-            </div>
+        <div class="ct-hero-block">
+          <div class="ct-picker-inline tabular">
+            <span id="ctInvSubLabel">Tổng tồn thực toàn hệ thống</span>
+          </div>
+          <div class="ct-hero-figure-row">
+            <span id="ctTotalTtFigure" class="ct-hero-figure tabular">0</span>
+            <span class="ct-hero-unit">SP</span>
+          </div>
+          <div class="ct-delta-strip">
+            <span id="ctInvDateCapsule" class="ct-capsule tabular">Ngày --/--</span>
+            <span class="ct-delta-pair tabular">
+              <span id="ctTaVal">Ảo 0</span>
+              <span id="ctAvailPct" class="ct-delta-box">0 mã</span>
+            </span>
           </div>
         </div>
 
-        <!-- STYLE 2 HERO: Champagne Trace -->
-        <div class="ct-only">
-          <div class="ct-hero-block">
-            <div class="ct-picker-inline tabular">
-              <span id="ctInvSubLabel">Tổng tồn thực toàn hệ thống</span>
-            </div>
-            <div class="ct-hero-figure-row">
-              <span id="ctTotalTtFigure" class="ct-hero-figure tabular">0</span>
-              <span class="ct-hero-unit">SP</span>
-            </div>
-            <div class="ct-delta-strip">
-              <span id="ctInvDateCapsule" class="ct-capsule tabular">Ngày --/--</span>
-              <span class="ct-delta-pair tabular">
-                <span id="ctTaVal">Ảo 0</span>
-                <span id="ctAvailPct" class="ct-delta-box">0 mã</span>
-              </span>
-            </div>
+        <div id="ctInvTraceStage" class="ct-trace-stage" aria-label="Phân bổ tồn kho theo kho"></div>
+
+        <div class="ct-metric-grid">
+          <div class="ct-metric-tile">
+            <div class="ct-tile-lbl">Kho Hà Nội</div>
+            <div class="ct-tile-val tabular"><span id="ctHnShort">0</span></div>
+            <div class="ct-meter-track"><div id="ctMeterHn" class="ct-meter-fill" style="width:0%;"></div></div>
           </div>
-
-          <div id="ctInvTraceStage" class="ct-trace-stage" aria-label="Phân bổ tồn kho theo kho"></div>
-
-          <div class="ct-metric-grid">
-            <div class="ct-metric-tile">
-              <div class="ct-tile-lbl">Kho Hà Nội</div>
-              <div class="ct-tile-val tabular"><span id="ctHnShort">0</span></div>
-              <div class="ct-meter-track"><div id="ctMeterHn" class="ct-meter-fill" style="width:35%;"></div></div>
-            </div>
-            <div class="ct-metric-tile">
-              <div class="ct-tile-lbl">Kho Nhà máy</div>
-              <div class="ct-tile-val tabular"><span id="ctNmShort">0</span></div>
-              <div class="ct-meter-track"><div id="ctMeterNm" class="ct-meter-fill" style="width:75%;"></div></div>
-            </div>
-            <div class="ct-metric-tile">
-              <div class="ct-tile-lbl">Mã TT &gt; 0</div>
-              <div class="ct-tile-val tabular"><span id="ctSkuShort">0</span></div>
-              <div class="ct-meter-track"><div id="ctMeterSku" class="ct-meter-fill" style="width:55%;"></div></div>
-            </div>
+          <div class="ct-metric-tile">
+            <div class="ct-tile-lbl">Kho Nhà máy</div>
+            <div class="ct-tile-val tabular"><span id="ctNmShort">0</span></div>
+            <div class="ct-meter-track"><div id="ctMeterNm" class="ct-meter-fill" style="width:0%;"></div></div>
+          </div>
+          <div class="ct-metric-tile">
+            <div class="ct-tile-lbl">Mã TT &gt; 0</div>
+            <div class="ct-tile-val tabular"><span id="ctSkuShort">0</span></div>
+            <div class="ct-meter-track"><div id="ctMeterSku" class="ct-meter-fill" style="width:0%;"></div></div>
           </div>
         </div>
 
@@ -199,7 +163,7 @@
         <div class="grouped-panel">
           <div style="padding:18px 16px; text-align:center;">
             <input id="mInvExcelInput" type="file" accept=".xlsx,.xlsm" hidden>
-            <div style="font-size:15px; font-weight:600; color:var(--ink-primary);">Chọn file Excel tồn kho hàng ngày (.xlsx)</div>
+            <div style="font-size:15px; font-weight:500; color:var(--ink-primary);">Chọn file Excel tồn kho hàng ngày (.xlsx)</div>
             <div class="row-sub" style="white-space:normal; margin-top:6px;">Tự tách Kho Hà Nội (cột E = KHN), các Kho Nhà máy và tự bỏ qua sheet đơn hàng DDLT.</div>
             <div style="margin-top:14px;">
               <button type="button" id="btnPickInvExcel" class="primary-pill-cta" style="width:100%; height:46px;">Chọn file .xlsx trên thiết bị</button>
@@ -249,7 +213,7 @@
     <nav class="m-bottom-nav" aria-label="Điều hướng Tồn kho">
       <div class="m-nav-inner">
         <button type="button" class="m-tab-btn active" data-nav="search" aria-label="Tra tồn">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="11" cy="11" r="7"></circle>
             <line x1="20" y1="20" x2="16.35" y2="16.35"></line>
           </svg>
@@ -257,7 +221,7 @@
         </button>
 
         <button type="button" class="m-tab-btn" data-nav="batch" aria-label="Tra nhiều mã">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <line x1="8" y1="6" x2="21" y2="6"></line>
             <line x1="8" y1="12" x2="21" y2="12"></line>
             <line x1="8" y1="18" x2="21" y2="18"></line>
@@ -269,7 +233,7 @@
         </button>
 
         <button type="button" class="m-tab-btn" data-nav="upload" aria-label="Cập nhật file Excel">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
             <polyline points="17 8 12 3 7 8"></polyline>
             <line x1="12" y1="3" x2="12" y2="15"></line>
@@ -278,7 +242,7 @@
         </button>
 
         <button type="button" class="m-tab-btn" data-nav="warehouses" aria-label="Danh sách kho">
-          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
             <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
             <line x1="12" y1="22.08" x2="12" y2="12"></line>
@@ -309,6 +273,6 @@
   <script src="./js/config.js?v=20261215a"></script>
   <script src="./js/xlsx-parser.js?v=20261215a"></script>
   <script src="./js/sheets-sync.js?v=20261215a"></script>
-  <script src="./js/mobile-ton-kho.js?v=20261218c"></script>
+  <script src="./js/mobile-ton-kho.js?v=20261218d"></script>
 </body>
 </html>

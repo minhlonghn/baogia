@@ -5,25 +5,21 @@
   const parser = window.InventoryXlsxParser;
   const sync = window.SheetsSync;
 
-  const STYLE_STORAGE_KEY = "ml_mobile_style_v1";
-  const params = new URLSearchParams(window.location.search);
+  try {
+    sessionStorage.removeItem("ml_prefer_desktop");
+  } catch {
+    // ignore
+  }
 
-  const FALLBACK_SVG_TL =
+  const FALLBACK_SVG_LIGHT =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#E4EFFD"/><path d="M14 21h20v4a10 10 0 0 1-20 0v-4Z" stroke="#0A7AFF" stroke-width="2.2"/><path d="M34 22h2.5a2.5 2.5 0 0 1 0 5H33.5" stroke="#0A7AFF" stroke-width="2.2"/><path d="M16 33h16" stroke="#0A7AFF" stroke-width="2.2" stroke-linecap="round"/></svg>'
-    );
-
-  const FALLBACK_SVG_CT =
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#1F1F22"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#9B9A9F" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#9B9A9F" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#9B9A9F" stroke-width="1.9" stroke-linecap="round"/></svg>'
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#ECECEF"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#66656B" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#66656B" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#66656B" stroke-width="1.9" stroke-linecap="round"/></svg>'
     );
 
   const state = {
-    style: params.get("style") || localStorage.getItem(STYLE_STORAGE_KEY) || "taper-latch",
     activeTab: "search",
-    scope: "ALL", // ALL | KHN | NM | TT_POS | HOLDING | specific warehouse code
+    scope: "ALL",
     snapshot: null,
     combinedItems: [],
     combinedMap: new Map(),
@@ -38,7 +34,7 @@
   const $ = (id) => document.getElementById(id);
 
   function getFallbackThumb() {
-    return state.style === "champagne-trace" ? FALLBACK_SVG_CT : FALLBACK_SVG_TL;
+    return FALLBACK_SVG_LIGHT;
   }
 
   function foldVi(str) {
@@ -86,23 +82,8 @@
     el._t = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  function applyStyle(styleName, persist = true) {
-    const normalized = styleName === "champagne-trace" ? "champagne-trace" : "taper-latch";
-    state.style = normalized;
-    document.documentElement.setAttribute("data-style", normalized);
-    const metaTheme = $("metaThemeColor");
-    if (metaTheme) metaTheme.setAttribute("content", normalized === "champagne-trace" ? "#030304" : "#9EC6F8");
-    if (persist && !params.get("style")) {
-      try {
-        localStorage.setItem(STYLE_STORAGE_KEY, normalized);
-      } catch {
-        // ignore
-      }
-    }
-    document.querySelectorAll("[data-set-style]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-set-style") === normalized);
-    });
-    renderAll();
+  function applyStyle() {
+    document.documentElement.setAttribute("data-style", "champagne-light");
   }
 
   function initPriceMap() {
@@ -229,15 +210,15 @@
     const whs = state.warehouseTotals.filter((w) => w.tt > 0).slice(0, 6);
     if (!whs.length) {
       stage.innerHTML = `
-        <svg class="ct-trace-svg" viewBox="0 0 370 116">
-          <line x1="0" y1="90" x2="370" y2="90" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="4 4"/>
-          <text x="185" y="54" text-anchor="middle" fill="#85848B" font-size="12.5">Chưa có dữ liệu tồn kho — hãy đồng bộ hoặc tải file .xlsx</text>
+        <svg class="ct-trace-svg" viewBox="0 0 370 108">
+          <line x1="0" y1="84" x2="370" y2="84" stroke="rgba(0,0,0,0.14)" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="185" y="50" text-anchor="middle" fill="#8A8990" font-size="12.5">Chưa có dữ liệu tồn kho — hãy đồng bộ hoặc tải file .xlsx</text>
         </svg>`;
-      stage.style.height = "116px";
+      stage.style.height = "108px";
       return;
     }
 
-    stage.style.height = "154px";
+    stage.style.height = "146px";
     const cumulative = [0];
     let sum = 0;
     for (const w of whs) {
@@ -247,11 +228,11 @@
 
     const maxVal = Math.max(1, sum);
     const w = 370;
-    const h = 150;
+    const h = 144;
     const padL = 6;
     const padR = 14;
-    const topY = 20;
-    const botY = 126;
+    const topY = 18;
+    const botY = 120;
     const spanX = w - padL - padR;
     const spanY = botY - topY;
 
@@ -272,29 +253,29 @@
 
     const ticks = whs.map((wh, i) => {
       const x = padL + ((i + 1) / Math.max(1, cumulative.length - 1)) * spanX;
-      return `<text x="${x.toFixed(1)}" y="143" text-anchor="middle" fill="#85848B" font-size="10">${esc(wh.kho)}</text>`;
+      return `<text x="${x.toFixed(1)}" y="138" text-anchor="middle" fill="#8A8990" font-size="10">${esc(wh.kho)}</text>`;
     });
 
     stage.innerHTML = `
       <svg class="ct-trace-svg" viewBox="0 0 ${w} ${h}">
         <defs>
           <linearGradient id="invHaze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#E9D7B0" stop-opacity="0.12"/>
-            <stop offset="100%" stop-color="#E9D7B0" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#A88A4E" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#A88A4E" stop-opacity="0"/>
           </linearGradient>
           <filter id="invGlow" x="-10%" y="-20%" width="125%" height="150%">
-            <feGaussianBlur stdDeviation="4"/>
+            <feGaussianBlur stdDeviation="3.5"/>
           </filter>
         </defs>
-        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-        <text x="2" y="${topY - 4}" fill="#85848B" font-size="10.5">${fmtShort(maxVal)}</text>
-        <line x1="0" y1="${(topY + botY) / 2}" x2="${w}" y2="${(topY + botY) / 2}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
+        <text x="2" y="${topY - 4}" fill="#8A8990" font-size="10.5">${fmtShort(maxVal)}</text>
+        <line x1="0" y1="${(topY + botY) / 2}" x2="${w}" y2="${(topY + botY) / 2}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
+        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(0,0,0,0.08)" stroke-width="1"/>
         <path d="${areaD}" fill="url(#invHaze)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-opacity="0.35" stroke-width="3.2" filter="url(#invGlow)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-width="1.5" stroke-linecap="round"/>
-        <circle cx="${last.x}" cy="${last.y}" r="9" fill="#E9D7B0" fill-opacity="0.22"/>
-        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#E9D7B0" stroke="#030304" stroke-width="2"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-opacity="0.28" stroke-width="3" filter="url(#invGlow)"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#A88A4E" fill-opacity="0.20"/>
+        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#A88A4E" stroke="#F5F5F7" stroke-width="2"/>
         ${ticks.join("")}
       </svg>`;
   }
@@ -316,30 +297,17 @@
     const dmy = fmtDmy(meta.ngayTonKho);
 
     const titleMap = {
-      search: "Tồn kho",
-      batch: "Tra nhiều mã",
-      upload: "Cập nhật file",
-      warehouses: "Các kho"
+      search: "Tồn kho Minh Long",
+      batch: "Tra nhiều mã · Tồn kho",
+      upload: "Cập nhật file · Tồn kho",
+      warehouses: "Các kho · Tồn kho"
     };
-    $("invHeaderTitle").textContent =
-      state.style === "champagne-trace"
-        ? state.activeTab === "search"
-          ? "Tồn kho Minh Long"
-          : `${titleMap[state.activeTab]} · Tồn kho`
-        : titleMap[state.activeTab] || "Tồn kho";
+    $("invHeaderTitle").textContent = titleMap[state.activeTab] || "Tồn kho Minh Long";
 
     $("invDateStamp").textContent = meta.ngayTonKho
       ? `Ngày ${dmy} · ${fmtNum(state.combinedItems.length)} mã`
       : "Chưa có dữ liệu tồn kho";
 
-    // Style 1
-    $("tlInvDateBadge").textContent = dmy;
-    $("tlAvailSkus").textContent = fmtNum(availSkus);
-    $("tlHnTt").textContent = fmtShort(hnTT);
-    $("tlNmTt").textContent = fmtShort(nmTT);
-    $("tlTotalTa").textContent = fmtShort(totalTA);
-
-    // Style 2
     $("ctTotalTtFigure").textContent = fmtNum(totalTT);
     $("ctInvDateCapsule").textContent = `Ngày ${dmy}`;
     $("ctTaVal").textContent = `Ảo ${fmtShort(totalTA)}`;

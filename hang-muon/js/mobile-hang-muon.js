@@ -7,23 +7,19 @@
   const importer = window.LoanPhotoImporter;
   const printTpl = window.LoanPrintTemplate;
 
-  const STYLE_STORAGE_KEY = "ml_mobile_style_v1";
-  const params = new URLSearchParams(window.location.search);
+  try {
+    sessionStorage.removeItem("ml_prefer_desktop");
+  } catch {
+    // ignore
+  }
 
-  const FALLBACK_SVG_TL =
+  const FALLBACK_SVG_LIGHT =
     "data:image/svg+xml;utf8," +
     encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><rect width="48" height="48" rx="12" fill="#E4EFFD"/><path d="M14 21h20v4a10 10 0 0 1-20 0v-4Z" stroke="#0A7AFF" stroke-width="2.2"/><path d="M34 22h2.5a2.5 2.5 0 0 1 0 5H33.5" stroke="#0A7AFF" stroke-width="2.2"/><path d="M16 33h16" stroke="#0A7AFF" stroke-width="2.2" stroke-linecap="round"/></svg>'
-    );
-
-  const FALLBACK_SVG_CT =
-    "data:image/svg+xml;utf8," +
-    encodeURIComponent(
-      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#1F1F22"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#9B9A9F" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#9B9A9F" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#9B9A9F" stroke-width="1.9" stroke-linecap="round"/></svg>'
+      '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none"><circle cx="24" cy="24" r="24" fill="#ECECEF"/><path d="M15 21h18v3.5a9 9 0 0 1-18 0V21Z" stroke="#66656B" stroke-width="1.9"/><path d="M33 22h2a2.2 2.2 0 0 1 0 4.4H32.6" stroke="#66656B" stroke-width="1.9"/><path d="M17 32.5h14" stroke="#66656B" stroke-width="1.9" stroke-linecap="round"/></svg>'
     );
 
   const state = {
-    style: params.get("style") || localStorage.getItem(STYLE_STORAGE_KEY) || "taper-latch",
     activeTab: "slips",
     statusFilter: "all",
     loans: [],
@@ -36,7 +32,7 @@
   const $ = (id) => document.getElementById(id);
 
   function getFallbackThumb() {
-    return state.style === "champagne-trace" ? FALLBACK_SVG_CT : FALLBACK_SVG_TL;
+    return FALLBACK_SVG_LIGHT;
   }
 
   function esc(str) {
@@ -80,23 +76,8 @@
     el._t = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  function applyStyle(styleName, persist = true) {
-    const normalized = styleName === "champagne-trace" ? "champagne-trace" : "taper-latch";
-    state.style = normalized;
-    document.documentElement.setAttribute("data-style", normalized);
-    const metaTheme = $("metaThemeColor");
-    if (metaTheme) metaTheme.setAttribute("content", normalized === "champagne-trace" ? "#030304" : "#9EC6F8");
-    if (persist && !params.get("style")) {
-      try {
-        localStorage.setItem(STYLE_STORAGE_KEY, normalized);
-      } catch {
-        // ignore
-      }
-    }
-    document.querySelectorAll("[data-set-style]").forEach((btn) => {
-      btn.classList.toggle("active", btn.getAttribute("data-set-style") === normalized);
-    });
-    if (sync.isAdminLoggedIn()) renderAll();
+  function applyStyle() {
+    document.documentElement.setAttribute("data-style", "champagne-light");
   }
 
   function createEmptyLoan(seed = {}) {
@@ -163,15 +144,15 @@
     if (!stage) return;
     if (!openLoans.length) {
       stage.innerHTML = `
-        <svg class="ct-trace-svg" viewBox="0 0 370 112">
-          <line x1="0" y1="88" x2="370" y2="88" stroke="rgba(255,255,255,0.16)" stroke-width="1" stroke-dasharray="4 4"/>
-          <text x="185" y="52" text-anchor="middle" fill="#85848B" font-size="12.5">Không có phiếu mượn nào đang mở</text>
+        <svg class="ct-trace-svg" viewBox="0 0 370 108">
+          <line x1="0" y1="84" x2="370" y2="84" stroke="rgba(0,0,0,0.14)" stroke-width="1" stroke-dasharray="4 4"/>
+          <text x="185" y="50" text-anchor="middle" fill="#8A8990" font-size="12.5">Không có phiếu mượn nào đang mở</text>
         </svg>`;
-      stage.style.height = "112px";
+      stage.style.height = "108px";
       return;
     }
 
-    stage.style.height = "148px";
+    stage.style.height = "144px";
     const sample = openLoans.slice(0, 6);
     const cumulative = [0];
     let sum = 0;
@@ -182,11 +163,11 @@
 
     const maxVal = Math.max(1, sum);
     const w = 370;
-    const h = 146;
+    const h = 142;
     const padL = 6;
     const padR = 14;
-    const topY = 20;
-    const botY = 122;
+    const topY = 18;
+    const botY = 118;
     const spanX = w - padL - padR;
     const spanY = botY - topY;
 
@@ -209,21 +190,21 @@
       <svg class="ct-trace-svg" viewBox="0 0 ${w} ${h}">
         <defs>
           <linearGradient id="loanHaze" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stop-color="#E9D7B0" stop-opacity="0.12"/>
-            <stop offset="100%" stop-color="#E9D7B0" stop-opacity="0"/>
+            <stop offset="0%" stop-color="#A88A4E" stop-opacity="0.14"/>
+            <stop offset="100%" stop-color="#A88A4E" stop-opacity="0"/>
           </linearGradient>
           <filter id="loanGlow" x="-10%" y="-20%" width="125%" height="150%">
-            <feGaussianBlur stdDeviation="4"/>
+            <feGaussianBlur stdDeviation="3.5"/>
           </filter>
         </defs>
-        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(255,255,255,0.05)" stroke-width="1"/>
-        <text x="2" y="${topY - 4}" fill="#85848B" font-size="10.5">${fmtNum(maxVal)} SP</text>
-        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(255,255,255,0.06)" stroke-width="1"/>
+        <line x1="0" y1="${topY}" x2="${w}" y2="${topY}" stroke="rgba(0,0,0,0.06)" stroke-width="1"/>
+        <text x="2" y="${topY - 4}" fill="#8A8990" font-size="10.5">${fmtNum(maxVal)} SP</text>
+        <line x1="0" y1="${botY}" x2="${w}" y2="${botY}" stroke="rgba(0,0,0,0.08)" stroke-width="1"/>
         <path d="${areaD}" fill="url(#loanHaze)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-opacity="0.35" stroke-width="3.2" filter="url(#loanGlow)"/>
-        <path d="${d}" fill="none" stroke="#E9D7B0" stroke-width="1.5" stroke-linecap="round"/>
-        <circle cx="${last.x}" cy="${last.y}" r="9" fill="#E9D7B0" fill-opacity="0.22"/>
-        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#E9D7B0" stroke="#030304" stroke-width="2"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-opacity="0.28" stroke-width="3" filter="url(#loanGlow)"/>
+        <path d="${d}" fill="none" stroke="#A88A4E" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="${last.x}" cy="${last.y}" r="8.5" fill="#A88A4E" fill-opacity="0.20"/>
+        <circle cx="${last.x}" cy="${last.y}" r="4.5" fill="#A88A4E" stroke="#F5F5F7" stroke-width="2"/>
       </svg>`;
   }
 
@@ -247,59 +228,14 @@
     }
 
     const tabTitles = {
-      slips: "Hàng mượn",
-      create: state.draft && state.draft.id ? "Sửa phiếu" : "Tạo phiếu",
-      scan: "Quét ảnh phiếu",
-      skus: "Theo mã SP"
+      slips: "Quản lý hàng mượn",
+      create: state.draft && state.draft.id ? "Sửa phiếu · Hàng mượn" : "Tạo phiếu · Hàng mượn",
+      scan: "Quét ảnh phiếu · Hàng mượn",
+      skus: "Theo mã SP · Hàng mượn"
     };
-    $("loanHeaderTitle").textContent =
-      state.style === "champagne-trace"
-        ? state.activeTab === "slips"
-          ? "Quản lý hàng mượn"
-          : `${tabTitles[state.activeTab]} · Hàng mượn`
-        : tabTitles[state.activeTab] || "Hàng mượn";
+    $("loanHeaderTitle").textContent = tabTitles[state.activeTab] || "Quản lý hàng mượn";
     $("loanSubMeta").textContent = `${fmtNum(state.loans.length)} phiếu · ${fmtNum(openQty)} SP chưa trả`;
 
-    // Style 1 Hero + Tapered Stack
-    $("tlLoanOverdueBadge").textContent = `${overdueSlips} quá hạn`;
-    $("tlOpenQty").textContent = fmtNum(openQty);
-    $("tlOpenSlips").textContent = fmtNum(openSlips);
-    $("tlOverdueSlips").textContent = fmtNum(overdueSlips);
-    $("tlReturnedSlips").textContent = fmtNum(returnedSlips);
-
-    const priorityList = openEntries
-      .slice()
-      .sort((a, b) => Number(b.ev.isOverdue) - Number(a.ev.isOverdue) || b.ev.overdueDays - a.ev.overdueDays)
-      .slice(0, 3);
-
-    const stackHead = $("tlLoanStackHeader");
-    const stackWrap = $("tlLoanTaperStack");
-    if (!priorityList.length) {
-      stackHead.style.display = "none";
-      stackWrap.innerHTML = "";
-    } else {
-      stackHead.style.display = "flex";
-      stackWrap.innerHTML = priorityList
-        .map((entry, idx) => {
-          const l = entry.loan;
-          const ev = entry.ev;
-          const statusSub = ev.isOverdue ? `Quá hạn ${ev.overdueDays} ngày` : `Hạn ${fmtDmy(l.ngayDuKienTra)}`;
-          return `
-            <div class="taper-card step-${idx}" data-open-loan="${esc(l.id)}" role="button" tabindex="0">
-              <div class="row-main">
-                <div class="row-name">${esc(l.nguoiYeuCau || l.nguoiNhan || "Phiếu mượn")}</div>
-                <div class="row-sub tabular">Phiếu ${esc(l.soPhieu)} · ${esc(statusSub)}</div>
-              </div>
-              <div class="row-right tabular">
-                <div class="tl-row-code">${fmtNum(ev.remaining)} SP</div>
-                <div class="tl-row-subnum">Đã trả ${ev.totalReturned}/${ev.totalLoan}</div>
-              </div>
-            </div>`;
-        })
-        .join("");
-    }
-
-    // Style 2 Hero + Trace
     $("ctOpenQtyFigure").textContent = fmtNum(openQty);
     $("ctOpenSlipsCapsule").textContent = `${fmtNum(openSlips)} phiếu mở`;
     $("ctReturnedLabel").textContent = `Đã trả ${fmtNum(returnedSlips)} phiếu`;

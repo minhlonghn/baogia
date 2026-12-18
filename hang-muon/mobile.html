@@ -1,48 +1,42 @@
 <!DOCTYPE html>
-<html lang="vi" data-style="taper-latch">
+<html lang="vi" data-style="champagne-light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, viewport-fit=cover">
   <title>Quản Lý Hàng Mượn · Mobile</title>
-  <meta id="metaThemeColor" name="theme-color" content="#9EC6F8">
+  <meta id="metaThemeColor" name="theme-color" content="#F5F5F7">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Hàng Mượn ML">
   <link rel="apple-touch-icon" sizes="180x180" href="../assets/apple-touch-icon.png?v=20261216f">
   <link rel="icon" type="image/png" sizes="192x192" href="../assets/icon-192.png?v=20261216f">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218c">
-  <link rel="stylesheet" href="../css/mobile.css?v=20261218c">
+  <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="../css/mobile-tokens.css?v=20261218d">
+  <link rel="stylesheet" href="../css/mobile.css?v=20261218d">
 </head>
 <body>
   <div id="mobileAppRoot" class="mobile-shell">
-    <div class="sky-canopy" aria-hidden="true"></div>
-
     <div class="mobile-content">
-      <!-- Style Switcher Strip -->
-      <div class="style-trial-strip">
-        <div class="style-seg" role="radiogroup" aria-label="Chọn phong cách giao diện">
-          <button type="button" class="style-seg-btn active" data-set-style="taper-latch">1 · Taper</button>
-          <button type="button" class="style-seg-btn" data-set-style="champagne-trace">2 · Champagne</button>
+      <!-- Top Cross-Module & Utility Bar -->
+      <div class="top-module-bar">
+        <nav class="app-module-nav" aria-label="Chuyển phân hệ Mobile">
+          <a href="../mobile.html?mobile=1" class="module-pill-link">Báo giá</a>
+          <a href="../ton-kho/mobile.html?mobile=1" class="module-pill-link">Tồn kho</a>
+          <a href="./mobile.html?mobile=1" class="module-pill-link active">Hàng mượn</a>
+        </nav>
+        <div class="top-right-pills">
+          <a href="./index.html?desktop=1" class="utility-pill-btn">Desktop</a>
         </div>
-        <a href="./index.html" class="desktop-compare-link">Desktop</a>
       </div>
-
-      <!-- Cross-Module Mobile Switcher -->
-      <nav class="app-module-nav" aria-label="Chuyển phân hệ Mobile">
-        <a href="../mobile.html" class="module-pill-link">Báo giá</a>
-        <a href="../ton-kho/mobile.html" class="module-pill-link">Kiểm tồn kho</a>
-        <a href="./mobile.html" class="module-pill-link active">Hàng mượn</a>
-      </nav>
 
       <!-- ================================================================
            ADMIN PASSWORD GATE (visible until Admin authenticated)
            ================================================================ -->
-      <section id="mAdminGate" style="padding:24px var(--screen-margin);">
-        <h1 class="m-screen-title" style="margin-bottom:6px;">Hàng mượn</h1>
+      <section id="mAdminGate" style="padding:20px var(--screen-margin);">
+        <h1 class="m-screen-title" style="margin-bottom:6px;">Quản lý hàng mượn</h1>
         <p class="row-sub" style="white-space:normal; margin-bottom:18px;">Khu vực theo dõi phiếu mượn mẫu, quét ảnh phiếu và quản lý trả hàng chỉ dành cho Admin (dùng chung mật khẩu với trang Báo giá).</p>
         <form id="mAdminLoginForm">
           <div class="grouped-panel" style="margin:0 0 16px;">
@@ -61,7 +55,7 @@
       <div id="mLoanWorkspace" style="display:none;">
         <header class="m-header">
           <div class="m-header-left">
-            <h1 id="loanHeaderTitle" class="m-screen-title">Hàng mượn</h1>
+            <h1 id="loanHeaderTitle" class="m-screen-title">Quản lý hàng mượn</h1>
             <div class="m-sub-status">
               <span class="status-dot" aria-hidden="true"></span>
               <span id="loanSubMeta" class="tabular">Đang tải danh sách phiếu...</span>
@@ -75,7 +69,7 @@
               </svg>
             </button>
             <button type="button" id="btnLoanNewSlip" class="icon-circle-btn is-filled" aria-label="Tạo phiếu mượn mới">
-              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
@@ -83,75 +77,40 @@
           </div>
         </header>
 
-        <!-- VIEW 1: DANH SÁCH PHIẾU MƯỢN -->
+        <!-- VIEW 1: DANH SÁCH PHIẾU MƯỢN (CHAMPAGNE TRACE LIGHT) -->
         <section id="view-slips" class="m-view active">
-          <!-- STYLE 1 HERO: Taper Latch -->
-          <div class="tl-only">
-            <div class="tl-summary-hero">
-              <div class="tl-hero-top">
-                <span class="tl-hero-caption">Tổng sản phẩm chưa trả</span>
-                <span id="tlLoanOverdueBadge" class="tl-badge-chip tabular">0 quá hạn</span>
-              </div>
-              <div class="tl-hero-amount tabular">
-                <span id="tlOpenQty">0</span><span class="currency-unit">SP đang giữ</span>
-              </div>
-              <div class="tl-stat-trio">
-                <div class="tl-stat-cell">
-                  <div id="tlOpenSlips" class="tl-stat-val tabular">0</div>
-                  <div class="tl-stat-lbl">Đang mượn</div>
-                </div>
-                <div class="tl-stat-cell">
-                  <div id="tlOverdueSlips" class="tl-stat-val is-amber tabular">0</div>
-                  <div class="tl-stat-lbl">Quá hạn</div>
-                </div>
-                <div class="tl-stat-cell">
-                  <div id="tlReturnedSlips" class="tl-stat-val is-blue tabular">0</div>
-                  <div class="tl-stat-lbl">Đã trả đủ</div>
-                </div>
-              </div>
+          <div class="ct-hero-block">
+            <div class="ct-picker-inline"><span>Sản phẩm đang cho mượn chưa trả</span></div>
+            <div class="ct-hero-figure-row">
+              <span id="ctOpenQtyFigure" class="ct-hero-figure tabular">0</span>
+              <span class="ct-hero-unit">SP</span>
             </div>
-
-            <div id="tlLoanStackHeader" class="m-section-bar" style="margin-top:4px; display:none;">
-              <h2 class="m-section-title">Phiếu cần chú ý</h2>
+            <div class="ct-delta-strip">
+              <span id="ctOpenSlipsCapsule" class="ct-capsule tabular">0 phiếu mở</span>
+              <span id="ctLoanDeltaPair" class="ct-delta-pair tabular">
+                <span id="ctReturnedLabel">Đã trả 0</span>
+                <span id="ctOverdueBox" class="ct-delta-box">0 quá hạn</span>
+              </span>
             </div>
-            <div id="tlLoanTaperStack" class="taper-stack-wrap"></div>
           </div>
 
-          <!-- STYLE 2 HERO: Champagne Trace -->
-          <div class="ct-only">
-            <div class="ct-hero-block">
-              <div class="ct-picker-inline"><span>Sản phẩm đang cho mượn chưa trả</span></div>
-              <div class="ct-hero-figure-row">
-                <span id="ctOpenQtyFigure" class="ct-hero-figure tabular">0</span>
-                <span class="ct-hero-unit">SP</span>
-              </div>
-              <div class="ct-delta-strip">
-                <span id="ctOpenSlipsCapsule" class="ct-capsule tabular">0 phiếu mở</span>
-                <span id="ctLoanDeltaPair" class="ct-delta-pair tabular">
-                  <span id="ctReturnedLabel">Đã trả 0</span>
-                  <span id="ctOverdueBox" class="ct-delta-box">0 quá hạn</span>
-                </span>
-              </div>
+          <div id="ctLoanTraceStage" class="ct-trace-stage" aria-label="Biểu đồ dư lượng hàng mượn"></div>
+
+          <div class="ct-metric-grid">
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Đang mượn</div>
+              <div class="ct-tile-val tabular"><span id="ctTileOpen">0</span><span class="ct-tile-unit">phiếu</span></div>
+              <div class="ct-meter-track"><div id="ctMeterLoanOpen" class="ct-meter-fill" style="width:0%;"></div></div>
             </div>
-
-            <div id="ctLoanTraceStage" class="ct-trace-stage" aria-label="Biểu đồ dư lượng hàng mượn"></div>
-
-            <div class="ct-metric-grid">
-              <div class="ct-metric-tile">
-                <div class="ct-tile-lbl">Đang mượn</div>
-                <div class="ct-tile-val tabular"><span id="ctTileOpen">0</span><span class="ct-tile-unit">phiếu</span></div>
-                <div class="ct-meter-track"><div id="ctMeterLoanOpen" class="ct-meter-fill" style="width:60%;"></div></div>
-              </div>
-              <div class="ct-metric-tile">
-                <div class="ct-tile-lbl">Quá hạn</div>
-                <div class="ct-tile-val tabular"><span id="ctTileOverdue">0</span><span class="ct-tile-unit">phiếu</span></div>
-                <div class="ct-meter-track"><div id="ctMeterLoanOver" class="ct-meter-fill" style="width:20%;"></div></div>
-              </div>
-              <div class="ct-metric-tile">
-                <div class="ct-tile-lbl">Đã trả đủ</div>
-                <div class="ct-tile-val tabular"><span id="ctTileReturned">0</span><span class="ct-tile-unit">phiếu</span></div>
-                <div class="ct-meter-track"><div id="ctMeterLoanRet" class="ct-meter-fill" style="width:45%;"></div></div>
-              </div>
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Quá hạn</div>
+              <div class="ct-tile-val tabular"><span id="ctTileOverdue">0</span><span class="ct-tile-unit">phiếu</span></div>
+              <div class="ct-meter-track"><div id="ctMeterLoanOver" class="ct-meter-fill" style="width:0%;"></div></div>
+            </div>
+            <div class="ct-metric-tile">
+              <div class="ct-tile-lbl">Đã trả đủ</div>
+              <div class="ct-tile-val tabular"><span id="ctTileReturned">0</span><span class="ct-tile-unit">phiếu</span></div>
+              <div class="ct-meter-track"><div id="ctMeterLoanRet" class="ct-meter-fill" style="width:0%;"></div></div>
             </div>
           </div>
 
@@ -257,7 +216,7 @@
             <div style="padding:20px 16px; text-align:center;">
               <input id="mLoanCameraInput" type="file" accept="image/*" capture="environment" hidden>
               <input id="mLoanGalleryInput" type="file" accept="image/*" hidden>
-              <div style="font-size:15.5px; font-weight:600; color:var(--ink-primary);">Chụp hoặc chọn ảnh phiếu mượn giấy</div>
+              <div style="font-size:15.5px; font-weight:500; color:var(--ink-primary);">Chụp hoặc chọn ảnh phiếu mượn giấy</div>
               <div class="row-sub" style="white-space:normal; margin-top:6px;">Tự đọc bằng Gemini Vision AI hoặc OCR trình duyệt và dò khớp trong 10.566 sản phẩm Minh Long.</div>
               <div style="display:flex; gap:10px; margin-top:16px;">
                 <button type="button" id="btnTakeLoanPhoto" class="primary-pill-cta" style="height:46px; font-size:15px;">Chụp ảnh</button>
@@ -290,7 +249,7 @@
         <nav class="m-bottom-nav" aria-label="Điều hướng Hàng mượn">
           <div class="m-nav-inner">
             <button type="button" class="m-tab-btn active" data-nav="slips" aria-label="Danh sách phiếu">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"></path>
                 <rect x="8" y="2" width="8" height="4" rx="1" ry="1"></rect>
               </svg>
@@ -298,7 +257,7 @@
             </button>
 
             <button type="button" class="m-tab-btn" data-nav="create" aria-label="Tạo phiếu">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <line x1="12" y1="5" x2="12" y2="19"></line>
                 <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
@@ -306,7 +265,7 @@
             </button>
 
             <button type="button" class="m-tab-btn" data-nav="scan" aria-label="Quét ảnh phiếu">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path>
                 <circle cx="12" cy="13" r="4"></circle>
               </svg>
@@ -314,7 +273,7 @@
             </button>
 
             <button type="button" class="m-tab-btn" data-nav="skus" aria-label="Tổng hợp theo mã SP">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
                 <rect x="3" y="3" width="7" height="7" rx="1.5"></rect>
                 <rect x="14" y="3" width="7" height="7" rx="1.5"></rect>
                 <rect x="14" y="14" width="7" height="7" rx="1.5"></rect>
@@ -417,6 +376,6 @@
   <script src="./js/sheets-sync.js?v=20261216b"></script>
   <script src="./js/photo-importer.js?v=20261216b"></script>
   <script src="./js/print-template.js?v=20261215a"></script>
-  <script src="./js/mobile-hang-muon.js?v=20261218c"></script>
+  <script src="./js/mobile-hang-muon.js?v=20261218d"></script>
 </body>
 </html>
