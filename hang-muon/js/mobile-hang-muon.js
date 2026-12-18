@@ -96,7 +96,11 @@
     parts.push(`Hoa văn: <span class="loan-attr-val">${esc(hoaVan || "—")}</span>`);
     const rowNote = String((it && it.ghiChu) || "").trim();
     if (rowNote && rowNote !== String(parentNote || "").trim()) {
-      parts.push(`GC: <span class="loan-attr-val">${esc(rowNote)}</span>`);
+      parts.push(`GC mượn: <span class="loan-attr-val">${esc(rowNote)}</span>`);
+    }
+    const rowRetNote = String((it && it.ghiChuTra) || "").trim();
+    if (rowRetNote) {
+      parts.push(`GC trả: <span class="loan-attr-val" style="color:var(--status-positive);">${esc(rowRetNote)}</span>`);
     }
     return parts.join(" · ");
   }
@@ -133,6 +137,7 @@
       nguoiYeuCau: seed.nguoiYeuCau != null ? seed.nguoiYeuCau : defaultBorrower,
       nguoiNhan: seed.nguoiNhan != null ? seed.nguoiNhan : seed.nguoiYeuCau || defaultBorrower,
       ghiChu: seed.ghiChu || "",
+      ghiChuTra: seed.ghiChuTra || "",
       sourceType: seed.sourceType || "manual",
       photoThumb: seed.photoThumb || "",
       returnPhotos: Array.isArray(seed.returnPhotos) ? seed.returnPhotos.slice() : [],
@@ -299,10 +304,10 @@
       const itemText = (loan.items || [])
         .map((it) => {
           const sp = resolveItemSpecs(it);
-          return `${sp.msp} ${it.ten || ""} ${sp.bo} ${sp.hoaVan} ${it.ghiChu || ""}`;
+          return `${sp.msp} ${it.ten || ""} ${sp.bo} ${sp.hoaVan} ${it.ghiChu || ""} ${it.ghiChuTra || ""}`;
         })
         .join(" ");
-      const blob = foldVi(`${loan.soPhieu} ${fmtDmy(loan.ngayMuon)} ${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.ghiChu} ${itemText}`);
+      const blob = foldVi(`${loan.soPhieu} ${fmtDmy(loan.ngayMuon)} ${loan.nguoiYeuCau} ${loan.nguoiNhan} ${loan.ghiChu} ${loan.ghiChuTra || ""} ${itemText}`);
       return blob.includes(qFold);
     });
 
@@ -371,6 +376,11 @@
               .join("")}</div>`
           : `<div class="loan-items-list"><div class="loan-line-attrs">Chưa có sản phẩm trong phiếu</div></div>`;
 
+        const retNoteClean = String(loan.ghiChuTra || "").trim();
+        const retNoteHtml = retNoteClean
+          ? `<div class="loan-return-note"><strong>Ghi chú trả:</strong> ${esc(retNoteClean)}</div>`
+          : "";
+
         return `
           <div class="item-row" data-open-loan="${esc(loan.id)}" style="cursor:pointer;">
             <div class="loan-slip-head">
@@ -384,6 +394,7 @@
               </div>
             </div>
             ${itemsListHtml}
+            ${retNoteHtml}
           </div>`;
       })
       .join("");
@@ -504,8 +515,9 @@
     const noteTitle = resolveLoanNote(loan) || `Phiếu ${loan.soPhieu}`;
     $("loanReturnTitle").textContent = noteTitle;
     $("loanReturnMeta").innerHTML = `Mượn: <strong class="loan-date-strong">${esc(fmtDmy(loan.ngayMuon))}</strong> · Hạn trả: ${esc(fmtDmy(loan.ngayDuKienTra))} · ${esc(loan.mucDichMuon || "Mượn mẫu")}${loan.nguoiYeuCau ? " · YC: " + esc(loan.nguoiYeuCau) : ""}`;
+    $("mSlipNoteInRet").value = loan.ghiChu || "";
     $("mRetDate").value = loan.ngayTraThucTe || isoToday();
-    $("mRetNote").value = loan.ghiChu || "";
+    $("mRetNote").value = loan.ghiChuTra || "";
 
     renderReturnSheetItems();
     renderReturnPhotosStrip();
@@ -898,11 +910,12 @@
       if (!loan) return;
       const updated = JSON.parse(JSON.stringify(loan));
       updated.items = state.returnDraftItems;
-      updated.ngayTraThucTe = $("mRetDate").value || isoToday();
-      updated.ghiChu = $("mRetNote").value.trim();
+      updated.ghiChu = $("mSlipNoteInRet").value.trim();
+      updated.ghiChuTra = $("mRetNote").value.trim();
       updated.returnPhotos = state.returnPhotos.slice();
       const ev = evaluateLoan(updated);
       updated.status = ev.statusKey;
+      updated.ngayTraThucTe = ev.totalReturned > 0 ? ($("mRetDate").value || isoToday()) : "";
 
       const next = state.loans.map((x) => (x.id === updated.id ? updated : x));
       try {

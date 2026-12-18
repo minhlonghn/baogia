@@ -126,6 +126,7 @@
       nguoiYeuCau: yc,
       nguoiNhan: nhan,
       ghiChu: seed.ghiChu || "",
+      ghiChuTra: seed.ghiChuTra || "",
       sourceType: seed.sourceType || "manual",
       photoThumb: seed.photoThumb || "",
       items: Array.isArray(seed.items) ? seed.items.map((x) => Object.assign({}, x)) : []
@@ -418,6 +419,7 @@
         </div>
         <div class="slip-card-items">${itemsHtml}</div>
         ${loan.ghiChu ? `<div class="slip-card-note">${esc(loan.ghiChu)}</div>` : ""}
+        ${loan.ghiChuTra ? `<div class="slip-card-note" style="color:#14532d;"><strong>Ghi chú trả:</strong> ${esc(loan.ghiChuTra)}</div>` : ""}
         ${retThumbsHtml}
         <div class="slip-card-actions">
           ${
@@ -463,7 +465,12 @@
         <td>
           <div style="white-space:pre-wrap;font-size:12px;">${esc(loan.ghiChu || "")}</div>
           ${
-            !loan.ghiChu
+            loan.ghiChuTra
+              ? `<div style="white-space:pre-wrap;font-size:12px;color:#14532d;margin-top:4px;"><strong>Trả:</strong> ${esc(loan.ghiChuTra)}</div>`
+              : ""
+          }
+          ${
+            !loan.ghiChu && !loan.ghiChuTra
               ? '<span class="slip-sub" style="font-style:italic;">Không có ghi chú</span>'
               : ""
           }
@@ -1282,7 +1289,7 @@
     const retDateEl = $("retDateInput");
     retDateEl.value = defaultRetDate;
     retDateEl.dataset.prevDate = defaultRetDate;
-    $("retNoteInput").value = loan.ghiChu || "";
+    $("retNoteInput").value = loan.ghiChuTra || "";
 
     const hintEl = $("returnModalHint");
     if (hintEl) {
@@ -1311,7 +1318,7 @@
         <td class="center num"><strong>${fmtNum(sl)}</strong></td>
         <td><input type="number" class="cell-input cell-input-num" data-ret-qty="${idx}" min="0" max="${sl}" value="${initialTra}"></td>
         <td><input type="date" class="cell-input" data-ret-date="${idx}" value="${esc(initialRowDate)}"></td>
-        <td><input type="text" class="cell-input" data-ret-note="${idx}" value="${esc(it.ghiChu || "")}" placeholder="Ghi chú SP"></td>
+        <td><input type="text" class="cell-input" data-ret-note="${idx}" value="${esc(it.ghiChuTra || "")}" placeholder="Ghi chú trả SP"></td>
       </tr>`;
       })
       .join("");
@@ -1326,7 +1333,7 @@
     const retNote = $("retNoteInput").value.trim();
 
     const updated = JSON.parse(JSON.stringify(loan));
-    updated.ghiChu = retNote;
+    updated.ghiChuTra = retNote;
     updated.returnPhotos = (state.returningPhotos || []).slice(0, 3);
     delete updated.returnPhotoThumb;
     if (!String(updated.nguoiYeuCau || "").trim()) {
@@ -1346,7 +1353,7 @@
       const tra = Math.max(0, Math.min(sl, Number(qtyInput ? qtyInput.value : it.slDaTra) || 0));
       it.slDaTra = tra;
       it.ngayTraDong = tra > 0 ? ((dateInput && dateInput.value) || retDate) : "";
-      if (noteInput) it.ghiChu = noteInput.value.trim();
+      if (noteInput) it.ghiChuTra = noteInput.value.trim();
       totalSl += sl;
       totalTra += tra;
     });
