@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Đang chuyển hướng... | Minh Long I</title>
+  <link rel="canonical" href="https://minhlonghn.github.io/bg/mobile/">
+  <script>
+    (function () {
+      var l = window.location;
+      var sub = l.pathname.replace(/^\/baogia(?=\/|$)/i, "");
+      if (!sub) sub = "/";
+      var target = "https://minhlonghn.github.io/bg" + sub + (l.search || "") + (l.hash || "");
+      l.replace(target);
+    })();
+  </script>
+  <noscript>
+    <meta http-equiv="refresh" content="0; url=https://minhlonghn.github.io/bg/mobile/">
+  </noscript>
+</head>
+<body style="font-family:system-ui,-apple-system,sans-serif;padding:24px;color:#1d1d1f;">
+  <p>Trang đã chuyển sang địa chỉ mới: <a id="redirLink" href="https://minhlonghn.github.io/bg/mobile/">https://minhlonghn.github.io/bg/mobile/</a></p>
+  <script>
+    (function () {
+      var a = document.getElementById("redirLink");
+      if (a) {
+        var sub = location.pathname.replace(/^\/baogia(?=\/|$)/i, "") || "/";
+        var url = "https://minhlonghn.github.io/bg" + sub + (location.search || "") + (location.hash || "");
+        a.href = url;
+        a.textContent = url;
+      }
+    })();
+  </script>
+</body>
+</html>
